@@ -16,6 +16,7 @@ import type {
   ReviewLog,
 } from './types';
 import type { DepthChart } from './lib/depth';
+import { watch } from './lib/cloud';
 
 export class LabDB extends Dexie {
   athletes!: Table<Athlete, string>;
@@ -66,6 +67,8 @@ export class LabDB extends Dexie {
 }
 
 export const db = new LabDB();
+// Every change on this phone is noted so automatic saving can send it.
+watch(db);
 
 export function newId(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();

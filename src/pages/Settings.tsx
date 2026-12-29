@@ -2,7 +2,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { db } from '../db';
 import { clearAll, importAll } from '../lib/backup';
-import { RebuildPanel, backupNow } from '../components/Safekeeping';
+import { CloudPanel, RebuildPanel, backupNow } from '../components/Safekeeping';
+import { cloudOn } from '../lib/cloud';
 import { removeFictional, seedFictional } from '../lib/seed';
 import { PlayerAppSettings } from '../components/PlayerApp';
 
@@ -45,7 +46,9 @@ export function Settings() {
 
       <section className="panel">
         <h2>Where your data lives</h2>
-        <p>Your roster, photos and bullpens live on this phone. <strong>Deleting the app icon from your home screen erases them.</strong> Save a backup every week.</p>
+        {cloudOn()
+          ? <p>Everything on this phone also saves to the server by itself. If the app icon is ever deleted, add it again and sign in below.</p>
+          : <p>Your roster, photos and bullpens live on this phone. <strong>Deleting the app icon from your home screen erases them.</strong> Turn on automatic saving below, or save a backup every week.</p>}
         <p className="hint">
           {persisted === true && 'This device has agreed to keep the data.'}
           {persisted === false && 'This device may clear the data if storage runs low or the app goes unused. Add the app to your Home Screen and make regular backups.'}
@@ -54,6 +57,8 @@ export function Settings() {
           <button className="btn" onClick={async () => setPersisted(await navigator.storage.persist())}>Ask to keep data</button>
         )}
       </section>
+
+      <CloudPanel />
 
       <RebuildPanel />
 
