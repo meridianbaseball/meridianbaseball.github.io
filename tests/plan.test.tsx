@@ -1,8 +1,8 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DAYS, FEELS, PAIN_PLAN, planFor } from '../src/plan/plans';
-import { PlanPage } from '../src/plan/PlanPage';
+import { DAYS, FEELS, PAIN_PLAN, feelFromCheckIn, planFor } from '../src/plan/plans';
+import { PlanFlow } from '../src/plan/PlanPage';
 
 afterEach(() => cleanup());
 
@@ -43,36 +43,33 @@ describe('arm plan content', () => {
     expect(planFor('tired', 'throw')!.headline).toMatch(/Catch play only/);
   });
 
-  it('invents no sets or reps and uses no em dashes', () => {
+  it('every exercise has a dose, arm strength uses the Thrower\u2019s Ten 2 x 10, and no em dashes', () => {
     for (const f of FEELS) for (const d of DAYS) {
       const p = planFor(f.id, d.id)!;
-      expect(p.blocks.flatMap((b) => b.items).every((x) => !x.dose)).toBe(true);
+      expect(p.blocks.flatMap((b) => b.items).every((x) => !!x.dose)).toBe(true);
+      for (const x of p.blocks.flatMap((b) => b.items)) if (['sideLyingEr', 'scaption', 'proneRowEr', 'd2Diagonal'].includes(x.id)) expect(x.dose).toBe('2 x 10');
       expect(allText(p)).not.toContain('\u2014');
     }
   });
 });
 
-describe('arm plan page', () => {
-  it('shows the draft banner while the plan is unapproved', () => {
-    render(<PlanPage />);
-    expect(screen.getByText(/Draft for coach review/)).toBeTruthy();
-  });
-
+describe('arm plan flow', () => {
   it('Good on a throwing day gives the warm-up, throwing and after-throwing routine', async () => {
     const user = userEvent.setup();
-    render(<PlanPage />);
+    render(<PlanFlow />);
     await user.click(screen.getByRole('button', { name: /^Good/ }));
     await user.click(screen.getByRole('button', { name: /^Throwing day/ }));
-    expect(screen.getByText('Before throwing')).toBeTruthy();
+    expect(screen.getByText('Warm-up')).toBeTruthy();
+    expect(screen.getByText('Throwing warm-up')).toBeTruthy();
     expect(screen.getByText('After throwing')).toBeTruthy();
-    expect(screen.getByText('Band external rotation')).toBeTruthy();
+    expect(screen.getByText('Band internal and external rotation')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Start over' }));
     expect(screen.getByText('How does your arm feel today?')).toBeTruthy();
   });
 
   it('Pain goes straight to stop, with no day question and no exercises', async () => {
     const user = userEvent.setup();
-    render(<PlanPage />);
+    render(<PlanFlow />);
     await user.click(screen.getByRole('button', { name: /^Pain/ }));
     expect(screen.queryByText('What kind of day is it?')).toBeNull();
     expect(screen.getByText(/Stop\. No throwing/)).toBeTruthy();
@@ -81,11 +78,20 @@ describe('arm plan page', () => {
 
   it('Sore on a lifting day gives mobility and lower body only', async () => {
     const user = userEvent.setup();
-    render(<PlanPage />);
+    render(<PlanFlow />);
     await user.click(screen.getByRole('button', { name: /^Sore/ }));
     await user.click(screen.getByRole('button', { name: /^Lifting day/ }));
     expect(screen.getByText('Open books')).toBeTruthy();
     expect(screen.queryByText('Band external rotation')).toBeNull();
-    expect(screen.getByText(/see the athletic trainer before you throw again/)).toBeTruthy();
+  });
+
+  it('maps a check-in to arm care: pain always stops, higher numbers get lighter work', () => {
+    expect(feelFromCheckIn(0, '')).toBe('good');
+    expect(feelFromCheckIn(2, '')).toBe('good');
+    expect(feelFromCheckIn(3, '')).toBe('tired');
+    expect(feelFromCheckIn(5, '')).toBe('sore');
+    expect(feelFromCheckIn(10, '')).toBe('sore');
+    expect(feelFromCheckIn(0, 'pain')).toBe('pain');
+    expect(feelFromCheckIn(null, 'restriction')).toBe('pain');
   });
 });

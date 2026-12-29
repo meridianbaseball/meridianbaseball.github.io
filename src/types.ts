@@ -153,6 +153,8 @@ export interface CheckIn {
   timing?: 'before' | 'after'; // before throwing, or right after a bullpen (required to end it). Missing on older records = before.
   sessionId?: string; // the bullpen card an after-throwing check-in belongs to
   note: string;
+  /** Set when the player checked in on his own phone. */
+  remoteId?: string;
   // Fields from the first version of the check-in, kept so older records still read correctly.
   armFeel?: ArmFeel;
   restriction?: Restriction;
@@ -227,4 +229,6 @@ export interface OtherThrows {
   count: number;
   note: string;
   at: string;
+  /** From a player's own throwing log on his phone: the server row it came from. */
+  remoteId?: string;
 }
