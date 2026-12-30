@@ -1,0 +1,13 @@
+{
+  "name": "Meridian Pitching Lab",
+  "short_name": "Pitching Lab",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f5f7",
+  "theme_color": "#00274c",
+  "icons": [
+    { "src": "meridian-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "meridian-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
