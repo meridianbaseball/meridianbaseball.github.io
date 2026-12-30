@@ -27,15 +27,56 @@ export function PlanPage() {
     }
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
+  const [later, setLater] = useState(() => localStorage.getItem(LATER) === boiseDay());
+  const askParent = me && !me.arm_permission && !later;
 
   return (
     <div className="app plan">
       <Brand who={me ? me.first_name : undefined} />
       {error && <p className="error">{error}</p>}
       {me === undefined && <p className="hint">Loading&hellip;</p>}
-      {me && <PlayerHome me={me} onSignOut={async () => { await player.signOut(); await refresh(); }} />}
+      {me && askParent && <ParentOk me={me} onDone={refresh} onLater={() => { localStorage.setItem(LATER, boiseDay()); setLater(true); }} />}
+      {me && !askParent && <PlayerHome me={me} onParentOk={() => { localStorage.removeItem(LATER); setLater(false); }} onSignOut={async () => { await player.signOut(); await refresh(); }} />}
       {me === null && <SignIn onDone={refresh} />}
     </div>
+  );
+}
+
+const LATER = 'parentOk.later';
+
+/** Coach Rouse's note to parents, as he approved it, with the reply line turned into the form below it. */
+export const PARENT_NOTE = [
+  'Hi, this is Coach Rouse, Meridian pitching coach. I\u2019m excited to share something new for this season: every one of our pitchers is getting his own individual development plan. No two arms are the same, so no two plans will be either. Each pitcher will have throwing, arm care and drills built around him, with one goal: keep his arm healthy and help him become the best pitcher he can be.',
+  'To make that work, your son will use our team app to log his throwing and arm care and tell us how his arm feels each day. That lets us know exactly when he is ready for more and when he needs a lighter day. Only the coaches see what he logs.',
+];
+export const PARENT_SAVED_LINE = 'His name, photo and notes are saved for the coaches.';
+
+/** First sign-in: a parent reads the note, types their name and taps Agree. Saved with the date; turns on his arm check-in. */
+function ParentOk({ me, onDone, onLater }: { me: RemotePlayer; onDone: () => Promise<void>; onLater: () => void }) {
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  return (
+    <form className="stack signin parent-ok" onSubmit={async (e) => {
+      e.preventDefault();
+      setBusy(true);
+      setError('');
+      try {
+        await player.parentOk(name);
+        await onDone();
+      } catch (err) {
+        setError((err as Error).message);
+        setBusy(false);
+      }
+    }}>
+      <h1>For a parent</h1>
+      {PARENT_NOTE.map((p) => <p key={p.slice(0, 20)}>{p}</p>)}
+      <p className="hint">{PARENT_SAVED_LINE}</p>
+      <label>Parent&rsquo;s name<input autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={80} /></label>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="btn primary big" disabled={busy}>{busy ? 'Saving\u2026' : `Agree for ${me.first_name}`}</button>
+      <button type="button" className="btn ghost" onClick={onLater}>Later</button>
+    </form>
   );
 }
 
@@ -68,7 +109,7 @@ function SignIn({ onDone }: { onDone: () => Promise<void> }) {
   );
 }
 
-function PlayerHome({ me, onSignOut }: { me: RemotePlayer; onSignOut: () => void }) {
+function PlayerHome({ me, onSignOut, onParentOk }: { me: RemotePlayer; onSignOut: () => void; onParentOk: () => void }) {
   const [tab, setTab] = useState<'today' | 'drills' | 'bullpens'>('today');
   useTopOn(tab);
   return (
@@ -77,7 +118,7 @@ function PlayerHome({ me, onSignOut }: { me: RemotePlayer; onSignOut: () => void
         <h1>{tab === 'today' ? 'Today' : tab === 'drills' ? 'My drills' : 'My bullpens'}</h1>
         <button className="btn ghost" onClick={onSignOut}>Sign out</button>
       </header>
-      {tab === 'today' ? <Today me={me} /> : tab === 'drills' ? <MyDrills me={me} /> : <Bullpens me={me} />}
+      {tab === 'today' ? <Today me={me} onParentOk={onParentOk} /> : tab === 'drills' ? <MyDrills me={me} /> : <Bullpens me={me} />}
       <nav className="tabs" aria-label="Sections">
         <a href="#today" className={tab === 'today' ? 'on' : ''} aria-current={tab === 'today' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('today'); }}>Today</a>
         <a href="#drills" className={tab === 'drills' ? 'on' : ''} aria-current={tab === 'drills' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('drills'); }}>My drills</a>
@@ -87,7 +128,7 @@ function PlayerHome({ me, onSignOut }: { me: RemotePlayer; onSignOut: () => void
   );
 }
 
-function Today({ me }: { me: RemotePlayer }) {
+function Today({ me, onParentOk }: { me: RemotePlayer; onParentOk: () => void }) {
   const day = boiseDay();
   const [todays, setTodays] = useState<RemoteCheckin[] | null>(me.arm_permission ? null : []);
   const [again, setAgain] = useState(false);
@@ -128,6 +169,9 @@ function Today({ me }: { me: RemotePlayer }) {
         </p>
       )}
 
+      {!me.arm_permission && (
+        <p className="hint">A parent&rsquo;s OK turns on your arm check-in. <button className="btn ghost" onClick={onParentOk}>Parent OK</button></p>
+      )}
       {!me.arm_permission && !askedFeel && (
         <section aria-labelledby="q-feel">
           <h2 id="q-feel">How does your arm feel today?</h2>

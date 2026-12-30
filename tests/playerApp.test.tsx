@@ -42,6 +42,16 @@ vi.mock('@supabase/supabase-js', () => {
   return {
     createClient: () => ({
       from: query,
+      // The one player-side function: a parent's OK on his own row, as the server's give_parent_ok does.
+      rpc: async (fn: string, args: { parent_name: string }) => {
+        if (fn !== 'give_parent_ok') return { data: null, error: { message: 'unknown' } };
+        const n = args.parent_name.trim();
+        if (n.length < 2) return { data: null, error: { message: 'Type your full name' } };
+        const me = (server.tables.players ?? []).find((r) => r.user_id === server.session?.user.id);
+        if (!me) return { data: null, error: { message: 'Not signed in' } };
+        Object.assign(me, { arm_permission: true, parent_ok_name: n, parent_ok_at: new Date().toISOString(), parent_ok_by: 'app' });
+        return { data: null, error: null };
+      },
       auth: {
         getSession: async () => ({ data: { session: server.session } }),
         signInWithPassword: async ({ email, password }: { email: string; password: string }) => {
@@ -110,9 +120,43 @@ describe('player app', () => {
   it('without arm permission there is no check-in to save, only arm care by feel', async () => {
     server.tables.players[0].arm_permission = false;
     server.session = { user: { id: 'u1' }, access_token: 't' };
+    const user = userEvent.setup();
     render(<PlanPage />);
+    await user.click(await screen.findByRole('button', { name: 'Later' }));
     expect(await screen.findByText('How does your arm feel today?')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
+  it('asks a parent first: name and Agree saves the OK with the date and opens the arm check-in', async () => {
+    localStorage.removeItem('parentOk.later');
+    server.tables.players[0].arm_permission = false;
+    server.session = { user: { id: 'u1' }, access_token: 't' };
+    const user = userEvent.setup();
+    render(<PlanPage />);
+    expect(await screen.findByText(/Coach Rouse, Meridian pitching coach/)).toBeTruthy();
+    expect(screen.getByText('His name, photo and notes are saved for the coaches.')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/medical|athletic trainer|costs/i);
+    await user.click(screen.getByRole('button', { name: 'Agree for Avery' }));
+    expect(server.tables.players[0].arm_permission).toBe(false); // a name is required
+    await user.type(screen.getByLabelText(/Parent/), 'Jordan Stone');
+    await user.click(screen.getByRole('button', { name: 'Agree for Avery' }));
+    expect(await screen.findByText('How sore is your arm?')).toBeTruthy();
+    const row = server.tables.players[0];
+    expect(row).toMatchObject({ arm_permission: true, parent_ok_name: 'Jordan Stone', parent_ok_by: 'app' });
+    expect(typeof row.parent_ok_at).toBe('string');
+  });
+
+  it('Later skips it for today and leaves a way back to it', async () => {
+    localStorage.removeItem('parentOk.later');
+    server.tables.players[0].arm_permission = false;
+    server.session = { user: { id: 'u1' }, access_token: 't' };
+    const user = userEvent.setup();
+    const { unmount } = render(<PlanPage />);
+    await user.click(await screen.findByRole('button', { name: 'Later' }));
+    unmount();
+    render(<PlanPage />);
+    await user.click(await screen.findByRole('button', { name: 'Parent OK' }));
+    expect(await screen.findByRole('button', { name: 'Agree for Avery' })).toBeTruthy();
   });
 
   it('shows his own bullpens with counts, not scores', async () => {
@@ -170,6 +214,18 @@ describe('coach phone sync', () => {
     await clearAll(db);
     localStorage.setItem('playerApp.coachLogin', JSON.stringify({ username: 'coach', password: 'x' }));
     server.tables.users.push({ id: 'c1', email: 'coach@accounts.meridian-pitching-lab.app', password: 'x' });
+  });
+
+  it('copies the parent OK onto the phone, so saving to the server knows whose photo may go', async () => {
+    await seedFictional(db);
+    const a = (await db.athletes.toArray())[0];
+    server.tables.players[0].local_id = a.id;
+    server.tables.players[0].arm_permission = false;
+    await syncPlayers(db);
+    expect((await db.athletes.get(a.id))?.parentOk).toBeFalsy();
+    server.tables.players[0].arm_permission = true;
+    await syncPlayers(db);
+    expect((await db.athletes.get(a.id))?.parentOk).toBe(true);
   });
 
   it('sends his test day bests without height or body weight, and takes a deleted test day off', async () => {

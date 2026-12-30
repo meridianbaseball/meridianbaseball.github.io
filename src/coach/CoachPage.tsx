@@ -1,7 +1,7 @@
 // Coach view: every coach signs in with his own login and sees the whole team's player logs, arm check-ins,
 // bullpens and drills from the server. The pitching coach's phone stays the place for charting and the roster.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { callAccounts, client, must, usernameToEmail, type BullpenSummary, type RemoteCheckin, type RemotePlayer } from '../lib/playerApp';
+import { callAccounts, client, must, parentOkLine, usernameToEmail, type BullpenSummary, type RemoteCheckin, type RemotePlayer } from '../lib/playerApp';
 import { drillProgress, logs, shift, throwLabel, throwingDays, type ArmCareLog, type Drill, type DrillLog, type ThrowLog } from '../lib/logs';
 import { DrillCard } from '../plan/PlayerLogs';
 import { boiseDay } from '../plan/PlanPage';
@@ -75,7 +75,7 @@ function CoachSignIn({ onDone }: { onDone: () => Promise<void> }) {
 }
 
 async function loadTeam(today: string): Promise<Team> {
-  const players = (must(await sb().from('players').select('id, local_id, first_name, last_name, username, arm_permission, focus, trainer_program, trainer_note, game_plan, staff, active').eq('active', true).order('first_name')) as RemotePlayer[])
+  const players = (must(await sb().from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_name, parent_ok_at, parent_ok_by, focus, trainer_program, trainer_note, game_plan, staff, active').eq('active', true).order('first_name')) as RemotePlayer[])
     .map((p) => ({ ...p, focus: p.focus ?? [], trainer_program: p.trainer_program ?? [], trainer_note: p.trainer_note ?? '' }));
   const ids = players.map((p) => p.id);
   const from = shift(today, -42);
@@ -217,7 +217,8 @@ function PlayerDetail({ p, team, today, onChange }: { p: RemotePlayer; team: Tea
 
       <section className="panel">
         <h2>Arm check-ins</h2>
-        {!p.arm_permission ? <p className="hint">Locked until the pitching coach records parent permission.</p>
+        {!p.staff && <p className="hint">Parent OK: {parentOkLine(p)}.</p>}
+        {!p.arm_permission ? <p className="hint">Locked until a parent OKs it in his app or the pitching coach records it.</p>
           : checkins.length === 0 ? <p className="hint">None in the last 6 weeks.</p> : (
             <table className="staff-table"><thead><tr><th>Day</th><th>Soreness (0 none, 10 worst)</th><th>Where</th></tr></thead><tbody>
               {checkins.slice(0, 21).map((c) => <tr key={c.id}><td>{c.day}</td><td>{c.flag === 'pain' ? <span className="flag stop">Pain</span> : c.flag === 'restriction' ? <span className="flag stop">Restriction</span> : c.arm_scale}</td><td>{c.areas.join(', ')}</td></tr>)}
