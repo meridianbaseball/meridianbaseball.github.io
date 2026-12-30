@@ -9,7 +9,7 @@ export const CLIPS: string[] = [];
 type P = [number, number];
 /** Head, neck, left shoulder, right shoulder, left elbow, left hand, right elbow, right hand, pelvis, left knee, left foot, right knee, right foot. Right arm = throwing arm. */
 interface Pose { H: P; N: P; Ls: P; Rs: P; Le: P; Lh: P; Re: P; Rh: P; Pv: P; Lk: P; Lf: P; Rk: P; Rf: P }
-type Prop = 'medball' | 'wall' | 'roller' | 'dbR' | 'dbBoth' | 'ball' | 'tube' | 'bench' | 'table' | 'hammer';
+type Prop = 'medball' | 'wall' | 'roller' | 'dbR' | 'dbBoth' | 'ball' | 'tube' | 'bench' | 'table' | 'hammer' | 'bar';
 interface Fig { a: Pose; b: Pose; band?: P; bandBoth?: boolean; props?: Prop[]; label: string; dur?: number }
 
 const side: Pose = { H: [60, 20], N: [60, 31], Ls: [60, 33], Rs: [60, 33], Le: [60, 50], Lh: [62, 64], Re: [61, 50], Rh: [63, 64], Pv: [60, 64], Lk: [60, 85], Lf: [60, 107], Rk: [61, 85], Rf: [61, 107] };
@@ -95,6 +95,12 @@ export const FIGURES: Record<string, Fig> = {
   lowerCore: { label: 'Lower body and core', a: p(side, { Re: [68, 42], Rh: [80, 40], Le: [66, 42], Lh: [78, 40] }), b: p(side, { H: [66, 40], N: [64, 50], Ls: [64, 52], Rs: [64, 52], Pv: [48, 80], Lk: [70, 84], Lf: [62, 107], Rk: [71, 84], Rf: [63, 107], Re: [76, 56], Rh: [90, 54], Le: [75, 56], Lh: [89, 54] }) },
 };
 FIGURES.lifts = { ...FIGURES.lowerCore, label: 'Strength lifts' };
+for (const [id, label] of [['trapBar', 'Trap bar deadlift'], ['squat', 'Squat'], ['splitSquat', 'Split squat']]) FIGURES[id] = { ...FIGURES.lowerCore, label };
+FIGURES.chinUps = { label: 'Chin-up', props: ['bar'], dur: 2.8,
+  a: { H: [60, 30], N: [60, 40], Ls: [52, 42], Rs: [68, 42], Le: [49, 24], Lh: [50, 7], Re: [71, 24], Rh: [70, 7], Pv: [60, 70], Lk: [57, 86], Lf: [57, 102], Rk: [63, 86], Rf: [63, 102] },
+  b: { H: [60, 10], N: [60, 20], Ls: [52, 22], Rs: [68, 22], Le: [43, 18], Lh: [50, 7], Re: [77, 18], Rh: [70, 7], Pv: [60, 50], Lk: [57, 66], Lf: [57, 82], Rk: [63, 66], Rf: [63, 82] } };
+FIGURES.core = { ...FIGURES.sidePlank, label: 'Side plank' };
+if (FIGURES.pushUpPlus) FIGURES.pushUps = { ...FIGURES.pushUpPlus, label: 'Push-ups' };
 
 const SEGS: Array<[keyof Pose, keyof Pose, boolean]> = [
   ['N', 'Pv', false], ['N', 'Ls', false], ['N', 'Rs', false],
@@ -138,6 +144,7 @@ export function ExerciseFigure({ id, size = 96 }: { id: string; size?: number })
     <svg className="ex-fig" viewBox="0 0 120 112" width={size} height={size * 112 / 120} role="img" aria-label={f.label}>
       <line x1="2" y1="109" x2="118" y2="109" className="fig-ground" />
       {props.includes('bench') && <rect x="20" y="72" width="80" height="6" rx="2" className="fig-prop" />}
+      {props.includes('bar') && <line x1="30" y1="6" x2="90" y2="6" className="fig-prop-line" />}
       {props.includes('wall') && <rect x="2" y="8" width="5" height="101" className="fig-prop" />}
       {props.includes('roller') && <circle cx="38" cy="100" r="6" className="fig-prop" />}
       {props.includes('table') && <rect x="50" y="64" width="50" height="5" rx="2" className="fig-prop" />}

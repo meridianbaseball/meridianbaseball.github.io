@@ -139,3 +139,12 @@ describe('squeeze carry', () => {
     expect(JSON.stringify(planForRole('sore', 'bullpen'))).not.toContain('squeezeCarry');
   });
 });
+
+describe('lift day', () => {
+  it('lists the strength lifts with body-weight goals by level', async () => {
+    const { lifts, EX } = await import('../src/plan/plans');
+    expect(lifts.map((x) => x.id)).toEqual(['trapBar', 'squat', 'splitSquat', 'chinUps', 'pushUps', 'core']);
+    expect(EX.trapBar.how).toContain('1.25x, 1.5x, 1.75x and 2x your body weight');
+    expect(EX.squat.how).toContain('1.75x to 2x your body weight');
+  });
+});
