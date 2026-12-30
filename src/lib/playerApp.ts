@@ -9,6 +9,7 @@ import { best } from './testDay';
 import { SYNC_PUBLIC_KEY, SYNC_URL, ensureTeamKey } from './sync';
 import { gamePlanFor, type GamePlan } from './gamePlan';
 import { throwLabel, type ThrowLog } from './logs';
+import { dataUrlToBlob } from './cloud';
 
 export const LOGIN_DOMAIN = 'accounts.meridian-pitching-lab.app';
 
@@ -23,6 +24,8 @@ export interface RemotePlayer {
   parent_ok_name?: string | null;
   parent_ok_at?: string | null;
   parent_ok_by?: 'app' | 'coach' | null;
+  /** When he last checked his name and sent his own photo (after the parent OK). */
+  profile_at?: string | null;
   focus: string[];
   trainer_program: string[];
   trainer_note: string;
@@ -194,7 +197,7 @@ function shiftDays(day: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-export interface SyncResult { checkins: number; bullpens: number; focus: number; plans: number; throws: number; tests: number }
+export interface SyncResult { checkins: number; bullpens: number; focus: number; plans: number; throws: number; tests: number; profiles: number }
 
 /** What a player sees from one test day: his best results and the ball weight. Never his height or body weight. */
 export interface TestSummary { day: string; ballLb: number | null; jumpIn: number | null; mbThrowSide: number | null; mbGloveSide: number | null; strideMph: number | null }
@@ -209,11 +212,11 @@ export function testSummary(t: TestDay): TestSummary {
  */
 export async function syncPlayers(db: LabDB): Promise<SyncResult> {
   const sb = await ensureCoach();
-  const players = (must(await sb.from('players').select('id, local_id, focus, active, staff, arm_permission')) as Array<Pick<RemotePlayer, 'id' | 'local_id' | 'focus' | 'active' | 'staff' | 'arm_permission'>>);
+  const players = (must(await sb.from('players').select('id, local_id, focus, active, staff, arm_permission, profile_at')) as Array<Pick<RemotePlayer, 'id' | 'local_id' | 'focus' | 'active' | 'staff' | 'arm_permission' | 'profile_at'>>);
   const byId = new Map(players.map((p) => [p.id, p]));
   const byLocal = new Map(players.map((p) => [p.local_id, p]));
   const today = boiseDate();
-  const out: SyncResult = { checkins: 0, bullpens: 0, focus: 0, plans: 0, throws: 0, tests: 0 };
+  const out: SyncResult = { checkins: 0, bullpens: 0, focus: 0, plans: 0, throws: 0, tests: 0, profiles: 0 };
 
   // Players' check-ins from the last three days.
   const rows = must(await sb.from('player_checkins').select('*').gte('day', shiftDays(today, -3)).order('created_at')) as RemoteCheckin[];
@@ -286,6 +289,19 @@ export async function syncPlayers(db: LabDB): Promise<SyncResult> {
     out.tests++;
   }
 
+  // A player's own name check and photo, taken onto his record once per time he sends them. The coach can change both after.
+  for (const p of players) {
+    if (!p.profile_at || sent[`pf:${p.id}`] === p.profile_at) continue;
+    const a = await db.athletes.get(p.local_id);
+    if (!a) continue;
+    const row = must(await sb.from('players').select('first_name, last_name, photo').eq('id', p.id).maybeSingle()) as { first_name: string; last_name: string; photo: string | null } | null;
+    if (!row) continue;
+    const photo = dataUrlToBlob(row.photo);
+    await db.athletes.update(a.id, { firstName: row.first_name, lastName: row.last_name, ...(photo ? { photo } : {}), updatedAt: new Date().toISOString() });
+    sent[`pf:${p.id}`] = p.profile_at;
+    out.profiles++;
+  }
+
   // Focus points typed on this phone.
   const athletes = await db.athletes.bulkGet([...byLocal.keys()]);
   for (const a of athletes) {
@@ -328,7 +344,7 @@ export const player = {
     const sb = client('player');
     const { data } = await sb.auth.getSession();
     if (!data.session) return null;
-    const row = must(await sb.from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_at, focus, trainer_program, trainer_note, game_plan, active').eq('user_id', data.session.user.id).maybeSingle());
+    const row = must(await sb.from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_at, profile_at, focus, trainer_program, trainer_note, game_plan, active').eq('user_id', data.session.user.id).maybeSingle());
     if (!row) return null;
     const r = row as RemotePlayer;
     return { ...r, focus: r.focus ?? [], trainer_program: r.trainer_program ?? [], trainer_note: r.trainer_note ?? '' };
@@ -339,6 +355,11 @@ export const player = {
   },
   async signOut(): Promise<void> {
     await client('player').auth.signOut();
+  },
+  /** After the parent OK: his name as he spells it and his own face photo (a small JPEG data URL), for the coaches. */
+  async setProfile(firstName: string, lastName: string, photo: string | null): Promise<void> {
+    const { error } = await client('player').rpc('set_my_profile', { first_name: firstName, last_name: lastName, photo });
+    if (error) throw new Error(/Check your name|photo didn|OK comes first/.test(error.message) ? error.message.replace(/''/g, '\u2019') + '.' : 'That didn\u2019t save. Try again.');
   },
   /** A parent's OK, typed on his phone. Turns on his arm check-in. */
   async parentOk(parentName: string): Promise<void> {

@@ -289,6 +289,9 @@ a.btn { text-decoration: none; }
 .plan { padding-bottom: calc(var(--safe-b) + 90px); }
 .signin { max-width: 420px; margin: 8vh auto 0; }
 .signin h1 { margin-bottom: 12px; }
+.my-photo { width: 160px; height: 160px; object-fit: cover; border-radius: 50%; align-self: center; border: 3px solid var(--accent); }
+.photo-pick { text-align: center; cursor: pointer; }
+.parent-ok, .my-profile { margin-top: 3vh; }
 .focus { border-color: var(--accent); }
 .big-line { font-size: 20px; font-weight: 700; margin: 0; }
 .big-list { font-size: 18px; font-weight: 700; margin: 0; padding-left: 22px; }
@@ -529,3 +532,4 @@ details.block > summary::after { content: '+'; position: absolute; right: 0; top
 details.block[open] > summary::after { content: '\2212'; }
 details.block[open] > summary { margin-bottom: 10px; }
 .nudge { border-color: var(--gold, #ffcb05); background: #fffbea; }
+.staff-photo { display: block; width: 120px; height: 120px; margin: 0 0 12px; }

@@ -63,7 +63,7 @@ async function blobToDataUrl(b: Blob | null | undefined): Promise<string | null>
   for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
   return `data:${b.type || 'application/octet-stream'};base64,${btoa(bin)}`;
 }
-function dataUrlToBlob(u: unknown): Blob | null {
+export function dataUrlToBlob(u: unknown): Blob | null {
   if (typeof u !== 'string') return null;
   const m = /^data:([^;]*);base64,(.*)$/.exec(u);
   if (!m) return null;
