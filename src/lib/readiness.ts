@@ -185,7 +185,7 @@ export function readiness(input: ReadinessInput): Readiness {
       : painToday ? ['Pain or a restriction at check-in today.']
         : ['The throwing-history questionnaire has a hold. Review it in History.'];
     const week: DayPlan[] = Array.from({ length: 7 }, (_, i) => ({ date: addDays(today, i), kind: 'stop', text: 'No throwing until the athletic trainer clears him' }));
-    return { ...base, state: 'stopped', headline: 'Stopped', reasons, next: null, roadmap: [], fullBy: null, week };
+    return { ...base, state: 'stopped', headline: 'Stopped: athletic trainer first', reasons, next: null, roadmap: [], fullBy: null, week };
   }
 
   const reasons: string[] = [];
@@ -219,7 +219,7 @@ export function readiness(input: ReadinessInput): Readiness {
   }
 
   if (built >= target) {
-    return { ...base, state: 'full', headline: 'Built to full game length', reasons, next: null, roadmap: [], fullBy: builtDate, week: weekPlan(today, null, lastOuting) };
+    return { ...base, state: 'full', headline: 'Built up to a full game', reasons, next: null, roadmap: [], fullBy: builtDate, week: weekPlan(today, null, lastOuting) };
   }
 
   const lastSize = lastOuting ? byDay.get(lastOuting) ?? built : built;
@@ -236,7 +236,7 @@ export function readiness(input: ReadinessInput): Readiness {
   return {
     ...base,
     state: hold ? 'holding' : 'building',
-    headline: hold ? 'Holding' : 'Building',
+    headline: hold ? 'Next outing repeats the last one' : 'Building up',
     reasons,
     next,
     roadmap: road,

@@ -231,7 +231,7 @@ function PlayerDetail({ p, team, today, onChange }: { p: RemotePlayer; team: Tea
       {gp && (
         <section className="panel">
           <h2>Next step</h2>
-          <p>Built to <strong>{gp.built}</strong> of {gp.target} pitches. {gp.state === 'stopped' ? 'Stopped until the athletic trainer clears him.' : gp.state === 'holding' ? 'Holding: next outing repeats the last.' : gp.state === 'catch-play' ? 'Catch play first.' : gp.state === 'full' ? 'Built to full game length.' : 'Building.'}</p>
+          <p>Built to <strong>{gp.built}</strong> of {gp.target} pitches. {gp.state === 'stopped' ? 'Stopped until the athletic trainer clears him.' : gp.state === 'holding' ? 'Next outing repeats the last one.' : gp.state === 'catch-play' ? 'Catch play first.' : gp.state === 'full' ? 'Built to full game length.' : 'Building.'}</p>
           {gp.next && <p>Next outing: {gp.next.pitches} pitches, {gp.next.date} at the earliest.</p>}
           <p className="hint">Worked out on the pitching coach&rsquo;s phone from charted bullpens, his throwing log and check-ins, as of {gp.made}.</p>
         </section>

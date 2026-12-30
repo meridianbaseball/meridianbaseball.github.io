@@ -7,6 +7,9 @@ export type Role = 'bullpen' | 'recover' | 'strength' | 'prep' | 'off';
 /** Offseason bullpen days: Wednesday and Saturday practices. */
 export const PRACTICE_DAYS = [3, 6];
 
+/** One word for the week calendar. */
+export const ROLE_SHORT: Record<Role, string> = { bullpen: 'Bullpen', recover: 'Easy', strength: 'Lift', prep: 'Prep', off: 'Off' };
+
 export const ROLE_LABEL: Record<Role, string> = {
   bullpen: 'Bullpen',
   recover: 'Recovery',

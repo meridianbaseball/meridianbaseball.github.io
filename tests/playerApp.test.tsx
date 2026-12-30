@@ -211,14 +211,16 @@ describe('trainer program', () => {
     server.tables.player_checkins.push({ id: 'k0', player_id: 'p1', day: today, arm_scale: 1, areas: [], flag: '', created_at: new Date().toISOString() });
     const user = userEvent.setup();
     render(<PlanPage />);
-    expect(await screen.findByText('Road to a full game')).toBeTruthy();
     if (today < '2027-02-26') {
+      expect(await screen.findByText('Road to the season')).toBeTruthy();
+      expect(screen.queryByText('Road to a full game')).toBeNull();
       // Before the first practice his week follows the team schedule; the road still shows, on throwing days.
       expect(screen.getByRole('tablist', { name: 'Your week' })).toBeTruthy();
       expect(screen.queryByText(/catch play out to 90 to 120 feet/)).toBeNull();
       void user;
       return;
     }
+    expect(await screen.findByText('Road to a full game')).toBeTruthy();
     expect(screen.getByRole('tablist', { name: 'Until your next outing' })).toBeTruthy();
     expect(screen.getByText(/catch play out to 90 to 120 feet/)).toBeTruthy();
     expect(screen.getAllByRole('tab')).toHaveLength(3);
