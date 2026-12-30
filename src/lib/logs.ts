@@ -16,7 +16,7 @@ export const throwLabel = (k: string) => THROW_KINDS.find((x) => x.id === k)?.la
 
 export interface ThrowLog { id: string; player_id: string; day: string; kind: ThrowKind; throws: number | null; minutes: number | null; effort: number | null; note: string; created_at: string }
 export type ArmCareDone = 'all' | 'some' | 'none';
-export interface ArmCareLog { player_id: string; day: string; role: string; done: ArmCareDone; updated_at: string }
+export interface ArmCareLog { player_id: string; day: string; role: string; done: ArmCareDone; updated_at: string; /** Which parts of the day's plan he ticked off, and how many there were. */ parts?: string[]; total?: number | null }
 export interface Drill { id: string; player_id: string; name: string; how: string; measure: string; unit: string; higher_better: boolean; active: boolean; created_at: string }
 export interface DrillLog { id: string; drill_id: string; player_id: string; day: string; value: number | null; note: string; created_at: string }
 
@@ -36,7 +36,7 @@ export function logs(sb: SupabaseClient) {
       if (!playerIds.length) return [];
       return must(await sb.from('player_armcare').select('*').in('player_id', playerIds).gte('day', since).order('day', { ascending: false })) as ArmCareLog[];
     },
-    async setArmCare(a: { player_id: string; day: string; role: string; done: ArmCareDone }): Promise<void> {
+    async setArmCare(a: { player_id: string; day: string; role: string; done: ArmCareDone; parts?: string[]; total?: number }): Promise<void> {
       must(await sb.from('player_armcare').upsert({ ...a, updated_at: new Date().toISOString() }));
     },
     async drills(playerIds: string[]): Promise<Drill[]> {

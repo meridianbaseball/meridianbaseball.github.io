@@ -91,26 +91,30 @@ describe('bullpen to bullpen', () => {
 
 describe('days from the coach\u2019s game readiness plan', () => {
   const gp = {
-    made: '2026-12-20', state: 'building' as const,
-    next: { date: '2026-12-23', pitches: 35 },
-    road: [{ date: '2026-12-23', pitches: 35 }, { date: '2026-12-27', pitches: 45 }],
+    made: '2027-03-14', state: 'building' as const,
+    next: { date: '2027-03-17', pitches: 35 },
+    road: [{ date: '2027-03-17', pitches: 35 }, { date: '2027-03-21', pitches: 45 }],
     week: [
-      { date: '2026-12-20', kind: 'off' as const }, { date: '2026-12-21', kind: 'catch' as const }, { date: '2026-12-22', kind: 'light' as const },
-      { date: '2026-12-23', kind: 'outing' as const }, { date: '2026-12-24', kind: 'recovery' as const },
+      { date: '2027-03-14', kind: 'off' as const }, { date: '2027-03-15', kind: 'catch' as const }, { date: '2027-03-16', kind: 'light' as const },
+      { date: '2027-03-17', kind: 'outing' as const }, { date: '2027-03-18', kind: 'recovery' as const },
     ],
   };
 
   it('runs today through his next outing with what to throw each day', () => {
-    const days = daysFromGamePlan(gp, '2026-12-20')!;
+    const days = daysFromGamePlan(gp, '2027-03-14')!;
     expect(days.map((d) => d.role)).toEqual(['off', 'strength', 'prep', 'bullpen']);
     expect(days[3].throwing).toMatch(/35 pitches/);
     expect(days[0].throwing).toMatch(/No throwing/);
   });
 
+  it('before the first practice the week follows the team schedule instead', () => {
+    expect(daysFromGamePlan({ ...gp, made: '2026-12-20', week: gp.week.map((d) => ({ ...d, date: `2026-12-${Number(d.date.slice(8)) + 6}` })) }, '2026-12-20')).toBeNull();
+  });
+
   it('falls back to the practice-day guess when the plan is old, missing or stopped', () => {
-    expect(daysFromGamePlan(gp, '2026-12-25')).toBeNull();
-    expect(daysFromGamePlan(null, '2026-12-20')).toBeNull();
-    expect(daysFromGamePlan({ ...gp, state: 'stopped' }, '2026-12-20')).toBeNull();
+    expect(daysFromGamePlan(gp, '2027-03-19')).toBeNull();
+    expect(daysFromGamePlan(null, '2027-03-14')).toBeNull();
+    expect(daysFromGamePlan({ ...gp, state: 'stopped' }, '2027-03-14')).toBeNull();
   });
 
   it('an off day still gets its own plan, and pain still stops it', () => {

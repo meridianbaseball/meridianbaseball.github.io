@@ -4,8 +4,18 @@ import { db, displayName } from '../db';
 import { Photo, navigate } from '../components/common';
 import { boiseDate, prettyDate } from '../lib/bullpen';
 import { findSpot, normalize, type DepthChart } from '../lib/depth';
-import { fullLength, legalMax, readiness, type GameTeam, type Readiness as R } from '../lib/readiness';
+import { OFFSEASON_BASE, fullLength, legalMax, readiness, type GameTeam, type Readiness as R } from '../lib/readiness';
 import type { Athlete } from '../types';
+import { snapRoad } from '../plan/cycle';
+import { throwDates, useCoachEvents } from '../lib/coachSchedule';
+
+/** Outing dates moved onto team throwing days (Wednesday and Saturday, or the shared schedule). Only ever later. */
+export function onThrowDays(r: R, dates: Set<string> | null): R {
+  if (!r.roadmap.length) return r;
+  const road = snapRoad(r.roadmap, undefined, dates);
+  const next = r.next ? road.find((m, i) => r.roadmap[i].date === r.next!.date && m.pitches === r.next!.pitches) ?? r.next : null;
+  return { ...r, roadmap: road, next, fullBy: r.fullBy ? road[road.length - 1].date : null };
+}
 
 const STATE_ORDER: Record<R['state'], number> = { stopped: 0, holding: 1, 'catch-play': 2, building: 3, full: 4 };
 
@@ -18,7 +28,7 @@ function teamOf(a: Athlete, depth: DepthChart | undefined): { team: GameTeam; fr
   return { team: 'Sub-varsity', from: 'no level set, so the lower limit' };
 }
 
-async function loadOne(a: Athlete, today: string, depth: DepthChart | undefined) {
+export async function loadOne(a: Athlete, today: string, depth: DepthChart | undefined) {
   const [sessions, pitches, other, checkins, concerns, intakes] = await Promise.all([
     db.sessions.where('athleteId').equals(a.id).toArray(),
     db.pitches.where('athleteId').equals(a.id).toArray(),
@@ -28,7 +38,7 @@ async function loadOne(a: Athlete, today: string, depth: DepthChart | undefined)
     db.intakes.where('athleteId').equals(a.id).toArray(),
   ]);
   const { team, from } = teamOf(a, depth);
-  return { athlete: a, team, teamFrom: from, r: readiness({ today, team, sessions, pitches, other, checkins, concerns, intakes }) };
+  return { athlete: a, team, teamFrom: from, r: readiness({ today, team, sessions, pitches, other, checkins, concerns, intakes, assume: OFFSEASON_BASE }) };
 }
 
 /** Built so far against full game length, with the early-season limit and the next step marked. */
@@ -47,6 +57,7 @@ export function ReadinessBar({ r, team }: { r: R; team: GameTeam }) {
 
 export function Readiness() {
   const today = boiseDate();
+  const dates = throwDates(useCoachEvents());
   const rows = useLiveQuery(async () => {
     const [athletes, depth] = await Promise.all([db.athletes.filter((a) => !a.archived && !a.staff).toArray(), db.depth.get('main')]);
     const out = await Promise.all(athletes.map((a) => loadOne(a, today, depth)));
@@ -59,7 +70,7 @@ export function Readiness() {
   return (
     <div>
       <header className="page-head">
-        <button className="btn ghost" onClick={() => navigate('/progress')}>Stats</button>
+        <button className="btn ghost" onClick={() => navigate('/more')}>More</button>
         <h1>Game readiness</h1>
       </header>
       <p className="hint">
@@ -69,7 +80,7 @@ export function Readiness() {
       </p>
       {!rows ? <p>Loading…</p> : rows.length === 0 ? <p className="empty">No pitchers yet.</p> : (
         <ul className="rlist">
-          {rows.map(({ athlete: a, team, r }) => (
+          {rows.map(({ athlete: a, team, r: raw }) => { const r = onThrowDays(raw, dates); return (
             <li key={a.id}>
               <a href={`#/readiness/${encodeURIComponent(a.id)}`} className="rrow">
                 <Photo athlete={a} size={40} />
@@ -86,7 +97,7 @@ export function Readiness() {
                 </div>
               </a>
             </li>
-          ))}
+          ); })}
         </ul>
       )}
     </div>
@@ -101,6 +112,7 @@ export function ReadinessDetail({ id }: { id: string }) {
     const [a, depth] = await Promise.all([db.athletes.get(id), db.depth.get('main')]);
     return a ? loadOne(a, today, depth) : null;
   }, [id, today]);
+  const dates = throwDates(useCoachEvents());
   const [date, setDate] = useState(today);
   const [count, setCount] = useState('');
   const [kind, setKind] = useState(OUTING_KINDS[0]);
@@ -108,7 +120,8 @@ export function ReadinessDetail({ id }: { id: string }) {
 
   if (data === undefined) return <p>Loading…</p>;
   if (data === null) return <p className="empty">Pitcher not found. <a href="#/readiness">Back</a></p>;
-  const { athlete: a, team, teamFrom, r } = data;
+  const { athlete: a, team, teamFrom, r: raw } = data;
+  const r = onThrowDays(raw, dates);
 
   async function addOuting() {
     const n = Number(count);
@@ -127,7 +140,7 @@ export function ReadinessDetail({ id }: { id: string }) {
   return (
     <div>
       <header className="page-head">
-        <button className="btn ghost" onClick={() => navigate('/readiness')}>All pitchers</button>
+        <button className="btn ghost" onClick={() => navigate(`/athlete/${encodeURIComponent(id)}`)}>His page</button>
         <h1>{displayName(a)}</h1>
       </header>
 
@@ -136,7 +149,7 @@ export function ReadinessDetail({ id }: { id: string }) {
         <ReadinessBar r={r} team={team} />
         <table className="table rfacts">
           <tbody>
-            <tr><td>Built to</td><td><strong>{r.built}</strong> pitches{r.builtDate ? ` on ${prettyDate(r.builtDate)}` : ''} <span className="tag">counted</span></td></tr>
+            <tr><td>Built to</td><td><strong>{r.built}</strong> pitches{r.assumed ? '' : r.builtDate ? ` on ${prettyDate(r.builtDate)}` : ''} <span className="tag">{r.assumed ? 'assumed' : 'counted'}</span></td></tr>
             <tr><td>Full game</td><td>{r.target} pitches ({team}, from {teamFrom}) <span className="tag">IDHSAA limit</span></td></tr>
             <tr><td>Game limit today</td><td>{r.legalToday} pitches</td></tr>
             <tr><td>Throwing days, last 7</td><td>{r.throwingDays7} <span className="tag">recorded only</span></td></tr>
@@ -144,16 +157,6 @@ export function ReadinessDetail({ id }: { id: string }) {
           </tbody>
         </table>
         {r.reasons.length > 0 && <ul className="reasons">{r.reasons.map((x) => <li key={x}>{x}</li>)}</ul>}
-      </section>
-
-      <section className="panel">
-        <h2>Next 7 days</h2>
-        <ul className="rweek">
-          {r.week.map((d) => (
-            <li key={d.date} className={d.kind}><span className="rweek-day">{prettyDate(d.date)}</span> {d.text}</li>
-          ))}
-        </ul>
-        <p className="hint">Every throwing day starts with the arm check-in. Pain means no throwing and the athletic trainer.</p>
       </section>
 
       {r.roadmap.length > 0 && (

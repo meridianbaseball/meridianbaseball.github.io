@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { client, player, type BullpenSummary, type RemoteCheckin, type RemotePlayer } from '../lib/playerApp';
 import { logs } from '../lib/logs';
 import { AREAS, DAYS, FEELS, PLAN_STATUS, feelFromCheckIn, planFor, type DayKind, type Feel, type Plan } from './plans';
-import { ROLE_LABEL, addDays, carryFromYesterday, daysFromGamePlan, planForRole, schedule, withCarry, type GamePlanDays } from './cycle';
+import { ROLE_LABEL, addDays, carryFromYesterday, daysFromGamePlan, freshGamePlan, planForRole, schedule, snapRoad, snapToThrowDay, withCarry, type GamePlanDays, type Role } from './cycle';
 import { LogToday, MyDrills } from './PlayerLogs';
 import { ExerciseFigure } from './figures';
 import { Brand } from '../components/Brand';
@@ -259,9 +259,17 @@ function Today({ me, sched, onOpenSchedule, onParentOk, onProfile }: { me: Remot
         </section>
       )}
       {showPlan && planFeel !== 'pain' && me.trainer_program.length === 0 && <Cycle feel={planFeel!} lastBullpen={lastBullpen} gamePlan={me.game_plan as GamePlanDays | null | undefined} playerId={me.id} dates={penDays} />}
-      <LogToday me={me} role={planFeel === 'pain' ? 'stop' : me.trainer_program.length ? 'trainer' : (daysFromGamePlan(me.game_plan as GamePlanDays | null | undefined, day) ?? schedule(day, lastBullpen, undefined, undefined, penDays))[0]?.role ?? ''} />
+      <LogToday me={me} checkedIn={!!last} {...todaysList(me, planFeel, (daysFromGamePlan(me.game_plan as GamePlanDays | null | undefined, day) ?? schedule(day, lastBullpen, undefined, undefined, penDays))[0]?.role ?? null)} />
     </>
   );
+}
+
+/** Today's list to tick off: the parts of today's plan, in order. Pain: nothing to do but tell the coach and trainer. */
+export function todaysList(me: Pick<RemotePlayer, 'trainer_program'>, feel: Feel | null, role: Role | null): { role: string; parts: string[] } {
+  if (feel === 'pain') return { role: 'stop', parts: [] };
+  if (me.trainer_program.length) return { role: 'trainer', parts: ['Athletic trainer\u2019s exercises'] };
+  if (!role) return { role: '', parts: [] };
+  return { role, parts: planForRole(feel ?? 'good', role).blocks.map((b) => b.title) };
 }
 
 /** Offseason throwing sessions on the shared schedule, so his week shows bullpens on the days the team really throws. */
@@ -366,8 +374,12 @@ function Bullpens({ me }: { me: RemotePlayer }) {
 const shortDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 
 /** Built so far and the road to a full game, from the coach's plan. Dates are the earliest if every step goes well. */
-function RoadToGame({ gp }: { gp: GamePlanDays & { built?: number; target?: number; fullBy?: string | null } }) {
-  if (!gp.target) return null;
+function RoadToGame({ gp: raw, dates }: { gp: GamePlanDays & { built?: number; target?: number; fullBy?: string | null }; dates?: Set<string> | null }) {
+  if (!raw.target) return null;
+  // Outing dates land on team throwing days, so the road matches the schedule.
+  const road = snapRoad(raw.road, undefined, dates);
+  const next = raw.next ? { ...raw.next, date: raw.road[0]?.date === raw.next.date ? road[0].date : snapToThrowDay(raw.next.date, undefined, dates) } : null;
+  const gp = { ...raw, next, road, fullBy: raw.fullBy && road.length ? road[road.length - 1].date : raw.fullBy };
   const line = gp.state === 'catch-play' ? 'Catch play first, then your first 20-pitch outing.'
     : gp.state === 'holding' ? 'Next outing repeats your last one. Your coach will tell you why.'
       : gp.state === 'full' ? 'You are built up to a full game.'
@@ -404,7 +416,7 @@ export function Cycle({ feel, lastBullpen, gamePlan, playerId, dates }: { dates?
   const title = fromCoach ? 'Until your next outing' : 'Your week';
   return (
     <>
-      {fromCoach && gamePlan && <RoadToGame gp={gamePlan} />}
+      {freshGamePlan(gamePlan, today) && <RoadToGame gp={gamePlan!} dates={dates} />}
       <section aria-label={title}>
         <div className="cycle" role="tablist" aria-label={title}>
           {days.map((d, i) => (
@@ -466,7 +478,7 @@ export function PlanFlow({ fixedFeel }: { fixedFeel?: Feel }) {
   return <PlanView plan={plan} feel={feel} day={day} onReset={reset} resetLabel={fixedFeel ? 'Pick another kind of day' : 'Start over'} hideReset={fixedFeel === 'pain'} />;
 }
 
-function PlanView({ plan, feel, day, onReset, resetLabel, hideReset, quiet, note }: { plan: Plan; feel: Feel; day: DayKind | null; onReset: () => void; resetLabel: string; hideReset?: boolean; quiet?: boolean; note?: string | null }) {
+export function PlanView({ plan, feel, day, onReset, resetLabel, hideReset, quiet, note }: { plan: Plan; feel: Feel; day: DayKind | null; onReset: () => void; resetLabel: string; hideReset?: boolean; quiet?: boolean; note?: string | null }) {
   const dayLabel = day ? DAYS.find((d) => d.id === day)!.label : null;
   return (
     <section aria-live="polite">

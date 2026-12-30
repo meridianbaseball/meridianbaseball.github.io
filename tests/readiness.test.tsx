@@ -5,7 +5,7 @@ import { db } from '../src/db';
 import { clearAll } from '../src/lib/backup';
 import { seedFictional } from '../src/lib/seed';
 import { boiseDate } from '../src/lib/bullpen';
-import { addDays, calendarCap, daysBetween, legalMax, readiness, roadmap, stepUp, weekPlan, type ReadinessInput } from '../src/lib/readiness';
+import { OFFSEASON_BASE, addDays, calendarCap, daysBetween, legalMax, readiness, roadmap, stepUp, weekPlan, type ReadinessInput } from '../src/lib/readiness';
 import type { OtherThrows, PitchRecord, PitchSession } from '../src/types';
 
 const A = 'fic-1';
@@ -103,6 +103,22 @@ describe('readiness rules', () => {
   });
 });
 
+describe('the staff\u2019s offseason starting point', () => {
+  it('starts a pitcher with nothing recorded at two 20-pitch bullpens a week, and real records replace it', () => {
+    const r = readiness(input('2027-01-07', [], [], { assume: OFFSEASON_BASE }));
+    expect(r.assumed).toBe(true);
+    expect(r.built).toBe(20);
+    expect(r.builtDate).toBe('2027-01-06');
+    expect(r.state).not.toBe('catch-play');
+    expect(r.reasons[0]).toMatch(/two 20-pitch bullpens/);
+    const real = readiness(input('2027-01-07', [['2027-01-06', 30]], [], { assume: OFFSEASON_BASE }));
+    expect(real.assumed).toBe(false);
+    expect(real.built).toBe(30);
+    const hurt = readiness(input('2027-01-07', [], [], { assume: OFFSEASON_BASE, checkins: [{ athleteId: A, date: '2027-01-07', at: '2027-01-07T15:00:00Z', flag: 'pain', note: '' }] }));
+    expect(hurt.state).toBe('stopped');
+  });
+});
+
 describe('readiness pages', () => {
   beforeEach(async () => { await clearAll(db); await seedFictional(db); });
   afterEach(() => { cleanup(); window.location.hash = ''; });
@@ -114,8 +130,9 @@ describe('readiness pages', () => {
     const first = (await db.athletes.toArray())[0];
     await waitFor(() => expect(screen.getAllByRole('link').some((l) => l.getAttribute('href') === `#/readiness/${encodeURIComponent(first.id)}`)).toBe(true));
     window.location.hash = `#/readiness/${encodeURIComponent(first.id)}`;
-    expect(await screen.findByRole('heading', { name: 'Next 7 days' })).toBeTruthy();
-    expect(screen.getByText('Catch play first')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Road to full length' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Next 7 days' })).toBeNull();
+    expect(screen.getByText('assumed')).toBeTruthy();
     const today = boiseDate();
     screen.getByLabelText('Pitches').focus();
     const { default: userEvent } = await import('@testing-library/user-event');

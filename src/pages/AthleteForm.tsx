@@ -1,11 +1,8 @@
-import { PlayerAppPanel } from '../components/PlayerApp';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { db, displayName, newId } from '../db';
 import { navigate, useObjectUrl } from '../components/common';
 import { PhotoPicker } from '../components/PhotoPicker';
-import { BullpenHistory } from '../components/BullpenHistory';
-import { TestHistory } from './TestDay';
 import { findDuplicate } from '../lib/names';
 import { GRADES, gradeFromGradYear, gradYearFromGrade } from '../lib/grade';
 import { deleteAthlete } from '../lib/backup';
@@ -26,7 +23,6 @@ export function AthleteForm({ id, staff = false }: { id: string; staff?: boolean
   const isNew = id === 'new';
   const stored = useLiveQuery<Athlete | undefined | null>(async () => (isNew ? null : (await db.athletes.get(id)) ?? null), [id]);
   const intakes = useLiveQuery<IntakeRecord[]>(async () => (isNew ? [] : db.intakes.where('athleteId').equals(id).toArray()), [id]);
-  const arm = useLiveQuery(async () => (isNew ? [] : (await db.checkins.where('athleteId').equals(id).toArray()).filter((c) => typeof c.armScale === 'number' || c.flag).sort((x, y) => y.at.localeCompare(x.at))), [id]);
   const [a, setA] = useState<Athlete | null>(isNew ? { ...blank(), staff } : null);
   const [picking, setPicking] = useState(false);
   const [message, setMessage] = useState('');
@@ -62,19 +58,18 @@ export function AthleteForm({ id, staff = false }: { id: string; staff?: boolean
       return;
     }
     await db.athletes.put({ ...a, firstName: a.firstName.trim(), lastName: a.lastName.trim(), preferredName: a.preferredName.trim(), updatedAt: new Date().toISOString() });
-    navigate('/roster');
+    navigate(isNew ? '/roster' : `/athlete/${encodeURIComponent(a.id)}`);
   }
+  const back = () => navigate(isNew ? '/roster' : `/athlete/${encodeURIComponent(id)}`);
 
   return (
     <div className="form">
       <header className="page-head">
-        <button className="btn ghost" onClick={() => navigate('/roster')}>Roster</button>
+        <button className="btn ghost" onClick={back}>{isNew ? 'Roster' : 'His page'}</button>
         <h1>{isNew ? (a.staff ? 'New coach profile' : 'New player') : displayName(a)}</h1>
       </header>
       {a.fictional && <p className="tag">Fictional practice player</p>}
       {a.staff && <p className="tag">Coach profile: kept out of the roster, rankings, depth chart and name trainer</p>}
-      {!isNew && <BullpenHistory athleteId={id} />}
-      {!isNew && <p><a className="btn" href={`#/readiness/${encodeURIComponent(id)}`}>Game readiness and the next 7 days</a></p>}
 
       <section className="panel">
         <h2>Photo</h2>
@@ -133,28 +128,6 @@ export function AthleteForm({ id, staff = false }: { id: string; staff?: boolean
       </section>
 
 
-      {!isNew && arm && arm.length > 0 && (
-        <section className="panel private">
-          <h2>Arm check-ins</h2>
-          <p className="hint">His own 0 to 10 number, newest first. For spotting trends with him, not a clearance or a diagnosis.</p>
-          <table className="table arm-history">
-            <tbody>
-              {arm.slice(0, 30).map((c) => (
-                <tr key={c.id}>
-                  <td>{prettyDate(c.date)}</td>
-                  <td><strong>{c.armScale ?? '–'}</strong> <span className="armbar" style={{ width: `${(c.armScale ?? 0) * 8}px` }} /></td>
-                  <td>{[...(c.areas ?? []), c.flag === 'pain' ? 'pain reported' : c.flag === 'restriction' ? 'restriction' : ''].filter(Boolean).join(', ')}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
-
-      {!isNew && <TestHistory athleteId={id} />}
-
-      {!isNew && stored && <PlayerAppPanel athlete={stored} />}
-
       {!isNew && intakes && intakes.length > 0 && (
         <section className="panel">
           <h2>Throwing history</h2>
@@ -170,7 +143,7 @@ export function AthleteForm({ id, staff = false }: { id: string; staff?: boolean
       {message && <p className="error" role="alert">{message}</p>}
       <div className="row sticky-actions">
         <button className="btn primary" onClick={save}>Save</button>
-        <button className="btn ghost" onClick={() => navigate('/roster')}>Cancel</button>
+        <button className="btn ghost" onClick={back}>Cancel</button>
       </div>
 
       {!isNew && (

@@ -10,6 +10,7 @@ import { Messages } from './pages/Messages';
 import { More } from './pages/More';
 import { CoachesPage } from './pages/Coaches';
 import { DepthChart } from './pages/DepthChart';
+import { PitcherPage } from './pages/PitcherPage';
 import { AthleteForm } from './pages/AthleteForm';
 import { Intake } from './pages/Intake';
 import { CardView } from './pages/CardView';
@@ -61,7 +62,8 @@ export function App() {
   else if (path === '/coaches') page = <CoachesPage />;
   else if (path === '/tests') page = <TestDayPage key={query} pick={param('p')} />;
   else if (path.startsWith('/progress')) page = <Progress />;
-  else if (athleteMatch) page = <AthleteForm key={athleteMatch[1] + query} id={decodeURIComponent(athleteMatch[1])} staff={param('staff') === '1'} />;
+  else if (athleteMatch && athleteMatch[1] !== 'new' && !athleteMatch[1].endsWith('/edit')) page = <PitcherPage key={athleteMatch[1]} id={decodeURIComponent(athleteMatch[1])} />;
+  else if (athleteMatch) page = <AthleteForm key={athleteMatch[1] + query} id={decodeURIComponent(athleteMatch[1].replace(/\/edit$/, ''))} staff={param('staff') === '1'} />;
   else if (route.startsWith('/train')) page = <Trainer />;
   else if (route.startsWith('/intake')) page = <Intake />;
   else if (route.startsWith('/settings')) page = <Settings />;

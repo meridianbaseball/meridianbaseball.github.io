@@ -3,7 +3,7 @@
 import type { LabDB } from '../db';
 import type { Athlete } from '../types';
 import { findSpot, normalize, type DepthChart } from './depth';
-import { readiness, type DayPlan, type GameTeam, type Milestone, type ReadinessState } from './readiness';
+import { OFFSEASON_BASE, readiness, type DayPlan, type GameTeam, type Milestone, type ReadinessState } from './readiness';
 
 export interface GamePlan {
   made: string;
@@ -31,6 +31,6 @@ export async function gamePlanFor(db: LabDB, a: Athlete, today: string, depth?: 
     db.concerns.where('athleteId').equals(a.id).toArray(),
     db.intakes.where('athleteId').equals(a.id).toArray(),
   ]);
-  const r = readiness({ today, team: teamOf(a, depth), sessions, pitches, other, checkins, concerns, intakes });
+  const r = readiness({ today, team: teamOf(a, depth), sessions, pitches, other, checkins, concerns, intakes, assume: OFFSEASON_BASE });
   return { made: today, state: r.state, built: r.built, target: r.target, next: r.next, fullBy: r.fullBy, road: r.roadmap, week: r.week.map((d) => ({ date: d.date, kind: d.kind })) };
 }

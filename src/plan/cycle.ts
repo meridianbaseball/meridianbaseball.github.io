@@ -39,9 +39,29 @@ export const LOOK_AHEAD = 7;
  * bullpen is recovery, the day before one is getting ready, any other day is strength. His own recent bullpen on
  * another day counts too. Missed days are never made up: the week simply carries on by the calendar.
  */
+/** A team throwing day: from the shared team schedule when it covers that week, otherwise the usual weekdays. Never Sunday. */
+export function isThrowDay(d: string, practice = PRACTICE_DAYS, dates?: Set<string> | null): boolean {
+  return weekday(d) !== 0 && (dates && [...dates].some((x) => Math.abs(gap(x, d)) <= 4) ? dates.has(d) : practice.includes(weekday(d)));
+}
+
+/** The first team throwing day on or after this date. */
+export function snapToThrowDay(d: string, practice = PRACTICE_DAYS, dates?: Set<string> | null): string {
+  for (let i = 0; i < 15; i++) if (isThrowDay(addDays(d, i), practice, dates)) return addDays(d, i);
+  return d;
+}
+
+/** Outing dates moved onto team throwing days, keeping their order and never two on one day. Only ever later, never sooner. */
+export function snapRoad<T extends { date: string }>(road: readonly T[], practice = PRACTICE_DAYS, dates?: Set<string> | null): T[] {
+  let prev = '';
+  return road.map((m) => {
+    const from = prev && m.date <= prev ? addDays(prev, 1) : m.date;
+    prev = snapToThrowDay(from, practice, dates);
+    return { ...m, date: prev };
+  });
+}
+
 export function schedule(today: string, lastBullpen: string | null, practice = PRACTICE_DAYS, days = LOOK_AHEAD, dates?: Set<string> | null): PlanDay[] {
-  // Throwing days come from the shared team schedule when it covers that week, otherwise from the usual weekdays.
-  const on = (d: string) => weekday(d) !== 0 && (dates && [...dates].some((x) => Math.abs(gap(x, d)) <= 4) ? dates.has(d) : practice.includes(weekday(d)));
+  const on = (d: string) => isThrowDay(d, practice, dates);
   const isPen = (d: string) => on(d) || (!!lastBullpen && d === lastBullpen && lastBullpen < today && gap(lastBullpen, today) <= 4);
   const out: PlanDay[] = [];
   for (let i = 0; i < days; i++) {
@@ -119,6 +139,14 @@ export function planForRole(feel: Feel, role: Role): Plan {
   return PREP[feel];
 }
 
+/** First official practice. Before it, his week comes from the team schedule, not the game readiness plan. */
+export const FIRST_PRACTICE = '2027-02-26';
+
+/** A recent game readiness plan he can see (made in the last 3 days, not stopped). */
+export function freshGamePlan<T extends GamePlanDays>(gp: T | null | undefined, today: string): T | null {
+  return gp && gp.state !== 'stopped' && gp.made <= today && gap(gp.made, today) <= 3 ? gp : null;
+}
+
 /** The coach's game readiness plan, as the player's phone receives it. */
 export interface GamePlanDays {
   made: string;
@@ -135,6 +163,8 @@ const KIND_ROLE: Record<Exclude<GamePlanDays['week'][number]['kind'], 'stop'>, R
  * from the last 3 days, or the plan is stopped (then the stop plan shows instead).
  */
 export function daysFromGamePlan(gp: GamePlanDays | null | undefined, today: string): PlanDay[] | null {
+  // Before the first official practice the week follows the team schedule (open throwing and two-player turns).
+  if (today < FIRST_PRACTICE) return null;
   if (!gp || gp.state === 'stopped' || gp.made > today || gap(gp.made, today) > 3) return null;
   const week = gp.week.filter((d) => d.date >= today);
   if (!week.length || week[0].date !== today) return null;
