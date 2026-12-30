@@ -11,7 +11,7 @@ import {
 import type { Athlete, TestDay as TestRecord } from '../types';
 
 /** Exactly how to run each test, the same way every time. */
-export const HOW: Record<'size' | 'jumpIn' | 'medball' | 'strideMph', { title: string; figure?: string; steps: string[] }> = {
+export const HOW: Record<'size' | 'jumpIn' | 'medball' | 'strideMph' | 'teeEvMph', { title: string; figure?: string; steps: string[] }> = {
   size: {
     title: 'Height and body weight',
     steps: [
@@ -54,6 +54,15 @@ export const HOW: Record<'size' | 'jumpIn' | 'medball' | 'strideMph', { title: s
       'Stride toward the wall like his delivery and push the ball out with both hands as the front foot lands.',
       'Both hands every time, never one-armed.',
       '3 throws about 30 seconds apart. Enter all three. The best one counts.',
+    ],
+  },
+  teeEvMph: {
+    title: 'Tee exit speed (optional)',
+    steps: [
+      'An extra number to see whether it adds anything. It never replaces the med ball throw.',
+      'His own bat, a baseball off a tee at belt height, into a net.',
+      'Radar directly behind the tee in line with the ball\u2019s path, the same spot every time.',
+      '2 easy swings, then 3 full swings. Enter all three. The best one counts.',
     ],
   },
 };
@@ -146,6 +155,7 @@ function summaryLine(t: TestRecord): string {
   const a = best(t.mbThrowSide); const b = best(t.mbGloveSide);
   if (a !== null || b !== null) bits.push(`med ball ${a ?? '–'} / ${b ?? '–'} mph`);
   const s = best(t.strideMph); if (s !== null) bits.push(`stride ${s} mph`);
+  const ev = best(t.teeEvMph); if (ev !== null) bits.push(`tee ${ev} mph`);
   if (!bits.length && (t.heightIn !== null || t.weightLb !== null)) bits.push('size only');
   return bits.join(', ');
 }
@@ -236,6 +246,12 @@ function TestEntry({ athlete, date, ball, record, all }: { athlete: Athlete; dat
         <h3>{HOW.strideMph.title}</h3>
         <HowTo which="strideMph" />
         {!ballMismatch && row('strideMph', 'Throws')}
+      </section>
+
+      <section>
+        <h3>{HOW.teeEvMph.title} <span className="tag private-tag">coaches only</span></h3>
+        <HowTo which="teeEvMph" />
+        {row('teeEvMph', 'Swings')}
       </section>
 
       <label>Note

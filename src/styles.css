@@ -700,3 +700,9 @@ details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pil
 .arm-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: #9aa7b8; }
 .arm-dot.full { background: #2e7d32; } .arm-dot.light, .arm-dot.easy { background: #e0a800; } .arm-dot.stop, .arm-dot.trainer { background: #c0392b; }
 .folds > .panel { margin: 0; }
+/* Velocity capacity (coach only) */
+.cap-below { color: var(--miss); font-weight: 600; }
+.cap-above { color: var(--ok); font-weight: 600; }
+.cap-inline { color: var(--muted); }
+.cap-list { list-style: none; padding: 0; margin: 0; }
+.cap-list li { padding: 6px 0; border-bottom: 1px solid var(--line); }

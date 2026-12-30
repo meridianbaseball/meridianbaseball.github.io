@@ -253,6 +253,7 @@ export interface TestDay {
   mbThrowSide: Array<number | null>; // rotational throw, throwing-arm side, mph, up to 3
   mbGloveSide: Array<number | null>; // rotational throw, glove side, mph, up to 3
   strideMph: Array<number | null>; // optional stride-and-push throw, flat ground, mph, up to 3
+  teeEvMph?: Array<number | null>; // optional exit speed off a tee, mph, up to 3. Coach-only. Missing on older records.
   note: string;
   updatedAt: string;
 }

@@ -16,6 +16,7 @@ import { AthleteForm } from './pages/AthleteForm';
 import { Intake } from './pages/Intake';
 import { CardView } from './pages/CardView';
 import { Chart } from './pages/Chart';
+import { Capacity } from './pages/Capacity';
 import { Lanes } from './pages/Lanes';
 import { PaperEntry } from './pages/PaperEntry';
 import { Practice } from './pages/Practice';
@@ -36,7 +37,7 @@ const TABS: Array<[string, string, string]> = [
   ['/depth', 'Depth', 'M4 6h16M4 12h16M4 18h10'],
   ['/more', 'More', 'M5 12h.01M12 12h.01M19 12h.01'],
 ];
-const MORE_PATHS = ['/more', '/coaches', '/videos', '/readiness', '/tests', '/schedule', '/practice', '/train', '/intake', '/settings'];
+const MORE_PATHS = ['/more', '/coaches', '/videos', '/readiness', '/tests', '/capacity', '/schedule', '/practice', '/train', '/intake', '/settings'];
 
 export function App() {
   const route = useHashRoute();
@@ -62,6 +63,7 @@ export function App() {
   else if (path === '/more') page = <More />;
   else if (path === '/coaches') page = <CoachesPage />;
   else if (path === '/videos') page = <ExerciseVideos />;
+  else if (path === '/capacity') page = <Capacity />;
   else if (path === '/tests') page = <TestDayPage key={query} pick={param('p')} />;
   else if (path.startsWith('/progress')) page = <Progress />;
   else if (athleteMatch && athleteMatch[1] !== 'new' && !athleteMatch[1].endsWith('/edit')) page = <PitcherPage key={athleteMatch[1]} id={decodeURIComponent(athleteMatch[1])} />;

@@ -7,19 +7,20 @@ export const ATTEMPTS = 3;
 export const BALL_CHOICES = [4, 5, 6, 8];
 export const DEFAULT_BALL = 6;
 
-export type TestKey = 'jumpIn' | 'mbThrowSide' | 'mbGloveSide' | 'strideMph';
+export type TestKey = 'jumpIn' | 'mbThrowSide' | 'mbGloveSide' | 'strideMph' | 'teeEvMph';
 export const TEST_LABEL: Record<TestKey, string> = {
   jumpIn: 'Broad jump',
   mbThrowSide: 'Med ball, throwing side',
   mbGloveSide: 'Med ball, glove side',
   strideMph: 'Stride push throw',
+  teeEvMph: 'Tee exit speed',
 };
-export const UNIT: Record<TestKey, string> = { jumpIn: 'in', mbThrowSide: 'mph', mbGloveSide: 'mph', strideMph: 'mph' };
-export const USES_BALL: Record<TestKey, boolean> = { jumpIn: false, mbThrowSide: true, mbGloveSide: true, strideMph: true };
+export const UNIT: Record<TestKey, string> = { jumpIn: 'in', mbThrowSide: 'mph', mbGloveSide: 'mph', strideMph: 'mph', teeEvMph: 'mph' };
+export const USES_BALL: Record<TestKey, boolean> = { jumpIn: false, mbThrowSide: true, mbGloveSide: true, strideMph: true, teeEvMph: false };
 
 export function blankTest(athleteId: string, date: string, ballLb: number | null): TestDay {
   const three = () => [null, null, null] as Array<number | null>;
-  return { id: `${athleteId}:${date}`, athleteId, date, heightIn: null, weightLb: null, jumpIn: three(), ballLb, mbThrowSide: three(), mbGloveSide: three(), strideMph: three(), note: '', updatedAt: new Date().toISOString() };
+  return { id: `${athleteId}:${date}`, athleteId, date, heightIn: null, weightLb: null, jumpIn: three(), ballLb, mbThrowSide: three(), mbGloveSide: three(), strideMph: three(), teeEvMph: three(), note: '', updatedAt: new Date().toISOString() };
 }
 
 /** The best attempt, or null when none was recorded. */
@@ -91,5 +92,5 @@ export function feetInches(inches: number | null): string {
 }
 
 export function hasAny(t: TestDay): boolean {
-  return t.heightIn !== null || t.weightLb !== null || (['jumpIn', 'mbThrowSide', 'mbGloveSide', 'strideMph'] as TestKey[]).some((k) => best(t[k]) !== null);
+  return t.heightIn !== null || t.weightLb !== null || (['jumpIn', 'mbThrowSide', 'mbGloveSide', 'strideMph', 'teeEvMph'] as TestKey[]).some((k) => best(t[k]) !== null);
 }
