@@ -4,6 +4,10 @@ import { EX, PLANS_BY_FEEL, PAIN_PLAN, mobility, armWarmup, armStrength, matFlow
 
 export type Role = 'bullpen' | 'recover' | 'strength' | 'prep' | 'off';
 
+/** No team practices over winter break (RJ, Dec 30): first practice back is Saturday, January 2. */
+export const BREAK_FROM = '2026-12-28';
+export const BREAK_TO = '2027-01-02';
+
 /** Offseason bullpen days: Wednesday and Saturday practices. */
 export const PRACTICE_DAYS = [3, 6];
 
@@ -44,7 +48,11 @@ export const LOOK_AHEAD = 7;
  */
 /** A team throwing day: from the shared team schedule when it covers that week, otherwise the usual weekdays. Never Sunday. */
 export function isThrowDay(d: string, practice = PRACTICE_DAYS, dates?: Set<string> | null): boolean {
-  return weekday(d) !== 0 && (dates && [...dates].some((x) => Math.abs(gap(x, d)) <= 4) ? dates.has(d) : practice.includes(weekday(d)));
+  if (weekday(d) === 0) return false;
+  if (dates && [...dates].some((x) => Math.abs(gap(x, d)) <= 4)) return dates.has(d);
+  // Winter break: team practices start again Saturday, January 2, 2027 (RJ, Dec 30).
+  if (d >= BREAK_FROM && d < BREAK_TO) return false;
+  return practice.includes(weekday(d));
 }
 
 /** The first team throwing day on or after this date. */

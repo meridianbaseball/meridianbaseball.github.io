@@ -679,3 +679,23 @@ details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pil
 .watch { font: inherit; font-weight: 700; margin-top: 6px; }
 .how-tap { display: block; font-size: 13px; font-weight: 700; color: var(--accent, #00274c); margin-top: 2px; }
 .video-list { list-style: none; padding: 0; margin: 0; }
+.ramp-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.ramp-head { font-size: 20px; font-weight: 800; }
+.ramp-goal { font-weight: 700; font-size: 14px; opacity: 0.85; }
+.ramp-line { margin: 6px 0 0; }
+.ramp-more { margin-top: 8px; }
+.ramp-more > summary { cursor: pointer; font-weight: 700; font-size: 14px; color: var(--accent, #00274c); }
+.fold { padding: 0; }
+.fold > summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 16px; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after { content: '\203A'; font-size: 22px; opacity: 0.6; transition: transform 0.15s; }
+.fold[open] > summary::after { transform: rotate(90deg); }
+.fold-title { font-weight: 700; }
+.fold-value { margin-left: auto; font-size: 14px; opacity: 0.8; text-align: right; }
+.fold-body { padding: 0 16px 14px; }
+.fold-body > .panel { border: 0; padding: 0; margin: 0; background: none; box-shadow: none; }
+.folds { display: grid; gap: 8px; margin-top: 16px; }
+.today-line { font-weight: 700; margin: 4px 0 8px; }
+.arm-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: #9aa7b8; }
+.arm-dot.full { background: #2e7d32; } .arm-dot.light, .arm-dot.easy { background: #e0a800; } .arm-dot.stop, .arm-dot.trainer { background: #c0392b; }
+.folds > .panel { margin: 0; }

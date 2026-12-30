@@ -58,27 +58,30 @@ describe('pitcher page', () => {
     const first = (await db.athletes.toArray()).find((a) => !a.staff)!;
     window.location.hash = `#/athlete/${encodeURIComponent(first.id)}`;
     render(<App />);
-    expect(await screen.findByRole('heading', { name: 'His week' })).toBeTruthy();
+    expect(await screen.findByRole('tablist', { name: 'His week' })).toBeTruthy();
     expect(screen.getAllByRole('tab')).toHaveLength(7);
     expect(screen.getByText(/No check-in yet today/)).toBeTruthy();
-    expect(screen.getByText(/Enter it on Test day/)).toBeTruthy();
+    expect(screen.getByText('Needs body weight')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Next 7 days' })).toBeNull();
+    // Everything past the week is a one-line row, closed until tapped.
+    const folds = document.querySelectorAll('details.fold');
+    expect(folds.length).toBeGreaterThanOrEqual(6);
+    expect([...folds].every((d) => !(d as HTMLDetailsElement).open)).toBe(true);
     await db.tests.put({ ...blankTest(first.id, boiseDate(), 6), weightLb: 163 });
-    expect((await screen.findAllByText('200 lb')).length).toBe(2);
-    expect(screen.getByText(/From his 163 lb/)).toBeTruthy();
-    expect(screen.getByRole('heading', { name: /Game readiness/ })).toBeTruthy();
+    expect(await screen.findByText('From 163 lb')).toBeTruthy();
+    expect(screen.getAllByText('200 lb').length).toBe(2);
+    expect(screen.getByText('Game readiness')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Arm health' })).toBeTruthy();
-    expect(screen.getByText(/No check-ins yet/)).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Expected velocity' })).toBeTruthy();
-    expect(screen.getByText(/0 of 40 so far/)).toBeTruthy();
+    expect(screen.getByText('Arm health')).toBeTruthy();
+    expect(screen.getByText('No check-ins')).toBeTruthy();
+    expect(screen.getByText('0 of 40 records')).toBeTruthy();
     expect(screen.getByText(/assumed: two 20-pitch bullpens a week/)).toBeTruthy();
     expect(screen.getByText('Road to the season')).toBeTruthy();
     screen.getByRole('button', { name: 'What he sees' }).click();
-    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Arm health' })).toBeNull());
-    expect(screen.queryByRole('heading', { name: 'Strength goals' })).toBeNull();
-    expect(screen.getByRole('heading', { name: 'His week' })).toBeTruthy();
-    expect(screen.getByText('Road to the season')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('Arm health')).toBeNull());
+    expect(screen.queryByText('Strength goals')).toBeNull();
+    expect(screen.getByRole('tablist', { name: 'His week' })).toBeTruthy();
+    expect(screen.getByText('Bullpen history')).toBeTruthy();
   });
 
   it('Edit opens his details and Save brings him back to his page', async () => {

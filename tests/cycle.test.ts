@@ -123,3 +123,11 @@ describe('days from the coach\u2019s game readiness plan', () => {
     expect(planForRole('pain', 'off').stop).toBe(true);
   });
 });
+
+describe('winter break', () => {
+  it('has no team throwing days until Saturday, January 2', () => {
+    const days = schedule('2026-12-30', null);
+    expect(days.map((d) => d.role)).toEqual(['strength', 'strength', 'prep', 'bullpen', 'off', 'strength', 'prep']);
+    expect(days[3].date).toBe('2027-01-02');
+  });
+});

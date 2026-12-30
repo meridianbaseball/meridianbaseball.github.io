@@ -50,6 +50,17 @@ function useDoneDays(athleteId: string, today: string): ArmCareLog[] | null {
   return rows;
 }
 
+const ARM_WORD: Record<string, string> = { full: 'Feeling normal', light: 'Take it easy', easy: 'Sore', trainer: 'Trainer first', stop: 'No throwing' };
+
+function Fold({ title, value, children }: { title: string; value?: string; children: React.ReactNode }) {
+  return (
+    <details className="panel fold">
+      <summary><span className="fold-title">{title}</span>{value && <span className="fold-value">{value}</span>}</summary>
+      <div className="fold-body">{children}</div>
+    </details>
+  );
+}
+
 export function PitcherPage({ id }: { id: string }) {
   const today = boiseDate();
   const events = useCoachEvents();
@@ -128,8 +139,6 @@ export function PitcherPage({ id }: { id: string }) {
       {!a.staff && <RampPanel r={road} topFb={inputs.topFb} />}
 
       <section aria-label="His week">
-        <h2>His week</h2>
-        <p className="hint">The same plan his app shows him: arm care and workouts by day, built from the team schedule.</p>
         <div className="cycle" role="tablist" aria-label="His week">
           {days.map((d, i) => (
             <button key={d.date} role="tab" aria-selected={i === pick} className={`cycle-day ${i === pick ? 'on' : ''} role-${d.role}`} onClick={() => setPick(i)}>
@@ -139,109 +148,100 @@ export function PitcherPage({ id }: { id: string }) {
             </button>
           ))}
         </div>
-        <p className="hint">
-          {pick > 0 ? 'If his arm feels good that day.'
-            : hold ? 'Open hold: no throwing until it is cleared.'
-              : todays ? `Checked in today${typeof todays.armScale === 'number' ? `: ${todays.armScale} of 10` : ''}.`
-                : 'No check-in yet today, so this is the plan for an arm that feels good.'}
-        </p>
-        {sel.role === 'bullpen' && dayFeel !== 'pain' && penLine(road, sel.date) && <p className="panel throw-line"><strong>{penLine(road, sel.date)}</strong></p>}
-        {turn && dayFeel !== 'pain' && <p className="panel throw-line"><strong>Two at a time{turn.start ? ` at ${clock(turn.start)}` : ''}{turn.lead ? ` with ${turn.lead}` : ''}.</strong></p>}
+        {coach && pick === 0 && <p className="today-line"><span className={`arm-dot ${health.status}`} />{hold ? 'Open hold: no throwing until cleared.' : todays ? `Arm ${typeof todays.armScale === 'number' ? `${todays.armScale} of 10` : 'checked in'} today. ${health.todo}` : 'No check-in yet today.'}</p>}
+        {sel.role === 'bullpen' && dayFeel !== 'pain' && penLine(road, sel.date) && <p className="today-line">{penLine(road, sel.date)}</p>}
+        {turn && dayFeel !== 'pain' && <p className="today-line">Two at a time{turn.start ? ` at ${clock(turn.start)}` : ''}{turn.lead ? ` with ${turn.lead}` : ''}.</p>}
         <VideoContext.Provider value={videos}><PlanView plan={plan} feel={dayFeel} day={null} onReset={() => setPick(0)} resetLabel="Back to today" hideReset quiet /></VideoContext.Provider>
       </section>
 
-      {coach && doneDays && (
-        <section className="panel">
-          <h2>Did he do it?</h2>
-          <ol className="done-week">
-            {Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).map((d) => {
-              const r = doneDays.find((x) => x.day === d);
-              const mark = !r ? '' : r.done === 'all' ? '\u2713' : r.done === 'some' ? '\u00bd' : '\u2013';
-              return <li key={d} className={`done-${r?.done ?? 'blank'}`}><span className="hint">{new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'narrow' })}</span><strong>{mark}</strong></li>;
-            })}
-          </ol>
-          <p className="hint">From his app, last 7 days: {doneDays.filter((x) => x.done === 'all').length} all done, {doneDays.filter((x) => x.done === 'some').length} part done, {7 - doneDays.length} not logged.</p>
-        </section>
-      )}
+      <div className="folds">
+        {coach && (
+          <Fold title="Arm health" value={health.status === 'unknown' ? 'No check-ins' : ARM_WORD[health.status]}>
+            <p><strong>{health.todo}</strong></p>
+            <p className="hint">
+              {health.latest ? `Last check-in ${prettyDate(health.latest.date)}: ${health.latest.flag === 'pain' ? 'pain' : health.latest.flag === 'restriction' ? 'restriction' : `${health.latest.scale ?? '\u2013'} of 10`}. ` : ''}
+              {health.usual !== null ? `His usual: ${health.usual}. ` : ''}
+              {health.avg7 !== null ? `Last 7 days: average ${health.avg7} over ${health.checkins7} day${health.checkins7 === 1 ? '' : 's'}. ` : ''}
+              {health.areas.length ? `Where, last 2 weeks: ${health.areas.map(([x, n]) => `${x} ${n}`).join(', ')}.` : ''}
+            </p>
+            {arm.length > 0 && (
+              <table className="table arm-history">
+                <tbody>
+                  {arm.slice(0, 30).map((c) => (
+                    <tr key={c.id}>
+                      <td>{prettyDate(c.date)}</td>
+                      <td><strong>{c.armScale ?? '\u2013'}</strong> <span className="armbar" style={{ width: `${(c.armScale ?? 0) * 8}px` }} /></td>
+                      <td>{[...(c.areas ?? []), c.flag === 'pain' ? 'pain reported' : c.flag === 'restriction' ? 'restriction' : ''].filter(Boolean).join(', ')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <p className="hint">His own 0 to 10, against himself. Draft rules for the athletic trainer; never a clearance or a diagnosis.</p>
+          </Fold>
+        )}
 
-      {coach && <section className={`panel private arm-health arm-${health.status}`}>
-        <h2>Arm health</h2>
-        <p className="big-line"><strong>{health.todo}</strong></p>
-        <p className="hint">
-          {health.latest ? `Last check-in ${prettyDate(health.latest.date)}: ${health.latest.flag === 'pain' ? 'pain' : health.latest.flag === 'restriction' ? 'restriction' : `${health.latest.scale ?? '\u2013'} of 10`}. ` : ''}
-          {health.usual !== null ? `His usual: ${health.usual}. ` : ''}
-          {health.avg7 !== null ? `Last 7 days: average ${health.avg7} over ${health.checkins7} check-in day${health.checkins7 === 1 ? '' : 's'}. ` : ''}
-          {health.areas.length ? `Where, last 2 weeks: ${health.areas.map(([x, n]) => `${x} ${n}`).join(', ')}.` : ''}
-        </p>
-        <p className="hint">His own 0 to 10, against himself. Draft rules for the athletic trainer to approve; never a clearance or a diagnosis.</p>
-      </section>}
+        {coach && doneDays && (
+          <Fold title="Did he do it?" value={`${doneDays.filter((x) => x.done === 'all').length} of 7 days`}>
+            <ol className="done-week">
+              {Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).map((d) => {
+                const x = doneDays.find((y) => y.day === d);
+                const mark = !x ? '' : x.done === 'all' ? '\u2713' : x.done === 'some' ? '\u00bd' : '\u2013';
+                return <li key={d} className={`done-${x?.done ?? 'blank'}`}><span className="hint">{new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'narrow', timeZone: 'UTC' })}</span><strong>{mark}</strong></li>;
+              })}
+            </ol>
+            <p className="hint">From his app: {doneDays.filter((x) => x.done === 'some').length} part done, {7 - doneDays.length} not logged.</p>
+          </Fold>
+        )}
 
-      {coach && <section className="panel private">
-        <h2>Strength goals</h2>
-        {weighed?.weightLb ? (
-          <>
-            <p className="hint">From his {weighed.weightLb} lb on {prettyDate(weighed.date)}: each level&rsquo;s ratio times his body weight. Squat and trap bar are estimated maxes. Same lifts for everyone; the strength coach places him at a level and signs off on form before he moves up. Draft levels, coach only.</p>
-            <table className="table goals">
-              <thead><tr><th>Level</th><th>Squat</th><th>Trap bar</th><th>Chin-ups</th><th>Push-ups</th></tr></thead>
+        <Fold title="Bullpen history"><BullpenHistory athleteId={id} /></Fold>
+
+        {coach && (
+          <Fold title="Strength goals" value={weighed?.weightLb ? `From ${weighed.weightLb} lb` : 'Needs body weight'}>
+            {weighed?.weightLb ? (
+              <>
+                <table className="table goals">
+                  <thead><tr><th>Level</th><th>Squat</th><th>Trap bar</th><th>Chin-ups</th><th>Push-ups</th></tr></thead>
+                  <tbody>
+                    {goalsFor(weighed.weightLb).map((g) => (
+                      <tr key={g.level.n}><td><strong>{g.level.n} {g.level.name}</strong></td><td>{g.squat}</td><td>{g.trapBar}</td><td>{g.chinUps}</td><td>{g.pushUps}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="hint">His {weighed.weightLb} lb ({prettyDate(weighed.date)}) times each level. Same lifts for everyone; the strength coach places him. Draft, coach only.</p>
+              </>
+            ) : (
+              <p>Shows once Test day has his body weight. <a href={`#/tests?p=${encodeURIComponent(id)}`}>Test day</a></p>
+            )}
+          </Fold>
+        )}
+
+        {coach && <Fold title="Test day"><TestHistory athleteId={id} /></Fold>}
+
+        {coach && !a.staff && (
+          <Fold title="Expected velocity" value={`${complete} of ${LINE_NEEDS} records`}>
+            <p>Not shown yet. Meridian&rsquo;s own formula is fit once about {LINE_NEEDS} pitcher records have all four:</p>
+            <table className="table">
               <tbody>
-                {goalsFor(weighed.weightLb).map((g) => (
-                  <tr key={g.level.n}><td><strong>{g.level.n} {g.level.name}</strong><div className="hint">{g.level.trainingAge}</div></td><td>{g.squat}</td><td>{g.trapBar}</td><td>{g.chinUps}</td><td>{g.pushUps}</td></tr>
-                ))}
+                <tr><td>Body weight</td><td>{inputs.weight ? `${inputs.weight} lb` : 'Not yet'}</td></tr>
+                <tr><td>Broad jump</td><td>{inputs.jump !== null ? `${inputs.jump} in` : 'Not yet'}</td></tr>
+                <tr><td>Med ball, throwing side</td><td>{inputs.mb !== null ? `${inputs.mb} mph${inputs.mbLb ? `, ${inputs.mbLb} lb ball` : ''}` : 'Not yet'}</td></tr>
+                <tr><td>Top fastball, radar</td><td>{inputs.topFb ? `${inputs.topFb} mph` : 'Not yet'}</td></tr>
               </tbody>
             </table>
-          </>
-        ) : (
-          <p>His goals show here once Test day has his body weight. <a href={`#/tests?p=${encodeURIComponent(id)}`}>Enter it on Test day</a></p>
+          </Fold>
         )}
-      </section>}
 
-      {coach && <PlayerAppPanel athlete={a} />}
-      <BullpenHistory athleteId={id} />
+        {coach && !a.staff && (
+          <Fold title="Game readiness" value={r.headline}>
+            <ReadinessBar r={r} team={ready.team} />
+            <p>Built to <strong>{r.built}</strong> of {r.target} pitches{r.assumed ? ' (assumed: two 20-pitch bullpens a week)' : ''}.{r.next ? ` Next outing: ${r.next.pitches} pitches, ${prettyDate(r.next.date)} at the earliest.` : ''}</p>
+            <p><a href={`#/readiness/${encodeURIComponent(id)}`}>Details and add throwing</a></p>
+          </Fold>
+        )}
 
-      {coach && arm.length > 0 && (
-        <section className="panel private">
-          <h2>Arm check-ins</h2>
-          <p className="hint">His own 0 to 10 number, newest first. For spotting trends with him, not a clearance or a diagnosis.</p>
-          <table className="table arm-history">
-            <tbody>
-              {arm.slice(0, 30).map((c) => (
-                <tr key={c.id}>
-                  <td>{prettyDate(c.date)}</td>
-                  <td><strong>{c.armScale ?? '\u2013'}</strong> <span className="armbar" style={{ width: `${(c.armScale ?? 0) * 8}px` }} /></td>
-                  <td>{[...(c.areas ?? []), c.flag === 'pain' ? 'pain reported' : c.flag === 'restriction' ? 'restriction' : ''].filter(Boolean).join(', ')}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
-
-      {coach && <TestHistory athleteId={id} />}
-
-      {coach && !a.staff && (
-        <section className="panel expected-velo">
-          <h2>Expected velocity</h2>
-          <p><strong>Not shown yet.</strong> It comes from Meridian&rsquo;s own formula, fit on our pitchers once about {LINE_NEEDS} pitcher records have every input. {complete} of {LINE_NEEDS} so far.</p>
-          <table className="table">
-            <tbody>
-              <tr><td>Body weight</td><td>{inputs.weight ? `${inputs.weight} lb` : 'Not yet'}</td></tr>
-              <tr><td>Broad jump</td><td>{inputs.jump !== null ? `${inputs.jump} in` : 'Not yet'}</td></tr>
-              <tr><td>Med ball, throwing side</td><td>{inputs.mb !== null ? `${inputs.mb} mph${inputs.mbLb ? `, ${inputs.mbLb} lb ball` : ''}` : 'Not yet'}</td></tr>
-              <tr><td>Top fastball, radar</td><td>{inputs.topFb ? `${inputs.topFb} mph` : 'Not yet'}</td></tr>
-            </tbody>
-          </table>
-          <p className="hint">Test day fills the first three; charted bullpens with the radar fill the last.</p>
-        </section>
-      )}
-
-      {coach && !a.staff && (
-        <section className="panel">
-          <h2>Game readiness <span className={`rstate ${r.state}`}>{r.headline}</span></h2>
-          <ReadinessBar r={r} team={ready.team} />
-          <p>Built to <strong>{r.built}</strong> of {r.target} pitches{r.assumed ? ' (assumed: two 20-pitch bullpens a week)' : ''}.{r.next ? ` Next outing: ${r.next.pitches} pitches, ${prettyDate(r.next.date)} at the earliest.` : ''}</p>
-          <p><a href={`#/readiness/${encodeURIComponent(id)}`}>Details and add throwing</a></p>
-        </section>
-      )}
+        {coach && <Fold title="Login, parent OK and note to him"><PlayerAppPanel athlete={a} /></Fold>}
+      </div>
     </div>
   );
 }
