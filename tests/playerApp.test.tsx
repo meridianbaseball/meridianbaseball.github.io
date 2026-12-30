@@ -234,7 +234,7 @@ describe('trainer program', () => {
     server.session = { user: { id: 'u1' }, access_token: 't' };
     server.tables.player_checkins.push({ id: 'k0', player_id: 'p1', day: today, arm_scale: 6, areas: [], flag: '', created_at: new Date().toISOString() });
     render(<PlanPage />);
-    expect(await screen.findByText(/Focus work waits/)).toBeTruthy();
+    expect(await screen.findByText('Recovery day. No throwing.')).toBeTruthy();
     expect(screen.queryByText(/full effort, radar on|med ball fast/)).toBeNull();
     cleanup();
     server.tables.player_checkins.push({ id: 'k1', player_id: 'p1', day: today, arm_scale: null, areas: [], flag: 'pain', created_at: new Date(Date.now() + 1000).toISOString() });
@@ -336,7 +336,7 @@ describe('coach phone sync', () => {
     ]);
 
     const r1 = await syncPlayers(db);
-    expect(r1).toEqual({ checkins: 1, bullpens: 1, focus: 1, plans: 1, throws: 0, tests: 0, profiles: 1 });
+    expect(r1).toEqual({ checkins: 1, bullpens: 1, focus: 1, plans: 2, throws: 0, tests: 0, profiles: 1 });
     const day = await loadDay(db, a.id, today);
     expect(day.gate.canThrow).toBe(false);
     expect(day.concerns.some((c) => c.kind === 'pain' && c.blocking)).toBe(true);

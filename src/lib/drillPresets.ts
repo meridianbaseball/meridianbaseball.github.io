@@ -2,7 +2,7 @@
 // No drill here has a study showing it raises high school velocity: they are low-risk coaching tools.
 // "Throws" drills use a regular baseball at catch-play effort, and every rep counts in his daily throwing total.
 // Left out on purpose: towel or dry drills, separate stride drills, held separation stretches, one-arm 2 lb med ball,
-// weighted and underload balls, pulldowns, run-and-guns, max crow hops, max-distance long toss and heavy plyo drills.
+// weighted and underload balls and heavy plyo drills. Pulldowns and max long toss are in the velocity days (track.ts), not here.
 
 export interface DrillPreset {
   id: string;

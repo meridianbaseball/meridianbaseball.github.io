@@ -1,6 +1,6 @@
 // Arm health at a glance, from his own check-ins: plain rules, no AI, no score. Never a clearance or a diagnosis.
 // Thresholds match the player app's arm care versions (0 to 2 full, 3 to 4 light, 5 or more mobility) and the
-// readiness rule (2 above his usual repeats the last outing). Draft thresholds for the athletic trainer to approve.
+// readiness rule (2 above his usual, from 3 up, repeats the last outing). Draft thresholds for the athletic trainer to approve.
 import type { CheckIn, Concern } from '../types';
 
 export type ArmStatus = 'stop' | 'trainer' | 'easy' | 'light' | 'full' | 'unknown';
@@ -48,8 +48,8 @@ export function armHealth(checkins: readonly CheckIn[], concerns: readonly Conce
   if (!last || daysFrom(last.date, today) > 3) return { ...base, status: 'unknown', todo: last ? `No check-in for ${daysFrom(last.date, today)} days. Ask him to check in so his plan adjusts.` : 'No check-ins yet. His plan adjusts once he checks in.' };
   const n = s(last);
   if (n !== null && n >= 5 && (s(prev) ?? 0) >= 5) return { ...base, status: 'trainer', todo: 'Sore at two check-ins in a row: athletic trainer before he throws again.' };
-  if (n !== null && n >= 5) return { ...base, status: 'easy', todo: 'Sore: mobility only today, no bands, no throwing. Check again next practice.' };
-  if (n !== null && usual !== null && n >= usual + 2) return { ...base, status: 'light', todo: `Above his usual ${usual}: lightest band, repeat his last outing. Two in a row goes to the trainer.` };
+  if (n !== null && n >= 5) return { ...base, status: 'easy', todo: 'Sore: recovery day, no throwing and no bands. Two easy throwing days before his full plan is back.' };
+  if (n !== null && n >= 3 && usual !== null && n >= usual + 2) return { ...base, status: 'light', todo: `Above his usual ${usual}: lightest band, repeat his last outing. Two in a row goes to the trainer.` };
   if (n !== null && n >= 3) return { ...base, status: 'light', todo: 'Tired or tight: lightest band, easy catch play, no hard throws.' };
   return { ...base, status: 'full', todo: 'Feeling normal: full plan.' };
 }

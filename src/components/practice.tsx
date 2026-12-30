@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { scaleWords } from '../lib/soreness';
 import { db } from '../db';
 import {
   CALL_LABEL,
@@ -59,7 +60,7 @@ export function CheckInForm({ athleteId, date, lastScale, onDone, onCancel, timi
           <button key={n} type="button" className={`scale-n ${scale === n ? 'on' : ''}`} aria-pressed={scale === n} onClick={() => setScale(scale === n ? null : n)}>{n}</button>
         ))}
       </div>
-      <div className="scale-ends" aria-hidden="true"><span>0 = no soreness</span><span>10 = worst soreness</span></div>
+      {scale === null ? <div className="scale-ends" aria-hidden="true"><span>0 = no soreness</span><span>10 = worst soreness</span></div> : <p className="scale-word" aria-live="polite">{scaleWords(scale)}</p>}
       {!!scale && (
         <>
           <div className="label">Where?</div>

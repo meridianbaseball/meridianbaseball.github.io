@@ -5,6 +5,8 @@ import { WatchVideo } from './videos';
 
 /** "About 20 minutes" from the step's note, or how many exercises it has. */
 export function stepHint(b: Block): string {
+  // Throwing steps say how much, not how many drills are inside.
+  if (/^(Throwing|Easy bullpen|Easy catch|Catch play)$/.test(b.title) && b.note && !b.note.startsWith('About')) return b.note.replace(/ (If anything|Throw what|The hard).*$/, '');
   const time = /^About (?:\d+)(?: to \d+)? minutes/.exec(b.note ?? '')?.[0];
   return time ?? (b.items.length ? `${b.items.length} exercise${b.items.length === 1 ? '' : 's'}` : b.note ?? '');
 }

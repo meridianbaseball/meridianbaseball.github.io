@@ -23,7 +23,8 @@ describe('arm health', () => {
     expect(armHealth([ck(t, 6)], [], t).status).toBe('easy');
     expect(armHealth([ck('2027-01-09', 5), ck(t, 6)], [], t).status).toBe('trainer');
     expect(armHealth([ck(t, null, 'pain')], [], t).status).toBe('stop');
-    expect(armHealth([ck('2027-01-01', 0), ck('2027-01-03', 0), ck('2027-01-06', 0), ck(t, 2)], [], t).todo).toMatch(/Above his usual 0/);
+    expect(armHealth([ck('2027-01-01', 0), ck('2027-01-03', 0), ck('2027-01-06', 0), ck(t, 3)], [], t).todo).toMatch(/Above his usual 0/);
+    expect(armHealth([ck('2027-01-01', 0), ck('2027-01-03', 0), ck('2027-01-06', 0), ck(t, 2)], [], t).status).toBe('full');
     expect(armHealth([ck(t, 0)], [{ athleteId: 'x', date: t, at: t, kind: 'pain', blocking: true, note: '', sessionId: null, followUpDate: t, followUpDoneAt: null, resolvedAt: null } as never], t).status).toBe('stop');
   });
 });

@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, displayName } from '../db';
 import { boiseDate } from '../lib/bullpen';
 import { useState } from 'react';
-import { TrackGuide } from '../components/TrackPanel';
+import { SoreGuide, TrackGuide } from '../components/TrackPanel';
 import { TRACKS, saveTrack, suggestAll, trackLabel, type Suggestion } from '../lib/track';
 import type { Athlete, TrackId } from '../types';
 
@@ -34,6 +34,7 @@ export function FocusPage() {
         </section>
       ))}
       <Guides />
+      <SoreGuide />
     </div>
   );
 }

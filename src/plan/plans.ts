@@ -68,6 +68,31 @@ export const EX: Record<string, Exercise> = {
   easyCardio: { id: 'easyCardio', dose: '10 minutes', name: 'Easy bike or brisk walk', how: 'You should be able to talk the whole time.' },
   broadJump: { id: 'broadJump', dose: '3 x 3', name: 'Broad jump', how: 'Swing your arms, jump forward off two feet and stick the landing. Walk back and reset every rep.' },
   medballRotation: { id: 'medballRotation', dose: '3 x 5 each side', name: 'Two-hand med ball throw into a wall', how: 'Side-on to the wall, ball at your back hip, both hands on it. Turn your hips and throw it into the wall as fast as you can. Use the ball your strength coach gives you.' },
+  bodySplitSquat: { id: 'bodySplitSquat', dose: '3 x 10 each leg', name: 'Body-weight split squat', how: 'One foot forward, one back, hands on your hips. Lower until the back knee is just off the floor, then stand up tall.' },
+  easyCatch: { id: 'easyCatch', dose: '20 to 25 throws', name: 'Easy catch play', how: 'Short and relaxed. Only as far as you can throw without strain.' },
+  // Arm care that follows the six wrist and forearm moves, finger strength, push-and-hold and slow-lowering shoulder work.
+  forearmSix: { id: 'forearmSix', dose: '1 x 10 each way', name: 'Forearm, all six ways', how: 'Light dumbbell or hammer, forearm on a bench. Curl the wrist up, then palm down and lift the back of the hand. Turn the palm up, then down. Tilt toward the thumb, then toward the little finger. Slow both ways.' },
+  fingers: { id: 'fingers', dose: '2 x 8 each', name: 'Finger strength', how: 'Hold a baseball with only your fingertips and squeeze for 3 seconds. Then put a rubber band around all five fingertips and open your hand slowly.' },
+  wallHold: { id: 'wallHold', dose: '3 x 10 seconds each way', name: 'Push into the wall and hold', how: 'Elbow bent 90 degrees at your side. Push the back of your hand into a wall or door frame and hold, then turn and push with your palm. Build up over 3 seconds. Firm, never painful.' },
+  slowEr: { id: 'slowEr', dose: '2 x 10', name: 'Side-lying rotation, slow down', how: 'Light dumbbell, elbow tucked at your side. Lift it in 1 second, lower it in 4.' },
+  // Lifts that make it single-leg and rotational.
+  singleLegRdl: { id: 'singleLegRdl', dose: '3 x 8 each leg', name: 'Single-leg Romanian deadlift', how: 'Dumbbell in the hand opposite your standing leg. Push your hips back, back flat, until you feel your hamstring, then stand tall.' },
+  oneArmRow: { id: 'oneArmRow', dose: '3 x 8 each arm', name: 'One-arm dumbbell row', how: 'Hand and knee on a bench, back flat. Pull the dumbbell to your hip, lower it slowly.' },
+  cableChop: { id: 'cableChop', dose: '3 x 8 each side', name: 'Half-kneeling chop', how: 'One knee down, side-on to a cable or band set high. Pull it down across your body with both hands and turn your trunk. Hips stay still.' },
+  // Catch-play drills by focus. Five throws each, inside the catch play he already does.
+  movingTarget: { id: 'movingTarget', dose: '5 throws', name: 'Moving target', how: 'Your partner moves the glove to a new spot before every throw. Hit it, and change your tempo each time.', drill: true },
+  oneEye: { id: 'oneEye', dose: '5 throws', name: 'One-eye throws', how: 'At 45 feet or closer. Close one eye, find the glove, throw easy. Open both eyes before the ball comes back.', drill: true },
+  changeupCatch: { id: 'changeupCatch', dose: '5 throws', name: 'Changeup-grip catch', how: 'Changeup grip, fastball arm speed, at the distance you are already throwing.', drill: true },
+  mixedGrips: { id: 'mixedGrips', dose: '5 throws', name: 'Mixed grips', how: 'Tell your partner a pitch and a spot, then throw it. Change both every throw. Easy effort.', drill: true },
+  landStrong: { id: 'landStrong', dose: '5 throws', name: 'Land strong', how: 'Stride, land on a firm front leg and throw over it. Hold your finish for a second.', drill: true },
+  // Full-effort throwing on a velocity day (RJ, Dec 30). Regular baseball only, one kind a day, and the bullpen after it is short and easy.
+  maxLongToss: { id: 'maxLongToss', dose: '8 to 10 throws at your farthest', name: 'Long toss, as far as you can', how: 'Loosen up on an easy arc and move back until you reach your farthest. Throw 8 to 10 there with a crow hop, resting between throws. Then work back in on a line for 5 or 6 throws. Regular baseball. Stop if it gets sore.' },
+  pulldowns: { id: 'pulldowns', dose: '6 throws, a minute between', name: 'Pulldowns', how: 'After your full warm-up and catch play. Shuffle or crow hop into it and throw on a line into a net as hard as you can. Regular baseball, radar on, write down your best. Stop if it gets sore or your speed drops.' },
+  // How to throw the bullpen he already has. Never adds a pitch.
+  penVelo: { id: 'penVelo', dose: 'Your planned pitches', name: 'Fastball first', how: 'Most of it fastballs, then your changeup. One thought: smooth, then fast at the end.' },
+  penCommand: { id: 'penCommand', dose: 'Your planned pitches', name: 'New target every pitch', how: 'Call a spot before every pitch. Never the same spot twice in a row. Think only about the glove.' },
+  penArsenal: { id: 'penArsenal', dose: 'Your planned pitches', name: 'Mix every pitch', how: 'First half: shape and feel, any strike is good. Second half: call the pitch and the spot, then hit it. Never the same pitch three times in a row.' },
+  penArm: { id: 'penArm', dose: 'Your planned pitches', name: 'Smooth and easy', how: 'Same easy effort on every pitch, no radar. Stop if it gets sorer as you throw.' },
   trapBar: { id: 'trapBar', dose: '3 x 5', name: 'Trap bar deadlift', how: `Feet under the bar, chest up, push the floor away. Use a weight you could lift 2 more times with good form. Goal for levels 2 to 5: ${ratioPath((l) => l.trapBar)} your body weight.` },
   squat: { id: 'squat', dose: '3 x 5', name: 'Squat', how: `Brace, sit down between your heels, knees over toes, stand tall. Level 1 is goblet squats until your strength coach OKs your form. Goal for levels 2 to 5: ${LEVELS.filter((l) => l.squat && l.squat[0] === l.squat[1]).map((l) => `${l.squat?.[0]}x`).join(', ')}, then ${LEVELS[4].squat?.[0]}x to ${LEVELS[4].squat?.[1]}x your body weight.` },
   splitSquat: { id: 'splitSquat', dose: '3 x 6 each leg', name: 'Rear-foot-elevated split squat', how: 'Back foot on a bench, front shin about straight up. Lower until the back knee is just off the floor. Goal: both legs lift the same weight, within about 10%.' },
@@ -100,6 +125,11 @@ export interface Plan {
   blocks: Block[];
   /** Pain: no exercises at all, only stop and tell. */
   stop?: boolean;
+  /** What the next few days look like while the arm comes first. */
+  next?: Array<[string, string]>;
+  nextTitle?: string;
+  /** The arm is resting: shown as a recovery plan, not a workout. */
+  rest?: boolean;
 }
 
 const tellCoach = 'Tell your coach how your arm feels at the start of practice.';
@@ -114,6 +144,8 @@ export const PAIN_PLAN: Plan = {
     'Telling us about pain never costs you your spot or your playing time.',
   ],
   blocks: [],
+  nextTitle: 'What happens next',
+  next: [['Tomorrow', 'Your app shows work that doesn\u2019t use your arm.'], ['Once cleared', 'Three easy throwing days, then your next bullpen.']],
 };
 
 export const PLANS_BY_FEEL: Record<Exclude<Feel, 'pain'>, Record<DayKind, Plan>> = {

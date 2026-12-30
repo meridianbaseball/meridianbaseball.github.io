@@ -10,6 +10,7 @@ import { SYNC_PUBLIC_KEY, SYNC_URL, ensureTeamKey } from './sync';
 import { gamePlanFor, type GamePlan } from './gamePlan';
 import { throwLabel, type ThrowLog } from './logs';
 import { dataUrlToBlob } from './cloud';
+import { holdFrom, type Hold } from './soreness';
 import type { SharedSchedule } from './schedule';
 
 export const LOGIN_DOMAIN = 'accounts.meridian-pitching-lab.app';
@@ -33,6 +34,8 @@ export interface RemotePlayer {
   focus: string[];
   /** His main focus, picked by a coach. */
   track?: Track | null;
+  /** Open hold, and when a coach last recorded that he was cleared. */
+  arm_hold?: Hold | null;
   trainer_program: string[];
   trainer_note: string;
   game_plan?: GamePlan | null;
@@ -328,6 +331,14 @@ export async function syncPlayers(db: LabDB): Promise<SyncResult> {
       sent[`k:${p.id}`] = track;
       out.focus++;
     }
+    // An open hold, or the day he was cleared, so his plan waits or eases him back into throwing.
+    const hold = holdFrom(await db.concerns.where('athleteId').equals(a.id).toArray());
+    const holdStamp = JSON.stringify(hold);
+    if (sent[`h:${p.id}`] !== holdStamp && (hold.open || hold.cleared || sent[`h:${p.id}`])) {
+      must(await sb.from('players').update({ arm_hold: hold }).eq('id', p.id));
+      sent[`h:${p.id}`] = holdStamp;
+      out.plans++;
+    }
     const focus = (a.focus ?? []).map((f) => f.trim()).filter(Boolean).slice(0, 2);
     if (JSON.stringify(focus) === JSON.stringify(p.focus ?? [])) continue;
     must(await sb.from('players').update({ focus }).eq('id', p.id));
@@ -368,7 +379,7 @@ export const player = {
     const sb = client('player');
     const { data } = await sb.auth.getSession();
     if (!data.session) return null;
-    const row = must(await sb.from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_at, profile_at, coach_note, coach_note_at, focus, track, trainer_program, trainer_note, game_plan, active').eq('user_id', data.session.user.id).maybeSingle());
+    const row = must(await sb.from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_at, profile_at, coach_note, coach_note_at, focus, track, arm_hold, trainer_program, trainer_note, game_plan, active').eq('user_id', data.session.user.id).maybeSingle());
     if (!row) return null;
     const r = row as RemotePlayer;
     return { ...r, focus: r.focus ?? [], trainer_program: r.trainer_program ?? [], trainer_note: r.trainer_note ?? '' };
