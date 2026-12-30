@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { scaleWords } from '../lib/soreness';
+import { ArmScale } from './ArmScale';
+import { shown } from '../lib/armScale';
 import { db } from '../db';
 import {
   CALL_LABEL,
@@ -32,7 +33,7 @@ export function Choice<T extends string>({ label, value, options, onChange }: { 
 
 export const AREAS = ['Shoulder', 'Elbow', 'Forearm', 'Biceps', 'Back', 'Other'];
 
-/** Arm check-in in two taps: a number on his own 0 to 10 scale, and where, if anywhere. */
+/** Arm check-in in two taps: a number on his own 1 to 5 scale, and where, if anywhere. */
 export function CheckInForm({ athleteId, date, lastScale, onDone, onCancel, timing, sessionId, title, cancelLabel }: { athleteId: string; date: string; lastScale?: number | null; onDone: () => void; onCancel?: () => void; timing?: 'before' | 'after'; sessionId?: string; title?: string; cancelLabel?: string }) {
   const [scale, setScale] = useState<number | null>(null);
   const [areas, setAreas] = useState<string[]>([]);
@@ -54,13 +55,8 @@ export function CheckInForm({ athleteId, date, lastScale, onDone, onCancel, timi
   return (
     <div className="checkin private-box">
       {title && <h2>{title}</h2>}
-      <div className="label">How sore is your arm{timing === 'after' ? ' now' : ''}? Lower is better.{lastScale !== null && lastScale !== undefined ? ` Last time: ${lastScale}.` : ''}</div>
-      <div className="scale" role="group" aria-label="Arm soreness, 0 none to 10 worst">
-        {Array.from({ length: 11 }, (_, n) => (
-          <button key={n} type="button" className={`scale-n ${scale === n ? 'on' : ''}`} aria-pressed={scale === n} onClick={() => setScale(scale === n ? null : n)}>{n}</button>
-        ))}
-      </div>
-      {scale === null ? <div className="scale-ends" aria-hidden="true"><span>0 = no soreness</span><span>10 = worst soreness</span></div> : <p className="scale-word" aria-live="polite">{scaleWords(scale)}</p>}
+      <div className="label">How sore is your arm{timing === 'after' ? ' now' : ''}? Lower is better.{lastScale !== null && lastScale !== undefined ? ` Last time: ${shown(lastScale)}.` : ''}</div>
+      <ArmScale value={scale} onChange={setScale} />
       {!!scale && (
         <>
           <div className="label">Where?</div>

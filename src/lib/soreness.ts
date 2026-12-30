@@ -1,26 +1,19 @@
-// The coaches' game plan for a sore arm: today and the next few days, from his own 0 to 10 check-ins.
-// The scale (bands proposed to RJ Dec 30, draft until the coaches and the athletic trainer sign off):
-//   0 to 2 full plan, 3 to 4 lighter day, 5 or more no throwing and a recovery day.
+// The coaches' game plan for a sore arm: today and the next few days, from his own 1 to 5 check-ins.
+// The scale (1 to 5, RJ's pick Dec 30; cutoffs draft until the athletic trainer signs off). Numbers in this file are the
+// saved 0 to 10 behind it, see armScale.ts:
+//   1 to 2 full plan, 3 lighter day, 4 to 5 no throwing and a recovery day.
 //   Pain, numbness, or anything that changes how he throws: stop at any number. The athletic trainer runs the arm;
 //   this only covers what does not use it, and an easy way back into throwing once he is cleared.
 // Plain date rules, no AI. It never clears anyone, and a missed bullpen is never made up.
+import { SCALE_WORDS } from './armScale';
 import type { CheckIn, Concern } from '../types';
 import { EX, PAIN_PLAN, armWarmup, feelFromCheckIn, matFlowNoShoulder, mobility, throwWarmup, type Block, type Feel, type Plan } from '../plan/plans';
 import { addDays, planForRole, type Role } from '../plan/cycle';
 
-/** What each number feels like. Shown when he taps it, so everyone means the same thing by a 4. No consequences here, so nobody rounds down. */
-export function scaleWords(n: number): string {
-  if (n === 0) return 'No soreness.';
-  if (n <= 2) return 'A little sore. Gone once you warm up.';
-  if (n <= 4) return 'Sore. It eases as you warm up.';
-  if (n <= 6) return 'Sore all day, or still there after you warm up.';
-  return 'Very sore. You feel it doing normal things.';
-}
-
 export const BANDS: Array<{ range: string; name: string; feels: string; today: string }> = [
-  { range: '0 to 2', name: 'Full plan', feels: scaleWords(1), today: 'Everything on his plan.' },
-  { range: '3 to 4', name: 'Lighter day', feels: scaleWords(3), today: 'Lightest band and easy catch. No bullpen, no hard throws, no dumbbell arm work. Legs are fine.' },
-  { range: '5 to 10', name: 'Recovery day', feels: scaleWords(5), today: 'No throwing and no bands. Easy bike, mobility and floor work. Then two easy throwing days before the full plan is back.' },
+  { range: '1 to 2', name: 'Full plan', feels: SCALE_WORDS[2], today: 'Everything on his plan.' },
+  { range: '3', name: 'Lighter day', feels: SCALE_WORDS[3], today: 'Lightest band and easy catch. No bullpen, no hard throws, no dumbbell arm work. Legs are fine.' },
+  { range: '4 to 5', name: 'Recovery day', feels: SCALE_WORDS[4], today: 'No throwing and no bands. Easy bike, mobility and floor work. Then two easy throwing days before the full plan is back.' },
   { range: 'Pain', name: 'Stop', feels: 'Sharp, numb or tingling, or it changes how he throws.', today: 'Stop at any number and tell a coach. The athletic trainer sees him and runs the arm. We cover the rest of him.' },
 ];
 
@@ -119,14 +112,14 @@ const BACK_DAYS: Array<{ headline: string; warm: Block; throwing: Block }> = [
 ];
 
 const NEXT_SORE: Plan['next'] = [
-  ['0 to 2', 'Short, easy catch. Then one more easy day, then your full plan.'],
-  ['3 to 4', 'A lighter day. Easy catch only.'],
-  ['5 or more', 'Another recovery day, and the athletic trainer looks at it before you throw.'],
+  ['1 or 2', 'Short, easy catch. Then one more easy day, then your full plan.'],
+  ['3', 'A lighter day. Easy catch only.'],
+  ['4 or 5', 'Another recovery day, and the athletic trainer looks at it before you throw.'],
 ];
 const NEXT_LIGHT: Plan['next'] = [
-  ['0 to 2', 'Back to your full plan. A missed bullpen is not made up.'],
-  ['3 to 4', 'Another lighter day. Three in a row, talk to your coach.'],
-  ['5 or more', 'No throwing. A recovery day.'],
+  ['1 or 2', 'Back to your full plan. A missed bullpen is not made up.'],
+  ['3', 'Another lighter day. Three in a row, talk to your coach.'],
+  ['4 or 5', 'No throwing. A recovery day.'],
 ];
 
 export function sorePlan(s: ArmState, role: Role): Plan | null {
@@ -143,7 +136,7 @@ export function sorePlan(s: ArmState, role: Role): Plan | null {
   if (role === 'off') return { ...planForRole(feelOf(s), 'off'), next: s.stage === 'sore' ? NEXT_SORE : undefined };
   if (s.stage === 'sore') return {
     headline: 'Recovery day. No throwing.',
-    say: s.twice ? ['Two days in a row at 5 or more. See the athletic trainer before you throw again.'] : ['Sleep 8 hours, eat three real meals and drink water. That is most of the work today.'],
+    say: s.twice ? ['Two days in a row at 4 or 5. See the athletic trainer before you throw again.'] : ['Sleep 8 hours, eat three real meals and drink water. That is most of the work today.'],
     blocks: [BIKE, MOBILITY, { title: 'Mat flow', note: 'About 8 minutes, slow. No weight on your arm.', items: matFlowNoShoulder }, ...(role === 'strength' ? [LEGS_NO_ARM] : [])],
     nextTitle: 'Tomorrow, by your number',
     next: s.twice ? [['Next', 'Athletic trainer first. Then two easy throwing days, then your full plan.']] : NEXT_SORE,
@@ -157,7 +150,7 @@ export function sorePlan(s: ArmState, role: Role): Plan | null {
     say: s.afterPain ? ['If the athletic trainer gave you different steps, do those.'] : [],
     blocks: [d.warm, d.throwing, COOL, ...(role === 'strength' ? [LEGS_NO_ARM] : [])],
     nextTitle: 'Next',
-    next: [['0 to 2', after > 0 ? 'The next easy day, a little farther.' : 'Your full plan. A missed bullpen is not made up.'], ['3 or more', 'Tell your coach. You go lighter, not farther.']],
+    next: [['1 or 2', after > 0 ? 'The next easy day, a little farther.' : 'Your full plan. A missed bullpen is not made up.'], ['3 or more', 'Tell your coach. You go lighter, not farther.']],
   };
 }
 

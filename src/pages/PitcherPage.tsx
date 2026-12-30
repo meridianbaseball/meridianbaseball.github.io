@@ -18,6 +18,7 @@ import { schedule } from '../plan/cycle';
 import { type Feel } from '../plan/plans';
 import { PlanView, dayPlan, withPen } from '../plan/PlanPage';
 import { armStateOn, coachLine, entriesFrom, feelOf, holdFrom, soreWord } from '../lib/soreness';
+import { shown, shownOr } from '../lib/armScale';
 import { armHealth } from '../lib/armHealth';
 import { best } from '../lib/testDay';
 import { ensureCoach, playerAppOn } from '../lib/playerApp';
@@ -154,7 +155,7 @@ export function PitcherPage({ id }: { id: string }) {
             </button>
           ))}
         </div>
-        {coach && pick === 0 && <p className="today-line"><span className={`arm-dot ${health.status}`} />{hold ? 'Open hold: no throwing until cleared.' : todays ? `Arm ${typeof todays.armScale === 'number' ? `${todays.armScale} of 10` : 'checked in'} today. ${coachLine(armNow) ?? health.todo}` : `No check-in yet today.${coachLine(armNow) ? ` ${coachLine(armNow)}` : ''}`}</p>}
+        {coach && pick === 0 && <p className="today-line"><span className={`arm-dot ${health.status}`} />{hold ? 'Open hold: no throwing until cleared.' : todays ? `Arm ${typeof todays.armScale === 'number' ? `${shownOr(todays.armScale)} of 5` : 'checked in'} today. ${coachLine(armNow) ?? health.todo}` : `No check-in yet today.${coachLine(armNow) ? ` ${coachLine(armNow)}` : ''}`}</p>}
         {turn && dayFeel !== 'pain' && <p className="today-line">Two at a time{turn.start ? ` at ${clock(turn.start)}` : ''}{turn.lead ? ` with ${turn.lead}` : ''}.</p>}
         <VideoContext.Provider value={videos}><PlanView plan={withPen(plan, penLine(road, sel.date))} feel={dayFeel} day={null} onReset={() => setPick(0)} resetLabel="Back to today" hideReset quiet focus={focus} /></VideoContext.Provider>
       </section>
@@ -167,8 +168,8 @@ export function PitcherPage({ id }: { id: string }) {
           <Fold title="Arm health" value={health.status === 'unknown' ? 'No check-ins' : ARM_WORD[health.status]}>
             <p><strong>{health.todo}</strong></p>
             <p className="hint">
-              {health.latest ? `Last check-in ${prettyDate(health.latest.date)}: ${health.latest.flag === 'pain' ? 'pain' : health.latest.flag === 'restriction' ? 'restriction' : `${health.latest.scale ?? '\u2013'} of 10`}. ` : ''}
-              {health.usual !== null ? `His usual: ${health.usual}. ` : ''}
+              {health.latest ? `Last check-in ${prettyDate(health.latest.date)}: ${health.latest.flag === 'pain' ? 'pain' : health.latest.flag === 'restriction' ? 'restriction' : `${shownOr(health.latest.scale)} of 5`}. ` : ''}
+              {health.usual !== null ? `His usual: ${shownOr(health.usual)}. ` : ''}
               {health.avg7 !== null ? `Last 7 days: average ${health.avg7} over ${health.checkins7} day${health.checkins7 === 1 ? '' : 's'}. ` : ''}
               {health.areas.length ? `Where, last 2 weeks: ${health.areas.map(([x, n]) => `${x} ${n}`).join(', ')}.` : ''}
             </p>
@@ -178,14 +179,14 @@ export function PitcherPage({ id }: { id: string }) {
                   {arm.slice(0, 30).map((c) => (
                     <tr key={c.id}>
                       <td>{prettyDate(c.date)}</td>
-                      <td><strong>{c.armScale ?? '\u2013'}</strong> <span className="armbar" style={{ width: `${(c.armScale ?? 0) * 8}px` }} /></td>
+                      <td><strong>{shownOr(c.armScale)}</strong> <span className="armbar" style={{ width: `${typeof c.armScale === 'number' ? (shown(c.armScale) - 1) * 18 : 0}px` }} /></td>
                       <td>{[...(c.areas ?? []), c.flag === 'pain' ? 'pain reported' : c.flag === 'restriction' ? 'restriction' : ''].filter(Boolean).join(', ')}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             )}
-            <p className="hint">His own 0 to 10, against himself. Draft rules for the athletic trainer; never a clearance or a diagnosis.</p>
+            <p className="hint">His own 1 to 5, against himself. Check-ins from the old 0 to 10 are shown on the new scale. Draft rules for the athletic trainer; never a clearance or a diagnosis.</p>
           </Fold>
         )}
 

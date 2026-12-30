@@ -9,6 +9,7 @@ import type { LabDB } from '../db';
 import type { Athlete, CheckIn, Concern, Track, TrackId } from '../types';
 import { EX, mobility, type Block, type Exercise, type Feel, type Plan } from '../plan/plans';
 import { FIRST_PRACTICE, ROLE_SHORT, planForRole, type Role } from '../plan/cycle';
+import { shown } from './armScale';
 import { armHealth, median } from './armHealth';
 import { MIN_RECENT_PITCHES, TOP_GAP, pitcherProgress, readStandards, type PitcherProgress, type VeloStandards } from './progress';
 
@@ -41,14 +42,14 @@ const DAY = 86400000;
 const ago = (d: string, today: string) => Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${d}T12:00:00Z`)) / DAY);
 const hurt = (c: CheckIn) => c.flag === 'pain' || c.flag === 'restriction' || c.armFeel === 'pain' || c.restriction === 'yes';
 
-/** Why his arm comes first, or null. Draft thresholds for the athletic trainer, the same 5 the daily plan uses. */
+/** Why his arm comes first, or null. Draft thresholds for the athletic trainer, the same cutoff the daily plan uses. */
 export function armReason(checkins: readonly CheckIn[], concerns: readonly Concern[], today: string): string | null {
   if (concerns.some((c) => c.blocking && !c.resolvedAt)) return 'Open hold. Athletic trainer first.';
   const recent = checkins.filter((c) => c.date <= today && ago(c.date, today) < 14);
   if (recent.some(hurt)) return 'Pain or a restriction reported in the last 2 weeks. Athletic trainer first.';
   if (armHealth(checkins, concerns, today).status === 'trainer') return 'Sore at two check-ins in a row. Athletic trainer before he throws again.';
   const sore = new Set(recent.filter((c) => (c.armScale ?? 0) >= 5).map((c) => c.date)).size;
-  return sore >= 2 ? `Soreness of 5 or more on ${sore} days in the last 2 weeks.` : null;
+  return sore >= 2 ? `Soreness of 4 or 5 on ${sore} days in the last 2 weeks.` : null;
 }
 
 /** The staff's middle Target %, from pitchers with a full bullpen of called pitches. Null under 6 pitchers. */
@@ -362,8 +363,8 @@ export async function gaugesFor(db: LabDB, id: string, today: string): Promise<G
       ticks: vs.length ? spread([std.varsity !== null ? { at: v(std.varsity), label: `Varsity ${std.varsity}` } : null, std.starter !== null ? { at: v(std.starter), label: `Starter ${std.starter}` } : null, midTop !== null ? { at: v(midTop), label: `Staff middle ${midTop}` } : null]) : [] },
     { id: 'command', title: 'On target', value: target, unit: '%', note: target === null ? 'No called pitches yet' : `of ${me!.target.recentN} pitches`, at: target === null ? null : clamp(target / 100),
       ticks: spread([mid !== null ? { at: clamp(mid / 100), label: `Staff middle ${mid}` } : null, mid !== null && best ? { at: clamp(best / 100), label: `Staff best ${best}` } : null]) },
-    { id: 'arm', title: 'Arm soreness', value: sore, unit: 'of 10', note: last && hurt(last) ? 'Pain or restriction' : sore === null ? 'No recent check-in' : 'his own number', at: sore === null ? null : clamp(1 - sore / 10),
-      ticks: [{ at: 0.97, label: 'None 0' }, { at: 0.7, label: 'Go easy 3' }, { at: 0.5, label: 'No throwing 5' }] },
+    { id: 'arm', title: 'Arm soreness', value: sore === null ? null : shown(sore), unit: 'of 5', note: last && hurt(last) ? 'Pain or restriction' : sore === null ? 'No recent check-in' : 'his own number', at: sore === null ? null : clamp(1 - (shown(sore) - 1) / 4),
+      ticks: [{ at: 0.97, label: 'None 1' }, { at: 0.5, label: 'Go easy 3' }, { at: 0.25, label: 'No throwing 4' }] },
     { id: 'weight', title: 'Body weight', value: w?.now ?? null, unit: 'lb', note: w ? 'measured, no target' : 'Needs Test day', at: w ? wAt(w.now) : null,
       ticks: w && w.n > 1 ? [{ at: wAt(w.first), label: `First test ${w.first}` }] : [] },
   ];

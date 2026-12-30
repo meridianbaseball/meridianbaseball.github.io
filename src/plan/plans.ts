@@ -231,7 +231,7 @@ export function planFor(feel: Feel, day: DayKind | null): Plan | null {
 export const AREAS = ['Shoulder', 'Elbow', 'Forearm', 'Biceps', 'Back', 'Other'];
 
 /**
- * Which arm care version a 0 to 10 check-in gets. DRAFT thresholds for the athletic trainer to approve:
+ * Which arm care version a saved 0 to 10 check-in gets. DRAFT thresholds for the athletic trainer to approve:
  * 0 to 2 the full routine, 3 to 4 the light version, 5 or more mobility only. Pain or a restriction: stop.
  * This only picks among the fixed plans above. It is never a clearance to throw.
  */

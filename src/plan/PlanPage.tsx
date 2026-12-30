@@ -5,7 +5,9 @@ import { AREAS, DAYS, FEELS, PLAN_STATUS, feelFromCheckIn, planFor, type DayKind
 import { addDays, carryFromYesterday, daysFromGamePlan, FIRST_PRACTICE, freshGamePlan, planForRole, schedule, snapRoad, snapToThrowDay, withCarry, type GamePlanDays, type Role } from './cycle';
 import { LogToday, MyDrills, TrainerTick, useTicks } from './PlayerLogs';
 import { VideoContext, useVideos } from './videos';
-import { armState, armStateOn, feelOf, scaleWords, sorePlan, soreWord, stateFromFeel, type ArmState, type Entry, type Hold } from '../lib/soreness';
+import { ArmScale } from '../components/ArmScale';
+import { shown, shownOr } from '../lib/armScale';
+import { armState, armStateOn, feelOf, sorePlan, soreWord, stateFromFeel, type ArmState, type Entry, type Hold } from '../lib/soreness';
 import { armFirstDays, dayWord, withTrack, type FocusToday, type Step } from '../lib/track';
 import type { Track } from '../types';
 import { RAMP_START, penLine, ramp, rowOn, type Ramp } from '../lib/ramp';
@@ -249,7 +251,7 @@ function Today({ me, sched, onOpenSchedule, onParentOk, onProfile }: { me: Remot
       )}
       {last && !again && (
         <p className="hint checked">
-          Arm today: <strong>{last.flag === 'pain' ? 'Pain' : last.flag === 'restriction' ? 'Restriction' : last.arm_scale}</strong>
+          Arm today: <strong>{last.flag === 'pain' ? 'Pain' : last.flag === 'restriction' ? 'Restriction' : shownOr(last.arm_scale)}</strong>
           {last.areas.length > 0 && ` (${last.areas.join(', ')})`}. Your coach can see it.{' '}
           <button className="btn ghost" onClick={() => setAgain(true)}>Change</button>
         </p>
@@ -315,13 +317,8 @@ export function CheckIn({ lastScale, onSave }: { lastScale: number | null; onSav
   return (
     <section className="panel" aria-labelledby="q-arm">
       <h2 id="q-arm">How sore is your arm?</h2>
-      <p className="hint">Lower is better.{lastScale !== null ? ` Last time: ${lastScale}.` : ''}</p>
-      <div className="scale" role="group" aria-label="Arm soreness, 0 none to 10 worst">
-        {Array.from({ length: 11 }, (_, n) => (
-          <button key={n} type="button" className={`scale-n ${scale === n ? 'on' : ''}`} aria-pressed={scale === n} onClick={() => setScale(scale === n ? null : n)}>{n}</button>
-        ))}
-      </div>
-      {scale === null ? <div className="scale-ends" aria-hidden="true"><span>0 = no soreness</span><span>10 = worst soreness</span></div> : <p className="scale-word" aria-live="polite">{scaleWords(scale)}</p>}
+      <p className="hint">Lower is better.{lastScale !== null ? ` Last time: ${shown(lastScale)}.` : ''}</p>
+      <ArmScale value={scale} onChange={setScale} />
       {!!scale && (
         <>
           <p className="label">Where?</p>

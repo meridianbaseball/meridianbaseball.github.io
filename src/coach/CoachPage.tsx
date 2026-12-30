@@ -12,6 +12,7 @@ import { useTopOn } from '../components/common';
 import { SchedulePlanner } from '../components/SchedulePlanner';
 import { useScheduleStore } from '../lib/scheduleStore';
 import { coachInvite, readInvite } from '../lib/coachInvite';
+import { shownOr } from '../lib/armScale';
 import { trackLabel } from '../lib/track';
 import { DAILY_GUIDE, DRILL_CUES, DRILL_PRESETS, presetHow } from '../lib/drillPresets';
 
@@ -117,7 +118,7 @@ export function flagsFor(p: RemotePlayer, t: Pick<Team, 'checkins'>, today: stri
     if (earlier.length >= 3) {
       const m = Math.floor(earlier.length / 2);
       const usual = earlier.length % 2 ? earlier[m] : (earlier[m - 1] + earlier[m]) / 2;
-      if ((latest.arm_scale as number) >= usual + 2) out.push({ kind: 'watch', text: `Arm ${latest.arm_scale}, usual ${usual}` });
+      if ((latest.arm_scale as number)  >= usual + 2 && (latest.arm_scale as number) >= 3) out.push({ kind: 'watch', text: `Arm ${shownOr(latest.arm_scale)}, usual ${shownOr(usual)}` });
     }
   }
   if (p.arm_permission && !mine.some((c) => c.day >= shift(today, -2))) out.push({ kind: 'watch', text: 'No check-in in 3 days' });
@@ -192,7 +193,7 @@ function TeamTable({ team, today, onOpen }: { team: Team; today: string; onOpen:
           {rows.map((r) => (
             <tr key={r.p.id} className="go" onClick={() => onOpen(r.p.id)}>
               <td><a href={`#p-${r.p.id}`} onClick={(e) => { e.preventDefault(); onOpen(r.p.id); }}><strong>{r.p.first_name} {r.p.last_name}</strong></a><div>{r.flags.map((f) => <span key={f.text} className={`flag ${f.kind}`}>{f.text}</span>)}</div></td>
-              <td>{!r.p.arm_permission ? <span className="hint">Locked</span> : r.last ? <>{r.last.flag ? (r.last.flag === 'pain' ? 'Pain' : 'Restriction') : r.last.arm_scale} <span className="hint">{r.last.day.slice(5)}</span></> : <span className="hint">None</span>}</td>
+              <td>{!r.p.arm_permission ? <span className="hint">Locked</span> : r.last ? <>{r.last.flag ? (r.last.flag === 'pain' ? 'Pain' : 'Restriction') : shownOr(r.last.arm_scale)} <span className="hint">{r.last.day.slice(5)}</span></> : <span className="hint">None</span>}</td>
               <td>{r.throwDays} of 7</td>
               <td>{r.care} of 7</td>
               <td>{r.pen ? <>{r.pen.summary.thrown} <span className="hint">{r.pen.day.slice(5)}</span></> : <span className="hint">None</span>}</td>
@@ -244,8 +245,8 @@ function PlayerDetail({ p, team, today, onChange }: { p: RemotePlayer; team: Tea
         {!p.staff && <p className="hint">Parent OK: {parentOkLine(p)}.</p>}
         {!p.arm_permission ? <p className="hint">Locked until a parent OKs it in his app or the pitching coach records it.</p>
           : checkins.length === 0 ? <p className="hint">None in the last 6 weeks.</p> : (
-            <table className="staff-table"><thead><tr><th>Day</th><th>Soreness (0 none, 10 worst)</th><th>Where</th></tr></thead><tbody>
-              {checkins.slice(0, 21).map((c) => <tr key={c.id}><td>{c.day}</td><td>{c.flag === 'pain' ? <span className="flag stop">Pain</span> : c.flag === 'restriction' ? <span className="flag stop">Restriction</span> : c.arm_scale}</td><td>{c.areas.join(', ')}</td></tr>)}
+            <table className="staff-table"><thead><tr><th>Day</th><th>Soreness (1 none, 5 worst)</th><th>Where</th></tr></thead><tbody>
+              {checkins.slice(0, 21).map((c) => <tr key={c.id}><td>{c.day}</td><td>{c.flag === 'pain' ? <span className="flag stop">Pain</span> : c.flag === 'restriction' ? <span className="flag stop">Restriction</span> : shownOr(c.arm_scale)}</td><td>{c.areas.join(', ')}</td></tr>)}
             </tbody></table>
           )}
       </section>

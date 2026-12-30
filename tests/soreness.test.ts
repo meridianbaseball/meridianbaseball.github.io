@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { withPen } from '../src/plan/PlanPage';
-import { armState, armStateOn, holdFrom, scaleWords, sorePlan, soreWord, type Entry } from '../src/lib/soreness';
+import { armState, armStateOn, holdFrom, sorePlan, soreWord, type Entry } from '../src/lib/soreness';
+import { SCALE, SCALE_WORDS, shown, toStored } from '../src/lib/armScale';
 import { armStrengthFor, drillsFor, phaseOn, withTrack, TRACKS } from '../src/lib/track';
 import { planForRole, type Role } from '../src/plan/cycle';
 
@@ -14,8 +15,16 @@ describe('the locked scale', () => {
   it('0 to 2 full, 3 to 4 lighter, 5 or more recovery', () => {
     expect([0, 1, 2, 3, 4, 5, 6, 10].map((n) => armState([e(MON, n)], null, MON).stage)).toEqual(['full', 'full', 'full', 'light', 'light', 'sore', 'sore', 'sore']);
   });
+  it('he taps 1 to 5: 1 and 2 full, 3 lighter, 4 and 5 no throwing, and old 0 to 10 answers read on the same scale', () => {
+    expect(SCALE.map((n) => armState([e(MON, toStored(n))], null, MON).stage)).toEqual(['full', 'full', 'light', 'sore', 'sore']);
+    for (const n of SCALE) expect(shown(toStored(n))).toBe(n);
+    for (let old = 0; old <= 10; old++) {
+      const same = { full: [1, 2], light: [3], sore: [4, 5] } as Record<string, number[]>;
+      expect(same[armState([e(MON, old)], null, MON).stage]).toContain(shown(old));
+    }
+  });
   it('the words by each number never say what happens to him', () => {
-    for (let n = 0; n <= 10; n++) expect(scaleWords(n)).not.toMatch(/throw|bullpen|trainer|rest/i);
+    for (const n of SCALE) expect(SCALE_WORDS[n]).not.toMatch(/throw|bullpen|trainer|rest/i);
   });
   it('pain stops at any number', () => {
     expect(armState([e(MON, 1, 'pain')], null, MON).stage).toBe('stop');

@@ -1,6 +1,7 @@
 // Arm health at a glance, from his own check-ins: plain rules, no AI, no score. Never a clearance or a diagnosis.
-// Thresholds match the player app's arm care versions (0 to 2 full, 3 to 4 light, 5 or more mobility) and the
+// Thresholds match the player app's arm care versions (1 to 2 full, 3 light, 4 to 5 recovery; saved as 0 to 10, see armScale.ts) and the
 // readiness rule (2 above his usual, from 3 up, repeats the last outing). Draft thresholds for the athletic trainer to approve.
+import { shown } from './armScale';
 import type { CheckIn, Concern } from '../types';
 
 export type ArmStatus = 'stop' | 'trainer' | 'easy' | 'light' | 'full' | 'unknown';
@@ -33,7 +34,7 @@ export function armHealth(checkins: readonly CheckIn[], concerns: readonly Conce
   const scaled = before.filter((c) => typeof c.armScale === 'number');
   const usual = last && scaled.filter((c) => c.date < last.date).length >= 3 ? median(scaled.filter((c) => c.date < last.date).map((c) => c.armScale as number)) : null;
   const week = scaled.filter((c) => daysFrom(c.date, today) < 7);
-  const avg7 = week.length ? Math.round((week.reduce((n, c) => n + (c.armScale as number), 0) / week.length) * 10) / 10 : null;
+  const avg7 = week.length ? Math.round((week.reduce((n, c) => n + shown(c.armScale as number), 0) / week.length) * 10) / 10 : null;
   const counts = new Map<string, number>();
   for (const c of before.filter((x) => daysFrom(x.date, today) < 14)) for (const a of c.areas ?? []) counts.set(a, (counts.get(a) ?? 0) + 1);
   const base = {
@@ -49,7 +50,7 @@ export function armHealth(checkins: readonly CheckIn[], concerns: readonly Conce
   const n = s(last);
   if (n !== null && n >= 5 && (s(prev) ?? 0) >= 5) return { ...base, status: 'trainer', todo: 'Sore at two check-ins in a row: athletic trainer before he throws again.' };
   if (n !== null && n >= 5) return { ...base, status: 'easy', todo: 'Sore: recovery day, no throwing and no bands. Two easy throwing days before his full plan is back.' };
-  if (n !== null && n >= 3 && usual !== null && n >= usual + 2) return { ...base, status: 'light', todo: `Above his usual ${usual}: lightest band, repeat his last outing. Two in a row goes to the trainer.` };
+  if (n !== null && n >= 3 && usual !== null && n >= usual + 2) return { ...base, status: 'light', todo: `Above his usual ${shown(usual)}: lightest band, repeat his last outing. Two in a row goes to the trainer.` };
   if (n !== null && n >= 3) return { ...base, status: 'light', todo: 'Tired or tight: lightest band, easy catch play, no hard throws.' };
   return { ...base, status: 'full', todo: 'Feeling normal: full plan.' };
 }

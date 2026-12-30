@@ -206,7 +206,7 @@ export function stopsToday(c: CheckIn): boolean {
     || c.armFeel === 'tired' || c.armFeel === 'sore' || c.armFeel === 'pain' || c.restriction === 'yes' || c.lastResponse === 'pain' || c.rest === 'short';
 }
 
-/** Deterministic. The 0 to 10 number is tracked, never used to clear anyone. */
+/** Deterministic. The saved 0 to 10 number is tracked, never used to clear anyone. */
 export function gate(input: { checkinsToday: CheckIn[]; concerns: Concern[]; intakes: IntakeRecord[] }): Gate {
   const { checkinsToday, concerns, intakes } = input;
   if (concerns.some((c) => c.blocking && !c.resolvedAt)) {
