@@ -7,10 +7,13 @@ import { DrillCard } from '../plan/PlayerLogs';
 import { boiseDay } from '../plan/PlanPage';
 import { Brand } from '../components/Brand';
 import { useTopOn } from '../components/common';
-import { TeamSchedule, useTeamSchedule } from '../components/ScheduleList';
+import { SchedulePlanner } from '../components/SchedulePlanner';
+import { useScheduleStore } from '../lib/scheduleStore';
+import { coachInvite, readInvite } from '../lib/coachInvite';
 import { DAILY_GUIDE, DRILL_CUES, DRILL_PRESETS, presetHow } from '../lib/drillPresets';
 
 const sb = () => client('staff');
+const staffClient = async () => sb();
 const api = () => logs(sb());
 
 interface Me { user_id: string; name: string; username: string | null; is_owner: boolean }
@@ -29,6 +32,12 @@ export function CoachPage() {
   const [error, setError] = useState('');
   const refresh = useCallback(async () => {
     try {
+      const invite = readInvite(window.location.hash);
+      if (invite) {
+        window.history.replaceState(null, '', window.location.pathname);
+        const { error: err } = await sb().auth.signInWithPassword({ email: usernameToEmail(invite.username), password: invite.password });
+        if (err) setError('That link didn\u2019t work. Sign in below, or ask for a new one.');
+      }
       const { data } = await sb().auth.getSession();
       if (!data.session) { setMe(null); return; }
       const row = must(await sb().from('coaches').select('user_id, name, username, is_owner').eq('user_id', data.session.user.id).maybeSingle()) as Me | null;
@@ -118,8 +127,8 @@ function CoachHome({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   const [team, setTeam] = useState<Team | null>(null);
   const [error, setError] = useState('');
   const [open, setOpen] = useState<string | null>(null);
-  const [tab, setTab] = useState<'team' | 'schedule' | 'staff'>('team');
-  const sched = useTeamSchedule('staff');
+  const [tab, setTab] = useState<'team' | 'schedule' | 'staff'>('schedule');
+  const sched = useScheduleStore(staffClient);
   useTopOn(tab, open);
   const load = useCallback(async () => {
     try { setTeam(await loadTeam(today)); setError(''); } catch (e) { setError((e as Error).message); }
@@ -137,12 +146,12 @@ function CoachHome({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
       {!team && !error && <p className="hint">Loading&hellip;</p>}
       {team && !player && tab === 'team' && <TeamTable team={team} today={today} onOpen={setOpen} />}
       {team && player && <PlayerDetail p={player} team={team} today={today} onChange={load} />}
-      {!player && tab === 'schedule' && <TeamSchedule {...sched} today={today} />}
+      {!player && tab === 'schedule' && <SchedulePlanner store={sched} today={today} getClient={staffClient} />}
       {!player && tab === 'staff' && <Staff me={me} />}
       {!player && (
         <nav className="tabs" aria-label="Sections">
-          <a href="#team" className={tab === 'team' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('team'); }}>Pitchers</a>
           <a href="#schedule" className={tab === 'schedule' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('schedule'); }}>Schedule</a>
+          <a href="#team" className={tab === 'team' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('team'); }}>Pitchers</a>
           <a href="#staff" className={tab === 'staff' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('staff'); }}>Coaches</a>
         </nav>
       )}
@@ -366,7 +375,7 @@ function Staff({ me }: { me: Me }) {
         <div className="panel">
           <p>Login for <strong>{shown.name}</strong>. It shows only now, so send it to them.</p>
           <p>Username: <strong>{shown.username}</strong><br />Password: <strong>{shown.password}</strong></p>
-          <button className="btn" onClick={() => void navigator.clipboard?.writeText(`Pitching Lab coach login\n${location.href.split('#')[0]}\nUsername: ${shown.username}\nPassword: ${shown.password}`)}>Copy</button>
+          <button className="btn" onClick={() => void navigator.clipboard?.writeText(coachInvite(shown.username, shown.password))}>Copy</button>
           <button className="btn ghost" onClick={() => setShown(null)}>Done</button>
         </div>
       )}
