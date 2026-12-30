@@ -2,8 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { client, player, type BullpenSummary, type RemoteCheckin, type RemotePlayer } from '../lib/playerApp';
 import { logs } from '../lib/logs';
 import { AREAS, DAYS, FEELS, PLAN_STATUS, feelFromCheckIn, planFor, type DayKind, type Feel, type Plan } from './plans';
-import { ROLE_LABEL, addDays, carryFromYesterday, daysFromGamePlan, freshGamePlan, planForRole, schedule, snapRoad, snapToThrowDay, withCarry, type GamePlanDays, type Role } from './cycle';
+import { ROLE_LABEL, ROLE_SHORT, addDays, carryFromYesterday, daysFromGamePlan, FIRST_PRACTICE, freshGamePlan, planForRole, schedule, snapRoad, snapToThrowDay, withCarry, type GamePlanDays, type Role } from './cycle';
 import { LogToday, MyDrills } from './PlayerLogs';
+import { VideoContext, WatchVideo, useVideos } from './videos';
+import { RAMP_START, penLine, ramp, type Ramp } from '../lib/ramp';
+import { RampPanel } from '../components/RampPanel';
+
+const playerClient = () => Promise.resolve(client('player'));
 import { ExerciseFigure } from './figures';
 import { Brand } from '../components/Brand';
 import { useTopOn } from '../components/common';
@@ -34,8 +39,10 @@ export function PlanPage() {
   const askParent = me && !me.arm_permission && !later;
   const [profileLater, setProfileLater] = useState(() => localStorage.getItem(PROFILE_LATER) === boiseDay());
   const askProfile = me && me.arm_permission && !me.profile_at && !profileLater;
+  const videos = useVideos(me ? playerClient : null);
 
   return (
+    <VideoContext.Provider value={videos}>
     <div className="app plan">
       <Brand who={me ? me.first_name : undefined} />
       {error && <p className="error">{error}</p>}
@@ -45,6 +52,7 @@ export function PlanPage() {
       {me && !askParent && !askProfile && <PlayerHome me={me} onParentOk={() => { localStorage.removeItem(LATER); setLater(false); }} onProfile={() => { localStorage.removeItem(PROFILE_LATER); setProfileLater(false); }} onSignOut={async () => { await player.signOut(); await refresh(); }} />}
       {me === null && <SignIn onDone={refresh} />}
     </div>
+    </VideoContext.Provider>
   );
 }
 
@@ -192,9 +200,25 @@ function Today({ me, sched, onOpenSchedule, onParentOk, onProfile }: { me: Remot
   const feel = last ? feelFromCheckIn(last.arm_scale, last.flag) : null;
   const [askedFeel, setAskedFeel] = useState<Feel | null>(null);
   const [lastBullpen, setLastBullpen] = useState<string | null>(null);
+  const [road, setRoad] = useState<{ r: Ramp; topFb: number | null } | null>(null);
   useEffect(() => {
-    player.bullpens(me.id).then((b) => setLastBullpen(b.filter((x) => x.date <= day).map((x) => x.date).sort().at(-1) ?? null), () => undefined);
-  }, [me.id, day]);
+    let live = true;
+    void (async () => {
+      const [b, t, c] = await Promise.all([
+        player.bullpens(me.id).catch(() => [] as BullpenSummary[]),
+        logs(client('player')).throws([me.id], RAMP_START).catch(() => []),
+        me.arm_permission ? player.checkins(me.id, RAMP_START).catch(() => [] as RemoteCheckin[]) : Promise.resolve([] as RemoteCheckin[]),
+      ]);
+      if (!live) return;
+      setLastBullpen(b.filter((x) => x.date <= day).map((x) => x.date).sort().at(-1) ?? null);
+      const penDays = [...b.filter((x) => x.thrown > 0).map((x) => x.date), ...t.filter((x) => x.kind === 'bullpen' || x.kind === 'game').map((x) => x.day)];
+      const painDays = c.filter((x) => x.flag).map((x) => x.day);
+      const heldDays = c.filter((x) => (x.arm_scale ?? 0) >= 5).map((x) => x.day);
+      const fb = b.flatMap((x) => x.types.filter((y) => /fastball|^fb$/i.test(y.type)).map((y) => y.highMph ?? 0));
+      setRoad({ r: ramp({ today: day, penDays, painDays, heldDays, stopped: c.some((x) => x.day === day && !!x.flag) }), topFb: Math.max(0, ...fb) || null });
+    })();
+    return () => { live = false; };
+  }, [me.id, me.arm_permission, day]);
   const planFeel: Feel | null = me.arm_permission ? (last && !again ? feel : null) : askedFeel;
   const showPlan = planFeel !== null;
 
@@ -229,6 +253,7 @@ function Today({ me, sched, onOpenSchedule, onParentOk, onProfile }: { me: Remot
         </p>
       )}
 
+      {road && <RampPanel r={road.r} topFb={road.topFb} you />}
       {me.arm_permission && !me.profile_at && (
         <p className="hint">Add your photo for your coaches. <button className="btn ghost" onClick={onProfile}>Add photo</button></p>
       )}
@@ -258,7 +283,7 @@ function Today({ me, sched, onOpenSchedule, onParentOk, onProfile }: { me: Remot
           <p className="hint">Do this in place of the regular arm care until the athletic trainer says you&rsquo;re done. If anything hurts, stop and tell them.</p>
         </section>
       )}
-      {showPlan && planFeel !== 'pain' && me.trainer_program.length === 0 && <Cycle feel={planFeel!} lastBullpen={lastBullpen} gamePlan={me.game_plan as GamePlanDays | null | undefined} playerId={me.id} dates={penDays} />}
+      {showPlan && planFeel !== 'pain' && me.trainer_program.length === 0 && <Cycle pen={road ? (d: string) => penLine(road.r, d) : undefined} feel={planFeel!} lastBullpen={lastBullpen} gamePlan={me.game_plan as GamePlanDays | null | undefined} playerId={me.id} dates={penDays} />}
       <LogToday me={me} checkedIn={!!last} {...todaysList(me, planFeel, (daysFromGamePlan(me.game_plan as GamePlanDays | null | undefined, day) ?? schedule(day, lastBullpen, undefined, undefined, penDays))[0]?.role ?? null)} />
     </>
   );
@@ -398,7 +423,7 @@ function RoadToGame({ gp: raw, dates }: { gp: GamePlanDays & { built?: number; t
   );
 }
 
-export function Cycle({ feel, lastBullpen, gamePlan, playerId, dates }: { dates?: Set<string> | null; feel: Feel; lastBullpen: string | null; gamePlan?: GamePlanDays | null; playerId: string }) {
+export function Cycle({ feel, lastBullpen, gamePlan, playerId, dates, pen }: { pen?: (date: string) => string | null; dates?: Set<string> | null; feel: Feel; lastBullpen: string | null; gamePlan?: GamePlanDays | null; playerId: string }) {
   const today = boiseDay();
   const fromCoach = daysFromGamePlan(gamePlan, today);
   const days = fromCoach ?? schedule(today, lastBullpen, undefined, undefined, dates);
@@ -411,23 +436,25 @@ export function Cycle({ feel, lastBullpen, gamePlan, playerId, dates }: { dates?
   }, [playerId, yesterday, !!fromCoach]);
   const carry = !fromCoach && yDone !== undefined ? carryFromYesterday(schedule(yesterday, lastBullpen, undefined, 1, dates)[0].role, yDone, days[0].role, feel) : null;
   const sel = days[Math.min(pick, days.length - 1)];
-  const label = (d: string, i: number) => (i === 0 ? 'Today' : new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' }));
+  const label = (d: string, i: number) => (i === 0 ? 'Today' : new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }));
   const plan = pick === 0 ? withCarry(planForRole(feel, sel.role), carry) : planForRole('good', sel.role);
   const title = fromCoach ? 'Until your next outing' : 'Your week';
   return (
     <>
-      {freshGamePlan(gamePlan, today) && <RoadToGame gp={gamePlan!} dates={dates} />}
+      {today >= FIRST_PRACTICE && freshGamePlan(gamePlan, today) && <RoadToGame gp={gamePlan!} dates={dates} />}
       <section aria-label={title}>
         <div className="cycle" role="tablist" aria-label={title}>
           {days.map((d, i) => (
             <button key={d.date} role="tab" aria-selected={i === pick} className={`cycle-day ${i === pick ? 'on' : ''} role-${d.role}`} onClick={() => setPick(i)}>
               <span className="cycle-when">{label(d.date, i)}</span>
-              <span className="cycle-what">{ROLE_LABEL[d.role]}</span>
+              <span className="cycle-num">{Number(d.date.slice(8))}</span>
+              <span className="cycle-what">{ROLE_SHORT[d.role]}</span>
             </button>
           ))}
         </div>
         {pick > 0 && <p className="hint">If your arm feels good that day.</p>}
         {sel.throwing && (pick > 0 || feel === 'good') && <p className="panel throw-line"><strong>{sel.throwing}</strong></p>}
+        {!sel.throwing && sel.role === 'bullpen' && feel !== 'pain' && pen?.(sel.date) && <p className="panel throw-line"><strong>{pen(sel.date)}</strong></p>}
         <PlanView plan={plan} feel={pick === 0 ? feel : 'good'} day={null} onReset={() => setPick(0)} resetLabel="Back to today" hideReset={pick === 0} quiet note={pick === 0 ? carry?.line : null} />
       </section>
     </>
@@ -498,7 +525,8 @@ export function PlanView({ plan, feel, day, onReset, resetLabel, hideReset, quie
         <details key={b.title} className="panel block" open={plan.blocks.length === 1}>
           <summary>
             <h2>{b.title}</h2>
-            <span className="hint">{b.items.length} {b.items.length === 1 ? 'move' : 'moves'}{b.note ? `. ${b.note}` : ''}</span>
+            <span className="hint">{b.note}</span>
+            <span className="open-pill"><span className="when-closed">Show the {b.items.length} {b.items.length === 1 ? 'exercise' : 'exercises'} &#9662;</span><span className="when-open">Hide &#9652;</span></span>
           </summary>
           {(
             <ol className="ex-list">
@@ -506,8 +534,9 @@ export function PlanView({ plan, feel, day, onReset, resetLabel, hideReset, quie
                 <li key={x.id} className="ex-item">
                   <ExerciseFigure id={x.id} size={72} />
                   <details className="ex-text">
-                    <summary><strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}</summary>
+                    <summary><strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}<span className="how-tap">How &#9662;</span></summary>
                     <p className="hint">{x.how}</p>
+                    <WatchVideo id={x.id} />
                   </details>
                 </li>
               ))}

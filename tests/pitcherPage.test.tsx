@@ -73,6 +73,12 @@ describe('pitcher page', () => {
     expect(screen.getByRole('heading', { name: 'Expected velocity' })).toBeTruthy();
     expect(screen.getByText(/0 of 40 so far/)).toBeTruthy();
     expect(screen.getByText(/assumed: two 20-pitch bullpens a week/)).toBeTruthy();
+    expect(screen.getByText('Road to the season')).toBeTruthy();
+    screen.getByRole('button', { name: 'What he sees' }).click();
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Arm health' })).toBeNull());
+    expect(screen.queryByRole('heading', { name: 'Strength goals' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'His week' })).toBeTruthy();
+    expect(screen.getByText('Road to the season')).toBeTruthy();
   });
 
   it('Edit opens his details and Save brings him back to his page', async () => {
@@ -93,5 +99,6 @@ describe('pitcher page', () => {
     window.location.hash = '#/more';
     render(<App />);
     expect(await screen.findByText('Game readiness')).toBeTruthy();
+    expect(screen.getByText('Exercise videos')).toBeTruthy();
   });
 });
