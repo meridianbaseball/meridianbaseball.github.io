@@ -2,8 +2,8 @@ import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { hideFromPlayers, OWNER_NAME, type Cant, type ScheduleStore } from '../lib/scheduleStore';
 import {
-  FIRST_PRACTICE, GROUP_CAP_MIN, SEASON_START, STATE_END, addMinutes, asText, awayLine, buildChanges, byTime, checks, forSharing, hours, isOut, minutesOf,
-  plannedGroupMin, teachMinutes, timeLine, type Away, type Block, type BuildSettings, type SchedEvent, type SchedKind, type SchedLevel,
+  FIRST_PRACTICE, SEASON_START, STATE_END, addMinutes, asText, awayLine, buildChanges, byTime, checks, clock, forSharing, giveTurns, isOut, minutesOf,
+  timeLine, turnCount, type Away, type Block, type BuildSettings, type SchedEvent, type SchedKind, type SchedLevel,
 } from '../lib/schedule';
 import { KIND_LABEL } from './ScheduleList';
 
@@ -21,7 +21,7 @@ export function SchedulePlanner({ store, today, getClient }: { store: ScheduleSt
 
   const sorted = [...events].sort(byTime);
   const canBe = (e: SchedEvent) => coaches.filter((c) => !cant.some((x) => x.event === e.id && x.who === c) && !away.some((a) => a.who === c && isOut(a, e)));
-  const found = events.length ? checks(sorted, away, settings.usedHours) : [];
+  const found = events.length ? checks(sorted, away) : [];
   const nobody = sorted.filter((e) => (e.kind === 'open' || e.kind === 'practice') && e.date >= today && !e.lead && !canBe(e).length);
   const inMonth = sorted.filter((e) => e.date.startsWith(month));
   const days = [...new Set(inMonth.map((e) => e.date))].map((d) => ({ d, list: inMonth.filter((e) => e.date === d) }));
@@ -30,7 +30,7 @@ export function SchedulePlanner({ store, today, getClient }: { store: ScheduleSt
   return (
     <div className="planner">
       {store.error && <p className="error" role="alert">{store.error}</p>}
-      <Allowed month={month} events={sorted} settings={settings} onUsed={(usedHours) => save([{ id: 'settings', kind: 'settings', data: { ...settings, usedHours } }])} />
+      <Allowed month={month} />
       <DaysOut store={store} />
 
       {!events.length ? <Builder store={store} today={today} first /> : (
@@ -42,28 +42,46 @@ export function SchedulePlanner({ store, today, getClient }: { store: ScheduleSt
           <ul className="day-list">
             {days.map(({ d, list }) => {
               const out = coaches.filter((c) => list.some((e) => e.kind !== 'date' && !canBe(e).includes(c)));
-              const names = [...new Set(list.map((e) => (e.kind === 'open' || e.kind === 'practice' ? e.title.replace(/ \d$/, '') : e.title)))];
+              const lessons = list.filter((e) => e.kind === 'lesson');
+              const rest = list.filter((e) => e.kind !== 'lesson');
+              const names = [...new Set(rest.map((e) => (e.kind === 'open' ? e.title.replace(/ \d$/, '') : e.title)))];
+              const need = list.filter((e) => (e.kind === 'lesson' || e.kind === 'open') && !e.lead).length;
               return (
                 <li key={d} className={`day k-${list.some((e) => e.kind === 'game') ? 'game' : list[0].kind}`}>
                   <button className="day-tap" aria-expanded={openDay === d} onClick={() => { setOpenDay(openDay === d ? null : d); setEdit(null); }}>
                     <span className="day-date">{fmt(d, { weekday: 'short' })}<strong>{Number(d.slice(8))}</strong></span>
                     <span className="day-main">
-                      <strong>{names.join(', ')}</strong>
-                      {list.map((e) => timeLine(e)).filter(Boolean).map((t, i) => <span key={i}>{t}</span>)}
+                      {rest.length > 0 && <strong>{names.join(', ')}</strong>}
+                      {rest.map((e) => timeLine(e)).filter(Boolean).map((t, i) => <span key={i}>{t}</span>)}
+                      {lessons.length > 0 && <span><strong>Two at a time</strong>{lessons[0].start && `, ${clock(lessons[0].start).replace(/ [AP]M$/, '')} to ${clock(lessons[lessons.length - 1].end)}`}</span>}
+                      {need > 0 && <span className="needs">{need} {need === 1 ? 'spot needs' : 'spots need'} a coach</span>}
                       {out.length > 0 && <span className="who-out">Out: {out.join(', ')}</span>}
                     </span>
                   </button>
-                  {openDay === d && list.map((e) => (edit === e.id ? (
+                  {openDay === d && lessons.length > 0 && (
+                    <div className="event-open">
+                      <h3>Two at a time</h3>
+                      <p className="rule-line">Teach all you want. Only these two players there.</p>
+                      <p><strong>{lessons[0].title}.</strong> {lessons[0].plan}</p>
+                      <ul className="turns">
+                        {lessons.map((e, i) => (
+                          <Lesson key={e.id} e={e} n={i + 1} me={me} coaches={coaches} pitchers={settings.pitchers} canBe={canBe(e)} save={save} />
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {openDay === d && rest.map((e) => (edit === e.id ? (
                     <EventForm key={e.id} e={e} coaches={coaches} onSave={(x) => { void save([{ id: x.id, kind: 'event', data: x }]); setEdit(null); }} onCancel={() => setEdit(null)} onDelete={() => { void save([], [e.id]); setEdit(null); }} />
                   ) : (
                     <div key={e.id} className="event-open">
-                      {list.length > 1 && <h3>{e.title}{timeLine(e) && `, ${timeLine(e)}`}</h3>}
+                      {rest.length + lessons.length > 1 && <h3>{e.title}{timeLine(e) && `, ${timeLine(e)}`}</h3>}
                       {(e.place || e.level !== 'All') && <p className="hint">{[e.level !== 'All' && e.level, e.place].filter(Boolean).join(' \u00b7 ')}</p>}
-                      {e.kind === 'open' && <p className="rule-line">{e.groupMin ? `Teach the group for ${e.groupMin} minutes. The rest, watch only.` : 'Watch only. No group teaching.'}</p>}
-                      {(e.blocks ?? []).length > 0 ? <Blocks e={e} /> : e.plan && <p>{e.plan}</p>}
+                      {e.kind === 'open' && <p className="rule-line">Coaches watch and keep it safe. No teaching and no running drills.</p>}
+                      {(e.blocks ?? []).length > 0 ? (e.kind === 'open' ? <details className="more-rules"><summary>What players do on their own</summary><Blocks e={e} /></details> : <Blocks e={e} />) : e.plan && <p>{e.plan}</p>}
                       {e.kind !== 'date' && <Who e={e} can={canBe(e)} all={coaches} />}
                       {e.coachNote && <p className="coach-note">{e.coachNote}</p>}
                       <div className="row">
+                        {(e.kind === 'open' || e.kind === 'practice') && me && <Take e={e} me={me} can={canBe(e).includes(me)} save={save} />}
                         {e.kind !== 'date' && me && <CantToggle e={e} me={me} cant={cant} save={save} />}
                         <button className="btn" onClick={() => setEdit(e.id)}>Edit</button>
                       </div>
@@ -80,7 +98,7 @@ export function SchedulePlanner({ store, today, getClient }: { store: ScheduleSt
           ) : (
             <button className="btn big" onClick={() => {
               const d = today.startsWith(month) ? today : month === SEASON_START.slice(0, 7) ? SEASON_START : `${month}-01`;
-              setAdding({ id: newId(), date: d, start: '', end: '', kind: d < FIRST_PRACTICE ? 'open' : 'practice', title: d < FIRST_PRACTICE ? 'Throwing session' : 'Practice', place: settings.place, level: 'All', plan: '', coachNote: '', groupMin: 0, blocks: [], built: false, updatedAt: '' });
+              setAdding({ id: newId(), date: d, start: '', end: '', kind: d < FIRST_PRACTICE ? 'open' : 'practice', title: d < FIRST_PRACTICE ? 'Open throwing' : 'Practice', place: settings.place, level: 'All', plan: '', coachNote: '', groupMin: 0, blocks: [], built: false, updatedAt: '' });
             }}>Add a day</button>
           )}
 
@@ -93,6 +111,7 @@ export function SchedulePlanner({ store, today, getClient }: { store: ScheduleSt
               </ul>
             </details>
           )}
+          <Pitchers store={store} today={today} />
           <Sharing store={store} today={today} getClient={getClient} />
           <Builder store={store} today={today} />
         </>
@@ -104,24 +123,17 @@ export function SchedulePlanner({ store, today, getClient }: { store: ScheduleSt
 const MONTHS = ['2027-01', '2027-02', '2027-03', '2027-04', '2027-05'];
 
 /** The limits in three plain lines. Everything else is one tap away. */
-function Allowed({ month, events, settings, onUsed }: { month: string; events: SchedEvent[]; settings: BuildSettings; onUsed: (n: number | null) => void }) {
+function Allowed({ month }: { month: string }) {
   const season = month > FIRST_PRACTICE.slice(0, 7);
-  const planned = plannedGroupMin(events);
-  const used = (settings.usedHours ?? 0) * 60;
-  const left = GROUP_CAP_MIN - used - planned;
-  const [draft, setDraft] = useState<string | null>(null);
   return (
     <section className="panel allowed">
       <h2>What we&rsquo;re allowed {season ? 'in season' : 'before Feb 26'}</h2>
       {!season ? (
-        <>
-          <ul className="limits">
-            <li><strong>Whole group:</strong> teach 10 hours total this school year.{planned > 0 && ` ${hours(planned)} planned.`}{settings.usedHours !== null && <strong className={left < 0 ? 'miss' : ''}> {hours(Math.abs(left))} {left < 0 ? 'over.' : 'left.'}</strong>}</li>
-            <li><strong>One or two players:</strong> teach as much as you want.</li>
-            <li><strong>Everything else:</strong> players throw, coaches watch.</li>
-          </ul>
-          <label className="used">Group hours already used since August<input type="number" inputMode="decimal" min="0" step="0.5" value={draft ?? settings.usedHours ?? ''} onChange={(e) => setDraft(e.target.value)} onBlur={() => { if (draft !== null) { onUsed(draft === '' ? null : Math.max(0, Number(draft))); setDraft(null); } }} /></label>
-        </>
+        <ul className="limits">
+          <li><strong>One or two players:</strong> teach as much as you want.</li>
+          <li><strong>Three or more:</strong> open throwing. Coaches only watch.</li>
+          <li><strong>Team practice:</strong> not until Feb 26.</li>
+        </ul>
       ) : (
         <ul className="limits">
           <li><strong>Practice:</strong> up to 3 hours a day. No Sundays.</li>
@@ -133,10 +145,11 @@ function Allowed({ month, events, settings, onUsed }: { month: string; events: S
         <summary>All the rules</summary>
         {!season ? (
           <ul className="rules">
-            <li className="must">Your AD OKs every session first, and it is announced to the whole school.</li>
-            <li className="no">Teaching or running drills with more than two players, unless it comes out of the 10 hours.</li>
-            <li className="no">Required attendance, invite-only sessions, or scrimmages against other schools.</li>
-            <li className="yes">From Feb 26: full team practice, up to 3 hours a day, no Sundays.</li>
+            <li className="must">Your AD OKs open throwing first, and it is announced to the whole school.</li>
+            <li className="must">Coming is up to the player. Nobody can be required to come.</li>
+            <li className="no">Teaching a pair while other players throw in the same place. More than two players there makes it open throwing.</li>
+            <li className="no">Invite-only open throwing, or scrimmages against other schools.</li>
+            <li className="yes">The state also allows 10 hours a school year of teaching skills to a bigger group. This plan uses none of it.</li>
           </ul>
         ) : (
           <ul className="rules">
@@ -148,6 +161,94 @@ function Allowed({ month, events, settings, onUsed }: { month: string; events: S
         <p className="hint">IDHSAA 2026-27 rules 8-12-2 and 17, 2027 pitch count rules, and West Ada&rsquo;s 2023 athletics handbook.</p>
       </details>
     </section>
+  );
+}
+
+function Take({ e, me, can, save }: { e: SchedEvent; me: string; can: boolean; save: ScheduleStore['save'] }) {
+  const mine = e.lead === me;
+  if (e.lead && !mine) return null;
+  return <button className={`btn ${mine ? '' : 'primary'}`} disabled={!mine && !can} onClick={() => void save([{ id: e.id, kind: 'event', data: { ...e, lead: mine ? '' : me, built: false } }])}>{mine ? 'Give it up' : can ? 'I\u2019ll take it' : 'You\u2019re out'}</button>;
+}
+
+/** One turn: a coach and one or two pitchers. */
+function Lesson({ e, n, me, coaches, pitchers, canBe, save }: { e: SchedEvent; n: number; me: string; coaches: string[]; pitchers: string[]; canBe: string[]; save: ScheduleStore['save'] }) {
+  const [f, setF] = useState<SchedEvent | null>(null);
+  const who = e.players ?? [];
+  if (f) {
+    const pick = (i: number, v: string) => { const p = [f.players?.[0] ?? '', f.players?.[1] ?? '']; p[i] = v; setF({ ...f, players: p }); };
+    const names = [...new Set([...pitchers, ...who])];
+    return (
+      <li>
+        <form className="stack" onSubmit={(ev) => {
+          ev.preventDefault();
+          const long = (minutesOf(e.end) ?? 0) - (minutesOf(e.start) ?? 0);
+          void save([{ id: f.id, kind: 'event', data: { ...f, players: [...new Set((f.players ?? []).filter(Boolean))], end: f.start ? addMinutes(f.start, long > 0 ? long : 20) : '', built: false } }]);
+          setF(null);
+        }}>
+          <div className="two">
+            {[0, 1].map((i) => <label key={i}>Pitcher {i + 1}<select value={f.players?.[i] ?? ''} onChange={(x) => pick(i, x.target.value)}><option value="">Open</option>{names.map((p) => <option key={p}>{p}</option>)}</select></label>)}
+            <label>Coach<select value={f.lead ?? ''} onChange={(x) => setF({ ...f, lead: x.target.value })}><option value="">Not picked</option>{coaches.map((c) => <option key={c}>{c}</option>)}</select></label>
+            <label>Start<input type="time" value={f.start} onChange={(x) => setF({ ...f, start: x.target.value })} /></label>
+          </div>
+          <div className="row">
+            <button className="btn primary">Save</button>
+            <button type="button" className="btn ghost" onClick={() => setF(null)}>Cancel</button>
+            <button type="button" className="btn ghost danger-text" onClick={() => void save([], [e.id])}>Delete</button>
+          </div>
+        </form>
+      </li>
+    );
+  }
+  return (
+    <li>
+      <div className="turn-who">
+        <span className="hint">{e.start ? clock(e.start) : `Turn ${n}`}</span>
+        <strong>{who.length ? who.join(' and ') : 'Open'}</strong>
+        <span className={e.lead ? (canBe.includes(e.lead) ? '' : 'who-out') : 'needs'}>{e.lead ? `${e.lead}${canBe.includes(e.lead) ? '' : ' is out'}` : 'Needs a coach'}</span>
+      </div>
+      <div className="row">
+        {me && <Take e={e} me={me} can={canBe.includes(me)} save={save} />}
+        <button className="btn ghost small" aria-label={`Change turn ${n}`} onClick={() => setF(e)}>Change</button>
+      </div>
+    </li>
+  );
+}
+
+/** Who takes turns, and how many each pitcher has. */
+function Pitchers({ store, today }: { store: ScheduleStore; today: string }) {
+  const { events, settings, save } = store;
+  const [name, setName] = useState('');
+  const count = turnCount(events, settings.pitchers);
+  const keep = (pitchers: string[]) => ({ id: 'settings', kind: 'settings' as const, data: { ...settings, pitchers } });
+  const row = (e: SchedEvent) => ({ id: e.id, kind: 'event' as const, data: e });
+  return (
+    <details className="panel block">
+      <summary><h2>Whose turn it is</h2><span className="hint">{settings.pitchers.length ? `${settings.pitchers.length} pitchers take turns` : 'Add your pitchers and the app gives out turns'}</span></summary>
+      {settings.pitchers.length > 0 && (
+        <ul className="log-list">{settings.pitchers.map((p) => (
+          <li key={p}><span>{p}, {count.get(p)} {count.get(p) === 1 ? 'turn' : 'turns'}</span><button className="btn ghost small" aria-label={`Remove ${p}`} onClick={() => {
+            const left = settings.pitchers.filter((x) => x !== p);
+            const cleared = events.map((e) => (e.kind === 'lesson' && e.date >= today && e.players?.includes(p) ? { ...e, players: e.players.filter((x) => x !== p) } : e));
+            const next = new Map([...cleared.filter((e, i) => e !== events[i]), ...giveTurns(cleared, left, today)].map((e) => [e.id, e]));
+            void save([keep(left), ...[...next.values()].map(row)]);
+          }}>Remove</button></li>
+        ))}</ul>
+      )}
+      <form className="stack" onSubmit={(e) => {
+        e.preventDefault();
+        const add = name.split(/[,\n]/).map((x) => x.trim()).filter((x) => x && !settings.pitchers.includes(x));
+        setName('');
+        if (add.length) void save([keep([...settings.pitchers, ...new Set(add)])]);
+      }}>
+        <label>First name and last initial. Commas between names.<input value={name} onChange={(e) => setName(e.target.value)} maxLength={600} required /></label>
+        <button className="btn">Add pitchers</button>
+      </form>
+      {settings.pitchers.length > 0 && <button className="btn primary big" onClick={() => {
+        // Names a coach picked stay. The rest are dealt out again so everyone comes out even.
+        const cleared = events.map((e) => (e.kind === 'lesson' && e.built && e.date >= today ? { ...e, players: [] } : e));
+        void save(giveTurns(cleared, settings.pitchers, today).map(row));
+      }}>Give out turns evenly</button>}
+    </details>
   );
 }
 
@@ -198,8 +299,6 @@ function CantToggle({ e, me, cant, save }: { e: SchedEvent; me: string; cant: Ca
   return <button className="btn" aria-pressed={no} onClick={() => void (no ? save([], [id]) : save([{ id, kind: 'cant', data: { event: e.id, who: me } }]))}>{no ? 'I can make it' : 'I can\u2019t make it'}</button>;
 }
 
-const MODE: Record<Block['mode'], string> = { teach: 'Teach', open: 'Watch only', team: '' };
-
 function Blocks({ e }: { e: SchedEvent }) {
   let t = minutesOf(e.start);
   return (
@@ -210,7 +309,7 @@ function Blocks({ e }: { e: SchedEvent }) {
         return (
           <li key={i} className={`m-${b.mode}`}>
             <span className="block-when">{at || `${b.min} min`}{at && <small>{b.min} min</small>}</span>
-            <span><strong>{b.title}</strong>{MODE[b.mode] && <span className="pill">{MODE[b.mode]}</span>}<br />{b.detail}</span>
+            <span><strong>{b.title}</strong><br />{b.detail}</span>
           </li>
         );
       })}
@@ -229,16 +328,16 @@ function EventForm({ e, coaches, onSave, onCancel, onDelete }: { e: SchedEvent; 
   return (
     <form className="stack event-form" onSubmit={(ev) => {
       ev.preventDefault();
-      const kept = blocks.filter((b) => b.title.trim()).map((b) => ({ ...b, mode: offseason ? (b.mode === 'teach' ? 'teach' : 'open') : 'team' } as Block));
+      const kept = blocks.filter((b) => b.title.trim()).map((b) => ({ ...b, mode: offseason ? 'open' : 'team' } as Block));
       // The plan line on players' phones follows the throwing piece.
       const main = kept.find((b) => b.title === 'Throwing' || b.title === 'Mound work' || b.title === 'Light day');
-      onSave({ ...f, title: f.title.trim(), blocks: kept, plan: main ? main.detail : f.plan, groupMin: offseason ? teachMinutes(kept) : 0, end: f.start && total ? addMinutes(f.start, total) : f.end, built: false, updatedAt: new Date().toISOString() });
+      onSave({ ...f, title: f.title.trim(), blocks: kept, plan: main ? main.detail : f.plan, groupMin: 0, end: f.start && total ? addMinutes(f.start, total) : f.end, built: false, updatedAt: new Date().toISOString() });
     }}>
       <label>What<input value={f.title} onChange={(x) => set({ title: x.target.value })} required maxLength={80} /></label>
       <div className="two">
         <label>Date<input type="date" value={f.date} onChange={(x) => set({ date: x.target.value })} required /></label>
         <label>Start<input type="time" value={f.start} onChange={(x) => set({ start: x.target.value })} /></label>
-        <label>Kind<select value={f.kind} onChange={(x) => set({ kind: x.target.value as SchedKind })}>{(Object.keys(KIND_LABEL) as SchedKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select></label>
+        <label>Kind<select value={f.kind} onChange={(x) => set({ kind: x.target.value as SchedKind })}>{(Object.keys(KIND_LABEL) as SchedKind[]).filter((k) => k !== 'lesson').map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select></label>
         <label>Team<select value={f.level} onChange={(x) => set({ level: x.target.value as SchedLevel })}>{['All', 'Varsity', 'JV', 'Freshman'].map((k) => <option key={k}>{k}</option>)}</select></label>
         <label>Place<input value={f.place} onChange={(x) => set({ place: x.target.value })} maxLength={80} /></label>
         <label>Who runs it<select value={f.lead ?? ''} onChange={(x) => set({ lead: x.target.value })}><option value="">Not picked</option>{coaches.map((c) => <option key={c}>{c}</option>)}</select></label>
@@ -252,7 +351,6 @@ function EventForm({ e, coaches, onSave, onCancel, onDelete }: { e: SchedEvent; 
               <input aria-label={`Part ${i + 1} name`} value={b.title} onChange={(x) => setBlock(i, { title: x.target.value })} maxLength={60} />
               <button type="button" className="btn ghost small" aria-label={`Remove part ${i + 1}`} onClick={() => set({ blocks: blocks.filter((_, j) => j !== i) })}>&times;</button>
               <textarea rows={2} aria-label={`Part ${i + 1} details`} value={b.detail} onChange={(x) => setBlock(i, { detail: x.target.value })} maxLength={400} />
-              {offseason && <label className="toggle"><input type="checkbox" checked={b.mode === 'teach'} onChange={(x) => setBlock(i, { mode: x.target.checked ? 'teach' : 'open' })} /> We teach the group (uses the 10 hours)</label>}
             </div>
           ))}
           <button type="button" className="btn small" onClick={() => set({ blocks: [...blocks, { min: 15, title: '', detail: '', mode: offseason ? 'open' : 'team' }] })}>Add a part</button>
@@ -281,7 +379,7 @@ function Sharing({ store, today, getClient }: { store: ScheduleStore; today: str
   return (
     <details className="panel block">
       <summary><h2>Players&rsquo; phones</h2><span className="hint">{settings.live ? 'Players see the schedule' : 'Only coaches see it now'}</span></summary>
-      <p className="hint">{settings.live ? 'Players see this schedule, and changes show up on their own.' : 'Only coaches see this now.'} Coach notes and who is teaching stay with coaches.</p>
+      <p className="hint">{settings.live ? 'Players see this schedule, and changes show up on their own.' : 'Only coaches see this now.'} Lessons, names and coach notes stay with coaches.</p>
       <div className="row">
         <button className={`btn ${settings.live ? '' : 'primary'}`} onClick={async () => {
           const live = !settings.live;
@@ -302,7 +400,7 @@ function Builder({ store, today, first }: { store: ScheduleStore; today: string;
   const set = (p: Partial<BuildSettings>) => setS({ ...s, ...p });
   const go = async () => {
     setBusy(true);
-    const next = { ...s, usedHours: store.settings.usedHours, live: store.settings.live };
+    const next = { ...s, pitchers: store.settings.pitchers, live: store.settings.live };
     const { put, drop } = buildChanges(events, away, next, today);
     await save([{ id: 'settings', kind: 'settings', data: next }, ...put.map((e) => ({ id: e.id, kind: 'event' as const, data: e }))], drop);
     setBusy(false);
@@ -315,9 +413,10 @@ function Builder({ store, today, first }: { store: ScheduleStore; today: string;
         <label>Wednesday session 2<input type="time" value={s.wedStart2} onChange={(e) => set({ wedStart2: e.target.value })} /></label>
         <label>Saturday<input type="time" value={s.satStart} onChange={(e) => set({ satStart: e.target.value })} /></label>
         <label>Weekdays from Feb 26<input type="time" value={s.weekdayStart} onChange={(e) => set({ weekdayStart: e.target.value })} /></label>
-        <label>Offseason session, minutes<input type="number" inputMode="numeric" min="45" max="180" value={s.openMin || ''} onChange={(e) => set({ openMin: Number(e.target.value) })} /></label>
+        <label>Open throwing, minutes<input type="number" inputMode="numeric" min="45" max="180" value={s.openMin || ''} onChange={(e) => set({ openMin: Number(e.target.value) })} /></label>
         <label>Season practice, minutes<input type="number" inputMode="numeric" min="75" max="180" value={s.practiceMin || ''} onChange={(e) => set({ practiceMin: Number(e.target.value) })} /></label>
-        <label>Group teaching a day, minutes<input type="number" inputMode="numeric" min="0" max="120" value={s.groupMin} onChange={(e) => set({ groupMin: Number(e.target.value) })} /></label>
+        <label>Two-player turns a day<input type="number" inputMode="numeric" min="0" max="12" value={s.lessons} onChange={(e) => set({ lessons: Number(e.target.value) })} /></label>
+        <label>Each turn, minutes<input type="number" inputMode="numeric" min="10" max="60" value={s.lessonMin || ''} onChange={(e) => set({ lessonMin: Number(e.target.value) })} /></label>
         <label>Practice place<input value={s.place} onChange={(e) => set({ place: e.target.value })} /></label>
       </div>
       <p className="hint">{first ? `${OWNER_NAME}\u2019s days out shape the plan, so add those first. Times can wait.` : 'Days any coach added or changed stay as they are.'}</p>
