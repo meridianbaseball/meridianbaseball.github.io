@@ -3,7 +3,7 @@
 // the pitching coach sees his team; a player sees only himself.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { LabDB } from '../db';
-import type { Athlete, PitchRecord, PitchSession, TestDay } from '../types';
+import type { Athlete, PitchRecord, PitchSession, TestDay, Track } from '../types';
 import { boiseDate, pool, saveCheckIn } from './bullpen';
 import { best } from './testDay';
 import { SYNC_PUBLIC_KEY, SYNC_URL, ensureTeamKey } from './sync';
@@ -31,6 +31,8 @@ export interface RemotePlayer {
   /** When he last checked his name and sent his own photo (after the parent OK). */
   profile_at?: string | null;
   focus: string[];
+  /** His main focus, picked by a coach. */
+  track?: Track | null;
   trainer_program: string[];
   trainer_note: string;
   game_plan?: GamePlan | null;
@@ -319,6 +321,13 @@ export async function syncPlayers(db: LabDB): Promise<SyncResult> {
     if (!!a.staff !== !!p.staff) must(await sb.from('players').update({ staff: !!a.staff }).eq('id', p.id));
     // The parent OK lives on the server; this phone keeps a copy so saving to the server knows whose photo may go.
     if (!!a.parentOk !== !!p.arm_permission) await db.athletes.update(a.id, { parentOk: !!p.arm_permission });
+    // His main focus, once a coach has picked one.
+    const track = a.track ? JSON.stringify(a.track) : null;
+    if (track && sent[`k:${p.id}`] !== track) {
+      must(await sb.from('players').update({ track: a.track }).eq('id', p.id));
+      sent[`k:${p.id}`] = track;
+      out.focus++;
+    }
     const focus = (a.focus ?? []).map((f) => f.trim()).filter(Boolean).slice(0, 2);
     if (JSON.stringify(focus) === JSON.stringify(p.focus ?? [])) continue;
     must(await sb.from('players').update({ focus }).eq('id', p.id));
@@ -359,7 +368,7 @@ export const player = {
     const sb = client('player');
     const { data } = await sb.auth.getSession();
     if (!data.session) return null;
-    const row = must(await sb.from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_at, profile_at, coach_note, coach_note_at, focus, trainer_program, trainer_note, game_plan, active').eq('user_id', data.session.user.id).maybeSingle());
+    const row = must(await sb.from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_at, profile_at, coach_note, coach_note_at, focus, track, trainer_program, trainer_note, game_plan, active').eq('user_id', data.session.user.id).maybeSingle());
     if (!row) return null;
     const r = row as RemotePlayer;
     return { ...r, focus: r.focus ?? [], trainer_program: r.trainer_program ?? [], trainer_note: r.trainer_note ?? '' };

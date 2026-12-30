@@ -6,6 +6,7 @@ const ITEMS: Array<[string, string, string]> = [
   ['/coaches', 'Coaches', 'Add a coach, send a sign-in link, rename or remove'],
   ['/practice', 'Practice', 'Arm check-ins, holds, this practice\'s pitch limit and effort, paper and helper cards'],
   ['/practice/messages', 'Player messages', 'Drafts to send through GameChanger'],
+  ['/focus', 'Main focus', 'One main focus for each pitcher: see what his records point to and pick it'],
   ['/readiness', 'Game readiness', 'How built up each pitcher is toward a full game, for the season'],
   ['/videos', 'Exercise videos', 'Pick a YouTube video for each exercise; players see it in their app'],
   ['/tests', 'Test day', 'Broad jump, med ball speed, height and weight every 6 to 8 weeks, with how to measure'],

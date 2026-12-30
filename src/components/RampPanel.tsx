@@ -11,7 +11,7 @@ export function RampPanel({ r, topFb, you = false }: { r: Ramp; topFb: number | 
     <section className={`panel ramp ramp-${r.state}`} aria-label="Road to the season">
       <div className="ramp-top">
         <span className="ramp-head">{r.headline}</span>
-        {r.state !== 'stopped' && <span className="ramp-goal">100%: {fmt(r.fullOn)}</span>}
+        {r.state !== 'stopped' && r.state !== 'holding' && <span className="ramp-goal">100%: {fmt(r.fullOn)}</span>}
       </div>
       {r.state === 'stopped'
         ? <p className="ramp-line">{r.why}</p>
@@ -23,7 +23,7 @@ export function RampPanel({ r, topFb, you = false }: { r: Ramp; topFb: number | 
           <div className="ramp-fill" style={{ width: `${pct}%` }} />
           <div className="ramp-tick" style={{ left: `${(FULL_ROW / (ROWS.length - 1)) * 100}%` }} />
         </div>
-        <p className="hint">100% the week of {fmt(r.fullOn)}{r.behind ? ` (planned ${fmt(r.fullPlanned)})` : ''}. Game ready {fmt(r.gameReadyOn)}. {r.row.focus}.{cap ? ` Cap = ${r.row.pct}% of ${you ? 'your' : 'his'} top fastball (${topFb} mph).` : ''}</p>
+        <p className="hint">{r.state !== 'holding' && <>100% the week of {fmt(r.fullOn)}{r.behind ? ` (planned ${fmt(r.fullPlanned)})` : ''}. Game ready {fmt(r.gameReadyOn)}. </>}{r.row.focus}.{cap ? ` Cap = ${r.row.pct}% of ${you ? 'your' : 'his'} top fastball (${topFb} mph).` : ''}</p>
         <table className="table">
           <tbody>
             {r.weeks.map((w) => {

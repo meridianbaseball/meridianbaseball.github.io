@@ -10,10 +10,44 @@ const api = () => logs(client('player'));
 const EFFORTS = [50, 60, 70, 80, 90, 100];
 const num = (s: string): number | null => (s.trim() === '' || Number.isNaN(Number(s)) ? null : Number(s));
 
-/** Under today's plan: tick off each part as he does it, a few taps for throwing. */
-export function LogToday({ me, role, parts, checkedIn }: { me: RemotePlayer; role: string; parts: string[]; checkedIn: boolean }) {
+/** Today's ticks: which parts of the plan he has done. Saved as he taps, and his coach sees them. */
+export function useTicks(playerId: string, role: string, parts: string[]) {
   const day = boiseDay();
-  const [care, setCare] = useState<ArmCareLog | null | undefined>(undefined);
+  const [care, setCare] = useState<ArmCareLog | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const load = useCallback(async () => { setCare((await api().armCare([playerId], day)).find((x) => x.day === day) ?? null); }, [playerId, day]);
+  useEffect(() => { load().catch(() => undefined); }, [load]);
+  const saved = care?.parts?.length ? care.parts : care?.done === 'all' ? parts : [];
+  const done = saved.filter((x) => parts.includes(x));
+  async function tick(part: string) {
+    const next = done.includes(part) ? done.filter((x) => x !== part) : [...done, part];
+    setBusy(true);
+    setError('');
+    try {
+      await api().setArmCare({ player_id: playerId, day, role, done: next.length >= parts.length ? 'all' : next.length ? 'some' : 'none', parts: next, total: parts.length });
+      await load();
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  return { done, tick, busy, error };
+}
+
+const TRAINER_PART = 'Athletic trainer\u2019s exercises';
+/** The athletic trainer's program is one thing to tick. */
+export function TrainerTick({ playerId }: { playerId: string }) {
+  const { done, tick, busy, error } = useTicks(playerId, 'trainer', [TRAINER_PART]);
+  const on = done.length > 0;
+  return (
+    <>
+      <button className="todo-tap" role="checkbox" aria-checked={on} disabled={busy} onClick={() => void tick(TRAINER_PART)}><span className={`todo-box ${on ? 'on' : ''}`} aria-hidden="true">{on ? '\u2713' : ''}</span> Done today</button>
+      {error && <p className="error" role="alert">{error}</p>}
+    </>
+  );
+}
+
+/** What he threw today, in a few taps. */
+export function LogToday({ me }: { me: RemotePlayer }) {
+  const day = boiseDay();
   const [throws, setThrows] = useState<ThrowLog[]>([]);
   const [kind, setKind] = useState<ThrowKind | null>(null);
   const [count, setCount] = useState('');
@@ -23,13 +57,9 @@ export function LogToday({ me, role, parts, checkedIn }: { me: RemotePlayer; rol
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
-    const [c, t] = await Promise.all([api().armCare([me.id], day), api().throws([me.id], day)]);
-    setCare(c.find((x) => x.day === day) ?? null);
-    setThrows(t.filter((x) => x.day === day));
+    setThrows((await api().throws([me.id], day)).filter((x) => x.day === day));
   }, [me.id, day]);
-  useEffect(() => { load().catch(() => setCare(null)); }, [load]);
-
-  const doneParts = care?.parts?.length ? care.parts : care?.done === 'all' ? parts : [];
+  useEffect(() => { load().catch(() => undefined); }, [load]);
 
   async function run(f: () => Promise<void>) {
     setBusy(true);
@@ -39,27 +69,7 @@ export function LogToday({ me, role, parts, checkedIn }: { me: RemotePlayer; rol
 
   return (
     <section className="panel log-today" aria-labelledby="log-h">
-      <h2 id="log-h">Today&rsquo;s list</h2>
-      {role === 'stop' ? <p>Nothing to do today but tell your coach and the athletic trainer.</p> : (
-        <ul className="todo" aria-label="Today's list">
-          <li><span className={`todo-box ${checkedIn ? 'on' : ''}`} aria-hidden="true">{checkedIn ? '\u2713' : ''}</span> Arm check-in{checkedIn ? '' : ' (above)'}</li>
-          {parts.map((part) => {
-            const on = doneParts.includes(part);
-            return (
-              <li key={part}>
-                <button className={`todo-tap ${on ? 'on' : ''}`} role="checkbox" aria-checked={on} disabled={busy} onClick={() => {
-                  const next = on ? doneParts.filter((x) => x !== part) : [...doneParts, part];
-                  const done = next.length >= parts.length ? 'all' : next.length ? 'some' : 'none';
-                  void run(() => api().setArmCare({ player_id: me.id, day, role, done, parts: next, total: parts.length }));
-                }}><span className={`todo-box ${on ? 'on' : ''}`} aria-hidden="true">{on ? '\u2713' : ''}</span> {part}</button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {parts.length > 0 && <p className="hint">{doneParts.filter((x) => parts.includes(x)).length} of {parts.length} done. Your coach sees this.</p>}
-
-      <p className="label">Throwing</p>
+      <h2 id="log-h">Did you throw today?</h2>
       {throws.length > 0 && (
         <ul className="log-list">
           {throws.map((t) => (
@@ -95,7 +105,6 @@ export function LogToday({ me, role, parts, checkedIn }: { me: RemotePlayer; rol
         </form>
       )}
       {error && <p className="error" role="alert">{error}</p>}
-      <p className="hint">Your coach sees this and uses it to decide your next step.</p>
     </section>
   );
 }

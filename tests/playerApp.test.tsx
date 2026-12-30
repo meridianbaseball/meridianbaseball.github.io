@@ -1,3 +1,4 @@
+import { saveTrack } from '../src/lib/track';
 import { blankTest } from '../src/lib/testDay';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -228,6 +229,20 @@ describe('trainer program', () => {
     expect(screen.getByText(/Throw: 40 pitches/)).toBeTruthy();
   });
 
+  it('shows his main focus, and pain or soreness still comes first', async () => {
+    Object.assign(server.tables.players[0], { track: { main: 'velo', second: null, log: [{ main: 'velo', from: today }] } });
+    server.session = { user: { id: 'u1' }, access_token: 't' };
+    server.tables.player_checkins.push({ id: 'k0', player_id: 'p1', day: today, arm_scale: 6, areas: [], flag: '', created_at: new Date().toISOString() });
+    render(<PlanPage />);
+    expect(await screen.findByText(/Focus work waits/)).toBeTruthy();
+    expect(screen.queryByText(/full effort, radar on|med ball fast/)).toBeNull();
+    cleanup();
+    server.tables.player_checkins.push({ id: 'k1', player_id: 'p1', day: today, arm_scale: null, areas: [], flag: 'pain', created_at: new Date(Date.now() + 1000).toISOString() });
+    render(<PlanPage />);
+    expect(await screen.findByText(/Stop\. No throwing/)).toBeTruthy();
+    expect(document.querySelector('.focus-line')).toBeNull();
+  });
+
   it('replaces the regular plan with the trainer\u2019s exercises, but pain still stops everything', async () => {
     server.tables.players[0].trainer_program = ['Side-lying ER 3x15', 'Wrist flexion 3x15'];
     server.tables.players[0].trainer_note = 'Every day until I see you Wednesday';
@@ -275,6 +290,20 @@ describe('coach phone sync', () => {
     await db.athletes.update(a.id, { lastName: 'Stone' });
     expect((await syncPlayers(db)).profiles).toBe(0);
     expect((await db.athletes.get(a.id))?.lastName).toBe('Stone');
+  });
+
+  it('sends the main focus only after a coach picks it, once per change', async () => {
+    await seedFictional(db);
+    const a = (await db.athletes.toArray())[0];
+    server.tables.players[0].local_id = a.id;
+    await syncPlayers(db);
+    expect(server.tables.players[0].track).toBeUndefined();
+    await saveTrack(db, a, 'command', 'arsenal', today);
+    await syncPlayers(db);
+    expect(server.tables.players[0].track).toEqual({ main: 'command', second: 'arsenal', log: [{ main: 'command', from: today }] });
+    const n = server.writes.length;
+    await syncPlayers(db);
+    expect(server.writes.slice(n).some(([, , v]) => !!v && typeof v === 'object' && 'track' in v)).toBe(false);
   });
 
   it('sends his test day bests without height or body weight, and takes a deleted test day off', async () => {

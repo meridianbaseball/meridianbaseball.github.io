@@ -1,0 +1,47 @@
+// A day as one short list: a line per step, tap to see its exercises. On his own phone each line ticks off.
+import { ExerciseFigure } from './figures';
+import type { Block } from './plans';
+import { WatchVideo } from './videos';
+
+/** "About 20 minutes" from the step's note, or how many exercises it has. */
+export function stepHint(b: Block): string {
+  const time = /^About (?:\d+)(?: to \d+)? minutes/.exec(b.note ?? '')?.[0];
+  return time ?? (b.items.length ? `${b.items.length} exercise${b.items.length === 1 ? '' : 's'}` : b.note ?? '');
+}
+
+export function StepList({ blocks, done, onTick, busy }: { blocks: Block[]; done?: string[]; onTick?: (title: string) => void; busy?: boolean }) {
+  const next = onTick ? blocks.find((b) => !done?.includes(b.title))?.title : undefined;
+  return (
+    <ol className="steps" aria-label={onTick ? "Today's list" : 'The plan'}>
+      {blocks.map((b, i) => {
+        const on = !!done?.includes(b.title);
+        const text = <><strong>{b.title}</strong><span className="hint">{stepHint(b)}</span></>;
+        return (
+          <li key={b.title} className={`${on ? 'is-done' : ''} ${next === b.title ? 'is-next' : ''}`}>
+            {onTick
+              ? <button className="step-tick" role="checkbox" aria-checked={on} aria-label={`${b.title} done`} disabled={busy} onClick={() => onTick(b.title)}><span className={`todo-box ${on ? 'on' : ''}`} aria-hidden="true">{on ? '\u2713' : ''}</span></button>
+              : <span className="step-num" aria-hidden="true">{i + 1}</span>}
+            {b.items.length === 0 ? <div className="step-text">{text}</div> : (
+              <details className="step">
+                <summary className="step-text">{text}</summary>
+                {b.note && stepHint(b) !== b.note.replace(/\.$/, '') && <p className="hint">{b.note}</p>}
+                <ol className="ex-list">
+                  {b.items.map((x) => (
+                    <li key={x.id} className="ex-item">
+                      <ExerciseFigure id={x.id} size={56} />
+                      <details className="ex-text">
+                        <summary><strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}</summary>
+                        <p className="hint">{x.how}</p>
+                        <WatchVideo id={x.id} />
+                      </details>
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

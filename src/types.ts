@@ -3,6 +3,10 @@
 export type Level = 'Freshman' | 'JV' | 'Varsity' | '';
 export type Hand = 'R' | 'L' | 'S' | '';
 
+export type TrackId = 'arm' | 'velo' | 'command' | 'arsenal';
+/** His main focus, picked by a coach, and at most one second focus. The log keeps when each main focus started. */
+export interface Track { main: TrackId; second: TrackId | null; log: Array<{ main: TrackId; from: string }> }
+
 export interface Athlete {
   id: string;
   firstName: string;
@@ -23,6 +27,8 @@ export interface Athlete {
   mnemonic: string;
   /** The coach's one or two current priorities for him, used in his messages. */
   focus?: string[];
+  /** His main development focus. Unset until a coach picks it. */
+  track?: Track | null;
   fictional: boolean;
   /** A coach's own pitcher profile: for testing the player app and his own throwing. Kept out of the roster, rankings, depth chart and name trainer. */
   /** His parent's OK is on file (given in the player app or recorded by the coach). Until then his photo stays off the server. */

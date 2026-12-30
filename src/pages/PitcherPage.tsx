@@ -14,15 +14,18 @@ import { goalsFor } from '../lib/strengthGoals';
 import { throwDates, turnsFor, useCoachEvents } from '../lib/coachSchedule';
 import { clock } from '../lib/schedule';
 import { shortName } from '../lib/sync';
-import { ROLE_LABEL, ROLE_SHORT, planForRole, schedule } from '../plan/cycle';
+import { planForRole, schedule } from '../plan/cycle';
 import { feelFromCheckIn, type Feel } from '../plan/plans';
-import { PlanView } from '../plan/PlanPage';
+import { PlanView, withPen } from '../plan/PlanPage';
 import { armHealth } from '../lib/armHealth';
 import { best } from '../lib/testDay';
 import { ensureCoach, playerAppOn } from '../lib/playerApp';
 import { logs, type ArmCareLog } from '../lib/logs';
 import { addDays } from '../plan/cycle';
-import { penLine, rampFromRecords } from '../lib/ramp';
+import { Gauges } from '../components/Gauges';
+import { armFirstDays, dayWord, gaugesFor, suggestAll, trackLabel, withTrack } from '../lib/track';
+import { TrackPanel, TrackGuide } from '../components/TrackPanel';
+import { penLine, rampFromRecords, rowOn } from '../lib/ramp';
 import { RampPanel } from '../components/RampPanel';
 import { VideoContext, useVideos } from '../plan/videos';
 
@@ -82,7 +85,7 @@ export function PitcherPage({ id }: { id: string }) {
       db.pitches.filter((x) => typeof x.mph === 'number' && FASTBALL.test(x.pitchType ?? '')).toArray(),
       db.otherThrows.where('athleteId').equals(id).toArray(),
     ]);
-    const road = rampFromRecords(today, { sessions, other, checkins, concerns });
+    const road = rampFromRecords(today, { sessions, other, checkins, concerns, armFirst: armFirstDays(a.track) });
     const health = armHealth(checkins, concerns, today);
     const lastTest = (k: 'weightLb' | 'jump' | 'mb') => tests.filter((t) => (k === 'weightLb' ? t.weightLb : best(k === 'jump' ? t.jumpIn : t.mbThrowSide) !== null)).sort((x, y) => y.date.localeCompare(x.date))[0] ?? null;
     const topFb = pitches.filter((x) => typeof x.mph === 'number' && FASTBALL.test(x.pitchType ?? '')).reduce((m, x) => Math.max(m, x.mph as number), 0) || null;
@@ -98,19 +101,19 @@ export function PitcherPage({ id }: { id: string }) {
     const weighed = tests.filter((t) => t.weightLb).sort((x, y) => y.date.localeCompare(x.date))[0] ?? null;
     const arm = checkins.filter((c) => typeof c.armScale === 'number' || c.flag).sort((x, y) => y.at.localeCompare(x.at));
     const ready = await loadOne(a, today, depth);
-    return { a, lastBullpen, todays, hold, feel, weighed, arm, ready, health, inputs, complete, road };
+    return { a, lastBullpen, todays, hold, feel, weighed, arm, ready, health, inputs, complete, road, gauges: a.staff ? [] : await gaugesFor(db, id, today), suggestion: a.staff ? undefined : (await suggestAll(db, today)).get(id) };
   }, [id, today]);
 
   if (data === undefined) return <p className="hint">Loading.</p>;
   if (data === null) return <p className="empty">Pitcher not found. <a href="#/roster">Back to roster</a></p>;
-  const { a, lastBullpen, todays, hold, feel, weighed, arm, ready, health, inputs, complete, road } = data;
+  const { a, lastBullpen, todays, hold, feel, weighed, arm, ready, health, inputs, complete, road, suggestion, gauges } = data;
   const coach = !playerView;
   const dates = throwDates(events);
   const turns = turnsFor(events, shortName(a));
   const days = schedule(today, lastBullpen, undefined, 7, dates);
   const sel = days[Math.min(pick, days.length - 1)];
   const dayFeel: Feel = pick === 0 ? feel : 'good';
-  const plan = planForRole(dayFeel, sel.role);
+  const { plan, focus } = withTrack(planForRole(dayFeel, sel.role), a.track, sel.role, dayFeel, rowOn(road, sel.date), sel.date);
   const turn = turns.get(sel.date);
   const grade = gradeFromGradYear(a.gradYear);
   const gradeLabel = GRADES.find(([n]) => n === grade)?.[1];
@@ -136,6 +139,8 @@ export function PitcherPage({ id }: { id: string }) {
         <button className={`seg-b ${coach ? '' : 'on'}`} aria-pressed={!coach} onClick={() => setPlayerView(true)}>What he sees</button>
       </div>
 
+      {coach && !a.staff && <TrackPanel a={a} s={suggestion} today={today} />}
+      {coach && !a.staff && <Gauges list={gauges} />}
       {!a.staff && <RampPanel r={road} topFb={inputs.topFb} />}
 
       <section aria-label="His week">
@@ -144,17 +149,19 @@ export function PitcherPage({ id }: { id: string }) {
             <button key={d.date} role="tab" aria-selected={i === pick} className={`cycle-day ${i === pick ? 'on' : ''} role-${d.role}`} onClick={() => setPick(i)}>
               <span className="cycle-when">{label(d.date, i)}</span>
               <span className="cycle-num">{Number(d.date.slice(8))}</span>
-              <span className="cycle-what">{ROLE_SHORT[d.role]}</span>
+              <span className="cycle-what">{dayWord(a.track, d.role, d.date, rowOn(road, d.date))}</span>
             </button>
           ))}
         </div>
         {coach && pick === 0 && <p className="today-line"><span className={`arm-dot ${health.status}`} />{hold ? 'Open hold: no throwing until cleared.' : todays ? `Arm ${typeof todays.armScale === 'number' ? `${todays.armScale} of 10` : 'checked in'} today. ${health.todo}` : 'No check-in yet today.'}</p>}
-        {sel.role === 'bullpen' && dayFeel !== 'pain' && penLine(road, sel.date) && <p className="today-line">{penLine(road, sel.date)}</p>}
         {turn && dayFeel !== 'pain' && <p className="today-line">Two at a time{turn.start ? ` at ${clock(turn.start)}` : ''}{turn.lead ? ` with ${turn.lead}` : ''}.</p>}
-        <VideoContext.Provider value={videos}><PlanView plan={plan} feel={dayFeel} day={null} onReset={() => setPick(0)} resetLabel="Back to today" hideReset quiet /></VideoContext.Provider>
+        <VideoContext.Provider value={videos}><PlanView plan={withPen(plan, penLine(road, sel.date))} feel={dayFeel} day={null} onReset={() => setPick(0)} resetLabel="Back to today" hideReset quiet focus={focus} /></VideoContext.Provider>
       </section>
 
       <div className="folds">
+        {coach && a.track && (
+          <Fold title="His plan" value={trackLabel(a.track.main)}><TrackGuide main={a.track.main} second={a.track.second} /></Fold>
+        )}
         {coach && (
           <Fold title="Arm health" value={health.status === 'unknown' ? 'No check-ins' : ARM_WORD[health.status]}>
             <p><strong>{health.todo}</strong></p>
