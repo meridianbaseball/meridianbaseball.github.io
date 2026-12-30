@@ -522,27 +522,22 @@ export function PlanView({ plan, feel, day, onReset, resetLabel, hideReset, quie
           {b.note && <p className="hint">{b.note}</p>}
         </div>
       ) : (
-        <details key={b.title} className="panel block" open={plan.blocks.length === 1}>
-          <summary>
-            <h2>{b.title}</h2>
-            <span className="hint">{b.note}</span>
-            <span className="open-pill"><span className="when-closed">Show the {b.items.length} {b.items.length === 1 ? 'exercise' : 'exercises'} &#9662;</span><span className="when-open">Hide &#9652;</span></span>
-          </summary>
-          {(
-            <ol className="ex-list">
-              {b.items.map((x) => (
-                <li key={x.id} className="ex-item">
-                  <ExerciseFigure id={x.id} size={72} />
-                  <details className="ex-text">
-                    <summary><strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}<span className="how-tap">How &#9662;</span></summary>
-                    <p className="hint">{x.how}</p>
-                    <WatchVideo id={x.id} />
-                  </details>
-                </li>
-              ))}
-            </ol>
-          )}
-        </details>
+        <section key={b.title} className="panel block">
+          <h2>{b.title}</h2>
+          {b.note && <p className="hint">{b.note}</p>}
+          <ol className="ex-list">
+            {b.items.map((x) => (
+              <li key={x.id} className="ex-item">
+                <ExerciseFigure id={x.id} size={56} />
+                <details className="ex-text">
+                  <summary><strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}<span className="how-tap">How &#9662;</span></summary>
+                  <p className="hint">{x.how}</p>
+                  <WatchVideo id={x.id} />
+                </details>
+              </li>
+            ))}
+          </ol>
+        </section>
       ))}
       {!hideReset && <button className="btn big" onClick={onReset}>{resetLabel}</button>}
     </section>

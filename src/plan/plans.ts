@@ -58,6 +58,7 @@ export const EX: Record<string, Exercise> = {
   sidePlank: { id: 'sidePlank', dose: '2 x 20 seconds each side', name: 'Side plank', how: 'Elbow under shoulder, knees down to start. Straight line head to feet.' },
   birdDog: { id: 'birdDog', dose: '1 x 6 each side, 3-second hold', name: 'Bird dog', how: 'Hands and knees. Reach the opposite arm and leg long, no twisting. Back stays flat enough to hold a ball.' },
   threadNeedle: { id: 'threadNeedle', dose: '8 each side', name: 'Thread the needle', how: 'Hands and knees. Reach one arm under your body, then open it up to the ceiling, eyes following the hand. Both sides.' },
+  squeezeCarry: { id: 'squeezeCarry', dose: '1 carry each arm, 20 yards', name: 'Squeeze carry', how: 'Hold a heavy bucket or dumbbell, about 25 pounds, in one hand. Squeeze as hard as you can, stand tall and walk 20 yards. Switch hands. Lighter if your strength coach says so.' },
   lowerCore: { id: 'lowerCore', dose: "Strength coach's plan", name: 'Lower body and core', how: 'Legs and core only today: squat, trap bar deadlift, split squat and core. No chin-ups or push-ups.' },
   lifts: { id: 'lifts', dose: "Strength coach's plan", name: 'Strength lifts', how: 'Trap bar deadlift, squat, rear-foot-elevated split squat, chin-ups and push-ups at the weights for your level, then core. Your coach has your goals.' },
 };
@@ -68,6 +69,8 @@ export const bandSeries = [EX.bandFwdExt, EX.bandSideExt, EX.bandFlies, EX.bandI
 /** Thrower's Ten style arm strength, in order. */
 export const armStrength = [EX.d2Diagonal, EX.sideLyingEr, EX.proneYT, EX.scaption, EX.proneRowEr, EX.elbowCurlPress, EX.forearmGrip];
 export const armWarmup = [EX.dynamic, EX.deadBug, ...mobility, ...bandSeries, EX.pushUpPlus];
+/** Before throwing: the same warm-up with one heavy squeeze carry per arm after the moving warm-up and dead bug (RJ, Dec 29). */
+export const throwWarmup = [EX.dynamic, EX.deadBug, EX.squeezeCarry, ...armWarmup.slice(2)];
 /** Recovery day mat flow, in order. Arm number 5 or more skips the two that put weight through the shoulder. */
 export const matFlow = [EX.rollDown, EX.deadBug, EX.singleLegBridge, EX.sideLyingLegLift, EX.sidePlank, EX.birdDog];
 export const matFlowNoShoulder = matFlow.filter((x) => x.id !== 'sidePlank' && x.id !== 'birdDog');
@@ -103,7 +106,7 @@ export const PLANS_BY_FEEL: Record<Exclude<Feel, 'pain'>, Record<DayKind, Plan>>
       headline: 'Full arm care, then throw your planned work.',
       say: [],
       blocks: [
-        { title: 'Warm-up', note: 'About 20 minutes, same order every time. Light band, smooth and controlled.', items: [...armWarmup, EX.shoulderTube] },
+        { title: 'Warm-up', note: 'About 20 minutes, same order every time. Light band, smooth and controlled.', items: [...throwWarmup, EX.shoulderTube] },
         { title: 'Throwing warm-up', note: 'About 10 minutes. Regular baseball only.', items: [EX.catchPlay, EX.rocker, EX.walkingWindup] },
         { title: 'Throwing', note: 'Throw what your coach planned for today. If anything starts to hurt, stop and tell your coach.', items: [] },
         { title: 'After throwing', note: 'About 5 minutes. Ice only if you want it.', items: afterThrowing },

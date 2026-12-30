@@ -131,3 +131,11 @@ describe('winter break', () => {
     expect(days[3].date).toBe('2027-01-02');
   });
 });
+
+describe('squeeze carry', () => {
+  it('is in every full throwing-day warm-up, one carry per arm, and not on sore days', async () => {
+    const { planForRole } = await import('../src/plan/cycle');
+    for (const role of ['bullpen', 'prep'] as const) expect(planForRole('good', role).blocks[0].items.some((x) => x.id === 'squeezeCarry')).toBe(true);
+    expect(JSON.stringify(planForRole('sore', 'bullpen'))).not.toContain('squeezeCarry');
+  });
+});
