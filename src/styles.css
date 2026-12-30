@@ -706,3 +706,7 @@ details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pil
 .cap-inline { color: var(--muted); }
 .cap-list { list-style: none; padding: 0; margin: 0; }
 .cap-list li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.test-entry label.check { display: flex; gap: 8px; align-items: center; }
+.cap-seg { font-size: 13px; }
+.cap-detail summary { cursor: pointer; }
+.cap-detail table { margin-top: 6px; }

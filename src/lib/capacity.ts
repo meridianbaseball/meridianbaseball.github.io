@@ -290,3 +290,100 @@ export function twiceOutside(fit: Fit, athleteId: string, tests: readonly Capaci
   }
   return reads.length === 2 && reads[0] === reads[1] && reads[0] !== 'inline' ? reads[0] : null;
 }
+
+// ---------------------------------------------------------------------------
+// Body segments: works from the first test day, with no throwing.
+//
+// Each segment groups tests that load the same part of the body. His standing in a segment is the average
+// of his percentiles on that segment's tests among staff pitchers who did the same test (med ball only on the
+// staff ball). His lowest segment is named as the training priority. No percent scores: the staff is the
+// only baseline we know, and each test also shows the change since his own last result.
+
+export type Segment = 'legs' | 'torso' | 'arms';
+export const SEGMENT_LABEL: Record<Segment, string> = { legs: 'Legs', torso: 'Torso', arms: 'Shoulder and arms' };
+
+export interface SegTest { key: string; label: string; unit: string; segment: Segment; get: (t: TestDay) => number | null; ball?: boolean }
+
+export const SEG_TESTS: SegTest[] = [
+  { key: 'jump', label: 'Broad jump', unit: 'in', segment: 'legs', get: (t) => best(t.jumpIn) },
+  { key: 'singleL', label: 'Single-leg jump, left', unit: 'in', segment: 'legs', get: (t) => best(t.singleL) },
+  { key: 'singleR', label: 'Single-leg jump, right', unit: 'in', segment: 'legs', get: (t) => best(t.singleR) },
+  { key: 'trapBar', label: 'Trap bar, estimated max', unit: 'lb', segment: 'legs', get: (t) => best(t.trapBarLb) },
+  { key: 'mbThrow', label: 'Med ball, throwing side', unit: 'mph', segment: 'torso', get: (t) => best(t.mbThrowSide), ball: true },
+  { key: 'mbGlove', label: 'Med ball, glove side', unit: 'mph', segment: 'torso', get: (t) => best(t.mbGloveSide), ball: true },
+  { key: 'plankL', label: 'Side plank, left', unit: 'sec', segment: 'torso', get: (t) => best(t.plankL) },
+  { key: 'plankR', label: 'Side plank, right', unit: 'sec', segment: 'torso', get: (t) => best(t.plankR) },
+  { key: 'chinUps', label: 'Chin-ups', unit: 'reps', segment: 'arms', get: (t) => best(t.chinUps) },
+  { key: 'pushUps', label: 'Push-ups', unit: 'reps', segment: 'arms', get: (t) => best(t.pushUps) },
+];
+
+/** A test enters places only when at least this many staff pitchers have a result for it. */
+export const MIN_SEG_PITCHERS = MIN_PLACES;
+
+export interface SegResult { test: SegTest; value: number; date: string; before: number | null; place: number | null; of: number; pct: number | null }
+export interface SegRow {
+  athleteId: string;
+  results: SegResult[];
+  segments: Partial<Record<Segment, { pct: number; place: number; of: number; tests: number }>>;
+  priority: Segment | null;
+  legGap: number | null; // calculated: left minus right single-leg jump, inches
+}
+
+/** His latest result on each test (med ball only with the staff ball), and the one before it. */
+function latestValues(athleteId: string, tests: readonly TestDay[], ball: number | null): Map<string, { value: number; date: string; before: number | null }> {
+  const mine = tests.filter((t) => t.athleteId === athleteId).sort((a, b) => b.date.localeCompare(a.date));
+  const out = new Map<string, { value: number; date: string; before: number | null }>();
+  for (const st of SEG_TESTS) {
+    const ok = mine.filter((t) => st.get(t) !== null && (!st.ball || (ball !== null && t.ballLb === ball)));
+    if (ok.length) out.set(st.key, { value: st.get(ok[0])!, date: ok[0].date, before: ok[1] ? st.get(ok[1]) : null });
+  }
+  return out;
+}
+
+export function segmentRows(athleteIds: readonly string[], tests: readonly TestDay[], ball: number | null = staffBall(tests)): SegRow[] {
+  const vals = new Map(athleteIds.map((id) => [id, latestValues(id, tests, ball)]));
+  // Percentile and place for each test, among those who did it.
+  const stand = new Map<string, Map<string, { pct: number; place: number; of: number }>>();
+  for (const st of SEG_TESTS) {
+    const ids = athleteIds.filter((id) => vals.get(id)!.has(st.key));
+    if (ids.length < MIN_SEG_PITCHERS) continue;
+    const xs = ids.map((id) => vals.get(id)!.get(st.key)!.value);
+    const pcts = percentiles(xs);
+    const m = new Map<string, { pct: number; place: number; of: number }>();
+    ids.forEach((id, i) => m.set(id, { pct: pcts[i], place: place(xs[i], xs), of: ids.length }));
+    stand.set(st.key, m);
+  }
+  const segPct = new Map<Segment, Map<string, number>>();
+  const segCount = new Map<Segment, Map<string, number>>();
+  for (const id of athleteIds) {
+    for (const seg of ['legs', 'torso', 'arms'] as Segment[]) {
+      const ps = SEG_TESTS.filter((st) => st.segment === seg).map((st) => stand.get(st.key)?.get(id)?.pct).filter((p): p is number => p !== undefined);
+      if (!ps.length) continue;
+      if (!segPct.has(seg)) { segPct.set(seg, new Map()); segCount.set(seg, new Map()); }
+      segPct.get(seg)!.set(id, ps.reduce((a, b) => a + b, 0) / ps.length);
+      segCount.get(seg)!.set(id, ps.length);
+    }
+  }
+  return athleteIds
+    .filter((id) => vals.get(id)!.size > 0)
+    .map((id) => {
+      const v = vals.get(id)!;
+      const results: SegResult[] = SEG_TESTS.filter((st) => v.has(st.key)).map((st) => {
+        const s = stand.get(st.key)?.get(id);
+        const r = v.get(st.key)!;
+        return { test: st, value: r.value, date: r.date, before: r.before, place: s?.place ?? null, of: s?.of ?? 0, pct: s?.pct ?? null };
+      });
+      const segments: SegRow['segments'] = {};
+      for (const [seg, m] of segPct) {
+        const p = m.get(id);
+        if (p === undefined) continue;
+        const all = [...m.values()];
+        segments[seg] = { pct: p, place: place(p, all), of: all.length, tests: segCount.get(seg)!.get(id)! };
+      }
+      const ranked = (Object.keys(segments) as Segment[]).sort((a, b) => segments[a]!.pct - segments[b]!.pct);
+      const priority = ranked.length >= 2 ? ranked[0] : null;
+      const l = v.get('singleL')?.value ?? null;
+      const r = v.get('singleR')?.value ?? null;
+      return { athleteId: id, results, segments, priority, legGap: l !== null && r !== null ? Math.round((l - r) * 10) / 10 : null };
+    });
+}

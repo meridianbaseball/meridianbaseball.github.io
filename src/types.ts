@@ -254,6 +254,15 @@ export interface TestDay {
   mbGloveSide: Array<number | null>; // rotational throw, glove side, mph, up to 3
   strideMph: Array<number | null>; // optional stride-and-push throw, flat ground, mph, up to 3
   teeEvMph?: Array<number | null>; // optional exit speed off a tee, mph, up to 3. Coach-only. Missing on older records.
+  // Body segment tests (Dec 30). Optional: missing on older records.
+  singleL?: Array<number | null>; // single-leg broad jump, left leg, inches, up to 3
+  singleR?: Array<number | null>; // single-leg broad jump, right leg, inches, up to 3
+  plankL?: Array<number | null>; // side plank, left side down, seconds, one try
+  plankR?: Array<number | null>; // side plank, right side down, seconds, one try
+  trapBarLb?: Array<number | null>; // estimated trap bar max from the strength coach's 3 to 5 rep set, lb
+  chinUps?: Array<number | null>; // clean chin-ups in one set
+  pushUps?: Array<number | null>; // push-ups in one set to form failure
+  shoulderScreen?: boolean; // the athletic trainer's shoulder screen was done. Confidential, never ranked.
   note: string;
   updatedAt: string;
 }

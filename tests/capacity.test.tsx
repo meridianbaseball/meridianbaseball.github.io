@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/App';
@@ -15,6 +15,7 @@ import {
   percentiles,
   placeRows,
   staffBall,
+  segmentRows,
   type CapacityTest,
 } from '../src/lib/capacity';
 import type { Athlete, PitchRecord, PitchSession } from '../src/types';
@@ -118,6 +119,32 @@ describe('capacity math', () => {
   });
 });
 
+describe('body segments', () => {
+  it('places each segment among pitchers who did the tests and names the lowest as priority', () => {
+    const ids = 'abcdefgh'.split('');
+    const tests = ids.map((id, i) => ({
+      ...test(id, '2027-01-06', { medBallMph: 25 + i, broadJumpIn: 85 + i }),
+      // "a" has the best chin-ups and push-ups but the weakest legs and torso.
+      chinUps: [id === 'a' ? 20 : i], pushUps: [id === 'a' ? 50 : 10 + i], singleL: [60 + i], singleR: [58 + i],
+    }));
+    tests.push({ ...test('a', '2026-11-01', { broadJumpIn: 80 }) });
+    const rows = segmentRows(ids, tests);
+    const a = rows.find((r) => r.athleteId === 'a')!;
+    expect(a.segments.arms?.place).toBe(1);
+    expect(a.segments.legs?.place).toBe(8);
+    expect(a.priority).toBe('legs');
+    expect(a.legGap).toBe(2);
+    expect(a.results.find((x) => x.test.key === 'jump')).toMatchObject({ value: 85, before: 80, place: 8, of: 8 });
+  });
+
+  it('gives no places until 8 pitchers did a test', () => {
+    const rows = segmentRows(['a', 'b'], [test('a', '2027-01-06'), test('b', '2027-01-06')]);
+    expect(rows).toHaveLength(2);
+    expect(rows[0].segments).toEqual({});
+    expect(rows[0].priority).toBeNull();
+  });
+});
+
 describe('capacity page', () => {
   beforeEach(async () => { await clearAll(db); });
   afterEach(() => cleanup());
@@ -140,7 +167,9 @@ describe('capacity page', () => {
     render(<App />);
     await screen.findByRole('heading', { name: 'Velocity capacity' });
     expect(await screen.findByText(/Places among the 8 pitchers/)).toBeTruthy();
-    expect(screen.getAllByRole('row')).toHaveLength(9);
+    const fbTable = screen.getByText(/Places among the 8 pitchers/).parentElement!.querySelector('table')!;
+    expect(within(fbTable).getAllByRole('row')).toHaveLength(9);
+    expect(screen.getByRole('heading', { name: 'Body segments' })).toBeTruthy();
     expect(screen.getByText('Coach profiles (dry run)')).toBeTruthy();
     expect(screen.getByText(/Med ball 40 mph with a 6 lb ball \(would be 1st of 9\)/)).toBeTruthy();
   });
@@ -165,5 +194,24 @@ describe('capacity page', () => {
     await clearAll(db);
     await importAll(db, json);
     expect((await db.tests.toArray())[0].teeEvMph?.[0]).toBe(78);
+  });
+
+  it('Test day takes the segment tests and the shoulder screen mark', async () => {
+    await db.athletes.add(athlete('a1', 'Solo'));
+    window.location.hash = '#/tests?p=a1';
+    render(<App />);
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Left leg, attempt 1'), '62');
+    await user.type(screen.getByLabelText('Chin-ups'), '9');
+    await user.type(screen.getByLabelText('Left side down'), '75');
+    await user.click(screen.getByLabelText('Done'));
+    await user.tab();
+    await waitFor(async () => {
+      const t = (await db.tests.toArray())[0];
+      expect(t?.singleL?.[0]).toBe(62);
+      expect(t?.chinUps?.[0]).toBe(9);
+      expect(t?.plankL?.[0]).toBe(75);
+      expect(t?.shoulderScreen).toBe(true);
+    });
   });
 });

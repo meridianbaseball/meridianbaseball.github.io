@@ -9,6 +9,11 @@ import {
   MIN_FIT_RECORDS,
   MIN_PLACES,
   READING_TEXT,
+  SEGMENT_LABEL,
+  MIN_SEG_PITCHERS,
+  segmentRows,
+  type Segment,
+  type SegRow,
   bandReading,
   bestFit,
   fitRecords,
@@ -60,7 +65,7 @@ export function Capacity() {
     const ball = staffBall(staffTests) ?? staffBall(data.tests);
     // Coaches: their own latest full record, shown alone. Never part of the places or the fit.
     const coachFull = latestFull(data.coaches.map((a) => a.id), data.tests, data.sessions, data.pitches, ball);
-    return { full, places: placeRows(full), fit, fitN: rows.length, ball, coachFull };
+    return { full, places: placeRows(full), fit, fitN: rows.length, ball, coachFull, segs: segmentRows([...ids], staffTests, ball) };
   }, [data]);
   if (!data || !derived) return <p className="hint">Loading.</p>;
   const byId = new Map([...data.pitchers, ...data.coaches].map((a) => [a.id, a]));
@@ -72,10 +77,13 @@ export function Capacity() {
         <button className="btn ghost" onClick={() => navigate('/more')}>More</button>
         <h1>Velocity capacity</h1>
       </header>
-      <p className="hint">Coach only. Engine (med ball speed, body weight, jump power) set beside each pitcher's top fastball. Results come from Test day; the fastball comes from bullpens already charted. No extra throwing.</p>
+      <p className="hint">Coach only. Body segments work from the first Test day with no throwing. The fastball comparison adds in once bullpens reach full effort. Results come from Test day and bullpens already charted.</p>
+
+      <Segments rows={derived.segs} name={name} />
 
       <section className="panel">
-        <h2>Staff comparison</h2>
+        <h2>Fastball against engine</h2>
+        <p className="hint">Fills in once bullpens reach 90% effort (about February).</p>
         {derived.fit ? (
           <FitView fit={derived.fit} full={derived.full} name={name} tests={data.tests} sessions={data.sessions} pitches={data.pitches} />
         ) : derived.places.length ? (
@@ -172,6 +180,54 @@ function CoachDryRun({ coaches, tests, full, staff }: { coaches: Athlete[]; test
         })}
       </ul>
       <p className="hint">Jump power is calculated: body weight times best broad jump in feet. It compares pitchers; it is not watts.</p>
+    </section>
+  );
+}
+
+const SEGS: Segment[] = ['legs', 'torso', 'arms'];
+
+/** Legs, torso, shoulder and arms: his place among staff pitchers, and his lowest segment as the training priority. */
+function Segments({ rows, name }: { rows: SegRow[]; name: (id: string) => string }) {
+  const any = rows.some((r) => Object.keys(r.segments).length > 0);
+  return (
+    <section className="panel">
+      <h2>Body segments</h2>
+      {!rows.length && <p>No test days yet.</p>}
+      {rows.length > 0 && !any && <p className="hint">Places show for a test once {MIN_SEG_PITCHERS} pitchers have done it. Until then each result shows only the change since his own last test.</p>}
+      {any && <p className="hint">His place among staff pitchers who did the same tests. A segment's place averages his places on its tests. The lowest of two or more segments is his training priority, for the strength coach to confirm. With about 20 pitchers, a place or two is noise.</p>}
+      {rows.length > 0 && (
+        <table className="table cap-seg">
+          <thead><tr><th>Pitcher</th>{SEGS.map((g) => <th key={g}>{SEGMENT_LABEL[g]}</th>)}<th>Priority</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.athleteId}>
+                <td>
+                  <details className="cap-detail">
+                    <summary>{name(r.athleteId)}</summary>
+                    <table className="table">
+                      <tbody>
+                        {r.results.map((x) => {
+                          const d = x.before !== null ? Math.round((x.value - x.before) * 10) / 10 : null;
+                          return (
+                            <tr key={x.test.key}>
+                              <td>{x.test.label}</td>
+                              <td>{x.value} {x.test.unit}{d !== null && <span className={`delta ${d > 0 ? 'up' : d < 0 ? 'down' : ''}`}> {d > 0 ? '+' : ''}{d}</span>}</td>
+                              <td className="hint">{x.place !== null ? `${ordinal(x.place)} of ${x.of}` : 'no place yet'}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                    {r.legGap !== null && <p className="hint">Single-leg jump: left {r.legGap > 0 ? `${r.legGap} in longer` : r.legGap < 0 ? `${-r.legGap} in shorter` : 'even'}. Compare with his own past gap.</p>}
+                  </details>
+                </td>
+                {SEGS.map((g) => <td key={g}>{r.segments[g] ? `${ordinal(r.segments[g]!.place)} of ${r.segments[g]!.of}` : <span className="hint">–</span>}</td>)}
+                <td>{r.priority ? <strong>{SEGMENT_LABEL[r.priority]}</strong> : <span className="hint">–</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </section>
   );
 }

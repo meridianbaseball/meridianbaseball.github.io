@@ -5,13 +5,13 @@ import { navigate } from '../components/common';
 import { ExerciseFigure } from '../plan/figures';
 import { boiseDate, prettyDate } from '../lib/bullpen';
 import {
-  ATTEMPTS, BALL_CHOICES, DEFAULT_BALL, TEST_LABEL, UNIT, blankTest, best, change, feetInches, hasAny, sideGap, whyNoTest,
+  ATTEMPTS, BALL_CHOICES, BOXES, DEFAULT_BALL, TEST_LABEL, UNIT, USES_BALL, blankTest, best, change, feetInches, hasAny, sideGap, whyNoTest,
   type TestKey,
 } from '../lib/testDay';
 import type { Athlete, TestDay as TestRecord } from '../types';
 
 /** Exactly how to run each test, the same way every time. */
-export const HOW: Record<'size' | 'jumpIn' | 'medball' | 'strideMph' | 'teeEvMph', { title: string; figure?: string; steps: string[] }> = {
+export const HOW: Record<'size' | 'jumpIn' | 'medball' | 'strideMph' | 'teeEvMph' | 'single' | 'plank' | 'strength' | 'screen', { title: string; figure?: string; steps: string[] }> = {
   size: {
     title: 'Height and body weight',
     steps: [
@@ -63,6 +63,39 @@ export const HOW: Record<'size' | 'jumpIn' | 'medball' | 'strideMph' | 'teeEvMph
       'His own bat, a baseball off a tee at belt height, into a net.',
       'Radar directly behind the tee in line with the ball\u2019s path, the same spot every time.',
       '2 easy swings, then 3 full swings. Enter all three. The best one counts.',
+    ],
+  },
+  single: {
+    title: 'Single-leg jump',
+    steps: [
+      'Same taped line as the broad jump. Stand on one leg, toes behind the line.',
+      'Jump forward off that leg and land on the same leg. Hold the landing for 2 seconds.',
+      'Tape from the line to the back of the heel. A touch-down or a hop counts as no jump.',
+      '3 jumps on each leg. Enter all three. The best one counts. The left to right gap is tracked against his own past gap.',
+    ],
+  },
+  plank: {
+    title: 'Side plank',
+    steps: [
+      'Forearm on the ground under the shoulder, feet stacked, body in a straight line.',
+      'Start the clock when he lifts. Stop when the hips drop or touch, or at 120 seconds.',
+      'One try each side with at least a minute between. Enter the seconds.',
+    ],
+  },
+  strength: {
+    title: 'Weight room',
+    steps: [
+      'Trap bar: the strength coach\u2019s estimated max from a 3 to 5 rep set with good form. Never a true 1-rep max.',
+      'Chin-ups: palms toward the face, start from a dead hang, chin over the bar, no swinging. One set, count clean reps.',
+      'Push-ups: body straight, chest to a fist-height mark, all the way up. One set until form breaks.',
+      'Only on a day he is cleared to lift.',
+    ],
+  },
+  screen: {
+    title: 'Shoulder screen (athletic trainer)',
+    steps: [
+      'The athletic trainer runs it and keeps the results.',
+      'Here it is only marked as done. It is never ranked and never part of any comparison.',
     ],
   },
 };
@@ -156,6 +189,9 @@ function summaryLine(t: TestRecord): string {
   if (a !== null || b !== null) bits.push(`med ball ${a ?? '–'} / ${b ?? '–'} mph`);
   const s = best(t.strideMph); if (s !== null) bits.push(`stride ${s} mph`);
   const ev = best(t.teeEvMph); if (ev !== null) bits.push(`tee ${ev} mph`);
+  const sl = best(t.singleL); const sr = best(t.singleR);
+  if (sl !== null || sr !== null) bits.push(`single-leg ${sl ?? '–'} / ${sr ?? '–'} in`);
+  const tb = best(t.trapBarLb); if (tb !== null) bits.push(`trap bar ${tb} lb`);
   if (!bits.length && (t.heightIn !== null || t.weightLb !== null)) bits.push('size only');
   return bits.join(', ');
 }
@@ -197,8 +233,8 @@ function TestEntry({ athlete, date, ball, record, all }: { athlete: Athlete; dat
     <div className="attempts">
       <span className="label">{label} <span className="hint">({UNIT[key]})</span></span>
       <div className="attempt-boxes">
-        {Array.from({ length: ATTEMPTS }, (_, i) => (
-          <input key={i} type="number" inputMode="decimal" step="0.5" min="0" aria-label={`${label}, attempt ${i + 1}`}
+        {Array.from({ length: BOXES[key] }, (_, i) => (
+          <input key={i} type="number" inputMode="decimal" step="0.5" min="0" aria-label={BOXES[key] === 1 ? label : `${label}, attempt ${i + 1}`}
             defaultValue={t[key]?.[i] ?? ''} onBlur={(e) => setAttempt(key, i, e.target.value)} />
         ))}
       </div>
@@ -249,6 +285,38 @@ function TestEntry({ athlete, date, ball, record, all }: { athlete: Athlete; dat
       </section>
 
       <section>
+        <h3>{HOW.single.title}</h3>
+        <HowTo which="single" />
+        {row('singleL', 'Left leg')}
+        {row('singleR', 'Right leg')}
+      </section>
+
+      <section>
+        <h3>{HOW.plank.title}</h3>
+        <HowTo which="plank" />
+        <div className="row2">
+          {row('plankL', 'Left side down')}
+          {row('plankR', 'Right side down')}
+        </div>
+      </section>
+
+      <section>
+        <h3>{HOW.strength.title}</h3>
+        <HowTo which="strength" />
+        {row('trapBarLb', 'Trap bar, estimated max')}
+        <div className="row2">
+          {row('chinUps', 'Chin-ups')}
+          {row('pushUps', 'Push-ups')}
+        </div>
+      </section>
+
+      <section>
+        <h3>{HOW.screen.title} <span className="tag private-tag">confidential</span></h3>
+        <HowTo which="screen" />
+        <label className="check"><input type="checkbox" defaultChecked={!!t.shoulderScreen} onChange={(e) => void save(() => ({ shoulderScreen: e.target.checked }))} /> Done</label>
+      </section>
+
+      <section>
         <h3>{HOW.teeEvMph.title} <span className="tag private-tag">coaches only</span></h3>
         <HowTo which="teeEvMph" />
         {row('teeEvMph', 'Swings')}
@@ -266,7 +334,7 @@ function ChangeLine({ all, t, k }: { all: TestRecord[]; t: TestRecord; k: TestKe
   const c = change(all, t, k);
   if (!c) return null;
   const u = UNIT[k];
-  if (c.diff === null) return <p className="hint">Best {c.now} {u}. First test{k === 'jumpIn' ? '' : ` with a ${t.ballLb} lb ball`}.</p>;
+  if (c.diff === null) return <p className="hint">Best {c.now} {u}. First test{!USES_BALL[k] ? '' : ` with a ${t.ballLb} lb ball`}.</p>;
   const sign = c.diff > 0 ? '+' : '';
   return <p className="hint">Best {c.now} {u}: <strong>{sign}{c.diff} {u}</strong> ({sign}{c.pct}%) since {prettyDate(c.beforeDate!)}.</p>;
 }
