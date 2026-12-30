@@ -7,19 +7,40 @@ export const ATTEMPTS = 3;
 export const BALL_CHOICES = [4, 5, 6, 8];
 export const DEFAULT_BALL = 6;
 
-export type TestKey = 'jumpIn' | 'mbThrowSide' | 'mbGloveSide' | 'strideMph';
+export type TestKey = 'jumpIn' | 'mbThrowSide' | 'mbGloveSide' | 'strideMph' | 'teeEvMph'
+  | 'singleL' | 'singleR' | 'plankL' | 'plankR' | 'trapBarLb' | 'chinUps' | 'pushUps';
+export const ALL_KEYS: TestKey[] = ['jumpIn', 'mbThrowSide', 'mbGloveSide', 'strideMph', 'teeEvMph', 'singleL', 'singleR', 'plankL', 'plankR', 'trapBarLb', 'chinUps', 'pushUps'];
 export const TEST_LABEL: Record<TestKey, string> = {
   jumpIn: 'Broad jump',
   mbThrowSide: 'Med ball, throwing side',
   mbGloveSide: 'Med ball, glove side',
   strideMph: 'Stride push throw',
+  teeEvMph: 'Tee exit speed',
+  singleL: 'Single-leg jump, left',
+  singleR: 'Single-leg jump, right',
+  plankL: 'Side plank, left',
+  plankR: 'Side plank, right',
+  trapBarLb: 'Trap bar, estimated max',
+  chinUps: 'Chin-ups',
+  pushUps: 'Push-ups',
 };
-export const UNIT: Record<TestKey, string> = { jumpIn: 'in', mbThrowSide: 'mph', mbGloveSide: 'mph', strideMph: 'mph' };
-export const USES_BALL: Record<TestKey, boolean> = { jumpIn: false, mbThrowSide: true, mbGloveSide: true, strideMph: true };
+/** Boxes per test: best of 3 attempts, or one result for holds, reps and the lift. */
+export const BOXES: Record<TestKey, number> = {
+  jumpIn: 3, mbThrowSide: 3, mbGloveSide: 3, strideMph: 3, teeEvMph: 3, singleL: 3, singleR: 3,
+  plankL: 1, plankR: 1, trapBarLb: 1, chinUps: 1, pushUps: 1,
+};
+export const UNIT: Record<TestKey, string> = {
+  jumpIn: 'in', mbThrowSide: 'mph', mbGloveSide: 'mph', strideMph: 'mph', teeEvMph: 'mph',
+  singleL: 'in', singleR: 'in', plankL: 'sec', plankR: 'sec', trapBarLb: 'lb', chinUps: 'reps', pushUps: 'reps',
+};
+export const USES_BALL: Record<TestKey, boolean> = {
+  jumpIn: false, mbThrowSide: true, mbGloveSide: true, strideMph: true, teeEvMph: false,
+  singleL: false, singleR: false, plankL: false, plankR: false, trapBarLb: false, chinUps: false, pushUps: false,
+};
 
 export function blankTest(athleteId: string, date: string, ballLb: number | null): TestDay {
   const three = () => [null, null, null] as Array<number | null>;
-  return { id: `${athleteId}:${date}`, athleteId, date, heightIn: null, weightLb: null, jumpIn: three(), ballLb, mbThrowSide: three(), mbGloveSide: three(), strideMph: three(), note: '', updatedAt: new Date().toISOString() };
+  return { id: `${athleteId}:${date}`, athleteId, date, heightIn: null, weightLb: null, jumpIn: three(), ballLb, mbThrowSide: three(), mbGloveSide: three(), strideMph: three(), teeEvMph: three(), note: '', updatedAt: new Date().toISOString() };
 }
 
 /** The best attempt, or null when none was recorded. */
@@ -91,5 +112,5 @@ export function feetInches(inches: number | null): string {
 }
 
 export function hasAny(t: TestDay): boolean {
-  return t.heightIn !== null || t.weightLb !== null || (['jumpIn', 'mbThrowSide', 'mbGloveSide', 'strideMph'] as TestKey[]).some((k) => best(t[k]) !== null);
+  return t.heightIn !== null || t.weightLb !== null || t.shoulderScreen === true || ALL_KEYS.some((k) => best(t[k]) !== null);
 }
