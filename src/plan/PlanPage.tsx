@@ -7,6 +7,7 @@ import { LogToday, MyDrills } from './PlayerLogs';
 import { ExerciseFigure } from './figures';
 import { Brand } from '../components/Brand';
 import { useTopOn } from '../components/common';
+import { shrinkPhoto } from './photo';
 
 /** Today's date in Boise, the same calendar the coach's phone uses. */
 export function boiseDay(d: Date = new Date()): string {
@@ -27,15 +28,101 @@ export function PlanPage() {
     }
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
+  const [later, setLater] = useState(() => localStorage.getItem(LATER) === boiseDay());
+  const askParent = me && !me.arm_permission && !later;
+  const [profileLater, setProfileLater] = useState(() => localStorage.getItem(PROFILE_LATER) === boiseDay());
+  const askProfile = me && me.arm_permission && !me.profile_at && !profileLater;
 
   return (
     <div className="app plan">
       <Brand who={me ? me.first_name : undefined} />
       {error && <p className="error">{error}</p>}
       {me === undefined && <p className="hint">Loading&hellip;</p>}
-      {me && <PlayerHome me={me} onSignOut={async () => { await player.signOut(); await refresh(); }} />}
+      {me && askParent && <ParentOk me={me} onDone={refresh} onLater={() => { localStorage.setItem(LATER, boiseDay()); setLater(true); }} />}
+      {me && askProfile && <MyProfile me={me} onDone={refresh} onLater={() => { localStorage.setItem(PROFILE_LATER, boiseDay()); setProfileLater(true); }} />}
+      {me && !askParent && !askProfile && <PlayerHome me={me} onParentOk={() => { localStorage.removeItem(LATER); setLater(false); }} onProfile={() => { localStorage.removeItem(PROFILE_LATER); setProfileLater(false); }} onSignOut={async () => { await player.signOut(); await refresh(); }} />}
       {me === null && <SignIn onDone={refresh} />}
     </div>
+  );
+}
+
+const LATER = 'parentOk.later';
+const PROFILE_LATER = 'profile.later';
+
+/** Right after the parent OK: he checks how his name is spelled and adds one clear photo of his face, for his coaches. */
+function MyProfile({ me, onDone, onLater }: { me: RemotePlayer; onDone: () => Promise<void>; onLater: () => void }) {
+  const [first, setFirst] = useState(me.first_name);
+  const [last, setLast] = useState(me.last_name);
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  return (
+    <form className="stack signin my-profile" onSubmit={async (e) => {
+      e.preventDefault();
+      setBusy(true);
+      setError('');
+      try {
+        await player.setProfile(first, last, photo);
+        await onDone();
+      } catch (err) {
+        setError((err as Error).message);
+        setBusy(false);
+      }
+    }}>
+      <h1>Your name and photo</h1>
+      <p className="hint">So your coaches know you. Only they see it.</p>
+      <label>First name<input autoComplete="given-name" value={first} onChange={(e) => setFirst(e.target.value)} required maxLength={40} /></label>
+      <label>Last name<input autoComplete="family-name" value={last} onChange={(e) => setLast(e.target.value)} required maxLength={40} /></label>
+      {photo && <img className="my-photo" src={photo} alt="Your photo" />}
+      <label className="btn big photo-pick">
+        {photo ? 'Take another' : 'Take your photo'}
+        <input type="file" accept="image/*" capture="user" hidden onChange={async (e) => {
+          const f = e.target.files?.[0];
+          if (!f) return;
+          try { setPhoto(await shrinkPhoto(f)); setError(''); } catch { setError('That photo didn\u2019t work. Try another.'); }
+        }} />
+      </label>
+      <p className="hint">Just your face, looking at the camera, in good light. No hat or sunglasses.</p>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="btn primary big" disabled={busy || !photo}>{busy ? 'Saving\u2026' : 'Save'}</button>
+      <button type="button" className="btn ghost" onClick={onLater}>Later</button>
+    </form>
+  );
+}
+
+/** Coach Rouse's note to parents, as he approved it, with the reply line turned into the form below it. */
+export const PARENT_NOTE = [
+  'Hi, this is Coach Rouse, Meridian pitching coach. I\u2019m excited to share something new for this season: every one of our pitchers is getting his own individual development plan. No two arms are the same, so no two plans will be either. Each pitcher will have throwing, arm care and drills built around him, with one goal: keep his arm healthy and help him become the best pitcher he can be.',
+  'To make that work, your son will use our team app to log his throwing and arm care and tell us how his arm feels each day. That lets us know exactly when he is ready for more and when he needs a lighter day. Only the coaches see what he logs.',
+];
+export const PARENT_SAVED_LINE = 'His name, photo and notes are saved for the coaches.';
+
+/** First sign-in: a parent reads the note, types their name and taps Agree. Saved with the date; turns on his arm check-in. */
+function ParentOk({ me, onDone, onLater }: { me: RemotePlayer; onDone: () => Promise<void>; onLater: () => void }) {
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  return (
+    <form className="stack signin parent-ok" onSubmit={async (e) => {
+      e.preventDefault();
+      setBusy(true);
+      setError('');
+      try {
+        await player.parentOk(name);
+        await onDone();
+      } catch (err) {
+        setError((err as Error).message);
+        setBusy(false);
+      }
+    }}>
+      <h1>For a parent</h1>
+      {PARENT_NOTE.map((p) => <p key={p.slice(0, 20)}>{p}</p>)}
+      <p className="hint">{PARENT_SAVED_LINE}</p>
+      <label>Parent&rsquo;s name<input autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={80} /></label>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="btn primary big" disabled={busy}>{busy ? 'Saving\u2026' : `Agree for ${me.first_name}`}</button>
+      <button type="button" className="btn ghost" onClick={onLater}>Later</button>
+    </form>
   );
 }
 
@@ -68,7 +155,7 @@ function SignIn({ onDone }: { onDone: () => Promise<void> }) {
   );
 }
 
-function PlayerHome({ me, onSignOut }: { me: RemotePlayer; onSignOut: () => void }) {
+function PlayerHome({ me, onSignOut, onParentOk, onProfile }: { me: RemotePlayer; onSignOut: () => void; onParentOk: () => void; onProfile: () => void }) {
   const [tab, setTab] = useState<'today' | 'drills' | 'bullpens'>('today');
   useTopOn(tab);
   return (
@@ -77,7 +164,7 @@ function PlayerHome({ me, onSignOut }: { me: RemotePlayer; onSignOut: () => void
         <h1>{tab === 'today' ? 'Today' : tab === 'drills' ? 'My drills' : 'My bullpens'}</h1>
         <button className="btn ghost" onClick={onSignOut}>Sign out</button>
       </header>
-      {tab === 'today' ? <Today me={me} /> : tab === 'drills' ? <MyDrills me={me} /> : <Bullpens me={me} />}
+      {tab === 'today' ? <Today me={me} onParentOk={onParentOk} onProfile={onProfile} /> : tab === 'drills' ? <MyDrills me={me} /> : <Bullpens me={me} />}
       <nav className="tabs" aria-label="Sections">
         <a href="#today" className={tab === 'today' ? 'on' : ''} aria-current={tab === 'today' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('today'); }}>Today</a>
         <a href="#drills" className={tab === 'drills' ? 'on' : ''} aria-current={tab === 'drills' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('drills'); }}>My drills</a>
@@ -87,7 +174,7 @@ function PlayerHome({ me, onSignOut }: { me: RemotePlayer; onSignOut: () => void
   );
 }
 
-function Today({ me }: { me: RemotePlayer }) {
+function Today({ me, onParentOk, onProfile }: { me: RemotePlayer; onParentOk: () => void; onProfile: () => void }) {
   const day = boiseDay();
   const [todays, setTodays] = useState<RemoteCheckin[] | null>(me.arm_permission ? null : []);
   const [again, setAgain] = useState(false);
@@ -128,6 +215,12 @@ function Today({ me }: { me: RemotePlayer }) {
         </p>
       )}
 
+      {me.arm_permission && !me.profile_at && (
+        <p className="hint">Add your photo for your coaches. <button className="btn ghost" onClick={onProfile}>Add photo</button></p>
+      )}
+      {!me.arm_permission && (
+        <p className="hint">A parent&rsquo;s OK turns on your arm check-in. <button className="btn ghost" onClick={onParentOk}>Parent OK</button></p>
+      )}
       {!me.arm_permission && !askedFeel && (
         <section aria-labelledby="q-feel">
           <h2 id="q-feel">How does your arm feel today?</h2>

@@ -4,6 +4,7 @@ import { db, displayName } from '../db';
 import {
   coachLogin, coachSignIn, ensureCoach, giveLogin, listPlayers, loginMessage, newPassword, playerAppOn, playerLink,
   removeLogin, setArmPermission, setTrainerProgram, syncPlayers, type Login, type RemotePlayer,
+  parentOkLine,
 } from '../lib/playerApp';
 import type { Athlete } from '../types';
 
@@ -166,14 +167,15 @@ export function PlayerAppPanel({ athlete }: { athlete: Athlete }) {
         <>
           <p>Username: <strong>{remote.username}</strong></p>
           <p className="hint">
-            Arm check-ins from his phone: <strong>{remote.arm_permission ? 'on' : 'off until permission is recorded'}</strong>.
-            {' '}His bullpens and focus points show on his phone either way.
+            Parent OK: <strong>{parentOkLine(remote)}</strong>.
+            {' '}Arm check-ins from his phone are <strong>{remote.arm_permission ? 'on' : 'off'}</strong>
+            {remote.arm_permission ? '' : ' until then, and his photo stays on this phone'}. His bullpens and focus points show on his phone either way.
           </p>
           <div className="row">
-            {!remote.arm_permission && confirm !== 'permission' && <button className="btn" onClick={() => setConfirm('permission')}>Record permission</button>}
+            {!remote.arm_permission && confirm !== 'permission' && <button className="btn" onClick={() => setConfirm('permission')}>Record a parent OK by hand</button>}
             {confirm === 'permission' && (
               <>
-                <span>Permission to collect his arm answers is in.</span>
+                <span>His parent said OK by text or on paper.</span>
                 <button className="btn primary" disabled={busy} onClick={() => act(() => setArmPermission(remote.id, true))}>Turn on</button>
                 <button className="btn ghost" onClick={() => setConfirm(null)}>Cancel</button>
               </>

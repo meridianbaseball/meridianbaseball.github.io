@@ -25,6 +25,8 @@ export interface Athlete {
   focus?: string[];
   fictional: boolean;
   /** A coach's own pitcher profile: for testing the player app and his own throwing. Kept out of the roster, rankings, depth chart and name trainer. */
+  /** His parent's OK is on file (given in the player app or recorded by the coach). Until then his photo stays off the server. */
+  parentOk?: boolean;
   staff?: boolean;
   archived: boolean;
   createdAt: string;

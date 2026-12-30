@@ -56,7 +56,8 @@ describe('automatic saving to the server', () => {
   it('a phone with nothing on it gets everything back by signing in, photos included', async () => {
     const server = fakeServer();
     const a = phone();
-    await a.athletes.add(athlete('x1', 'Testy', new Blob([new Uint8Array([1, 2, 3])], { type: 'image/jpeg' })));
+    await a.athletes.add({ ...athlete('x1', 'Testy', new Blob([new Uint8Array([1, 2, 3])], { type: 'image/jpeg' })), parentOk: true });
+    await a.athletes.add(athlete('x2', 'Nookie', new Blob([new Uint8Array([4])], { type: 'image/jpeg' })));
     await turnOn(a);
     await a.checkins.add({ athleteId: 'x1', date: '2026-12-29', at: '', note: '', armScale: 2 });
     await a.sessions.add({ id: 's1', athleteId: 'x1', date: '2026-12-29', groupId: null, lane: 1, radar: true, setup: { rubber: '', start: '', surface: 'Mound', distance: '', effort: '' }, planned: [], status: 'finished', stopped: false, source: 'live', note: '', startedAt: '', finishedAt: '' } as never);
@@ -67,6 +68,8 @@ describe('automatic saving to the server', () => {
     await syncCloud(a, server.sb);
     expect(pendingCount()).toBe(0);
     expect(server.rows.some((r) => r.kind === 'athletes' && typeof (r.data as Athlete).photo === 'string')).toBe(true);
+    // No parent OK yet: his record is saved, his photo is not.
+    expect((server.rows.find((r) => r.kind === 'athletes' && (r.data as Athlete).id === 'x2')?.data as Athlete).photo).toBeNull();
 
     // The icon is deleted: new storage, nothing on the phone.
     localStorage.clear();

@@ -42,6 +42,23 @@ vi.mock('@supabase/supabase-js', () => {
   return {
     createClient: () => ({
       from: query,
+      // The one player-side function: a parent's OK on his own row, as the server's give_parent_ok does.
+      rpc: async (fn: string, args: { parent_name: string }) => {
+        if (fn === 'set_my_profile') {
+          const a = args as unknown as { first_name: string; last_name: string; photo: string | null };
+          const me = (server.tables.players ?? []).find((r) => r.user_id === server.session?.user.id && r.arm_permission);
+          if (!me) return { data: null, error: { message: "A parent''s OK comes first" } };
+          Object.assign(me, { first_name: a.first_name.trim(), last_name: a.last_name.trim(), photo: a.photo ?? me.photo ?? null, profile_at: new Date().toISOString() });
+          return { data: null, error: null };
+        }
+        if (fn !== 'give_parent_ok') return { data: null, error: { message: 'unknown' } };
+        const n = args.parent_name.trim();
+        if (n.length < 2) return { data: null, error: { message: 'Type your full name' } };
+        const me = (server.tables.players ?? []).find((r) => r.user_id === server.session?.user.id);
+        if (!me) return { data: null, error: { message: 'Not signed in' } };
+        Object.assign(me, { arm_permission: true, parent_ok_name: n, parent_ok_at: new Date().toISOString(), parent_ok_by: 'app' });
+        return { data: null, error: null };
+      },
       auth: {
         getSession: async () => ({ data: { session: server.session } }),
         signInWithPassword: async ({ email, password }: { email: string; password: string }) => {
@@ -56,6 +73,9 @@ vi.mock('@supabase/supabase-js', () => {
   };
 });
 
+// jsdom has no canvas: the shrunk photo is a fixed tiny JPEG.
+vi.mock('../src/plan/photo', () => ({ shrinkPhoto: async () => 'data:image/jpeg;base64,AAAA', PHOTO_MAX: 480 }));
+
 import { db } from '../src/db';
 import { clearAll } from '../src/lib/backup';
 import { seedFictional } from '../src/lib/seed';
@@ -67,7 +87,7 @@ import { CoachPage, flagsFor } from '../src/coach/CoachPage';
 import { drillProgress } from '../src/lib/logs';
 
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Boise' }).format(new Date());
-const P1: Record<string, unknown> = { id: 'p1', user_id: 'u1', local_id: 'L1', first_name: 'Avery', last_name: 'Stone', username: 'averys', arm_permission: true, focus: ['Stay tall'], trainer_program: [] as string[], trainer_note: '', active: true };
+const P1: Record<string, unknown> = { id: 'p1', user_id: 'u1', local_id: 'L1', first_name: 'Avery', last_name: 'Stone', username: 'averys', arm_permission: true, focus: ['Stay tall'], trainer_program: [] as string[], trainer_note: '', profile_at: '2026-12-01T00:00:00Z', active: true };
 
 beforeEach(() => {
   server.tables = { users: [{ id: 'u1', email: 'averys@accounts.meridian-pitching-lab.app', password: 'abcd-efgh' }], players: [{ ...P1 }], player_checkins: [], player_bullpens: [], player_throws: [], player_armcare: [], drills: [], drill_logs: [], player_tests: [] };
@@ -110,9 +130,53 @@ describe('player app', () => {
   it('without arm permission there is no check-in to save, only arm care by feel', async () => {
     server.tables.players[0].arm_permission = false;
     server.session = { user: { id: 'u1' }, access_token: 't' };
+    const user = userEvent.setup();
     render(<PlanPage />);
+    await user.click(await screen.findByRole('button', { name: 'Later' }));
     expect(await screen.findByText('How does your arm feel today?')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
+  it('asks a parent first: name and Agree saves the OK with the date and opens the arm check-in', async () => {
+    localStorage.removeItem('parentOk.later');
+    localStorage.removeItem('profile.later');
+    server.tables.players[0].arm_permission = false;
+    server.tables.players[0].profile_at = null;
+    server.session = { user: { id: 'u1' }, access_token: 't' };
+    const user = userEvent.setup();
+    render(<PlanPage />);
+    expect(await screen.findByText(/Coach Rouse, Meridian pitching coach/)).toBeTruthy();
+    expect(screen.getByText('His name, photo and notes are saved for the coaches.')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/medical|athletic trainer|costs/i);
+    await user.click(screen.getByRole('button', { name: 'Agree for Avery' }));
+    expect(server.tables.players[0].arm_permission).toBe(false); // a name is required
+    await user.type(screen.getByLabelText(/Parent/), 'Jordan Stone');
+    await user.click(screen.getByRole('button', { name: 'Agree for Avery' }));
+    // Next: his name and his own photo, then Today.
+    expect(await screen.findByRole('heading', { name: 'Your name and photo' })).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
+    await user.clear(screen.getByLabelText('Last name'));
+    await user.type(screen.getByLabelText('Last name'), 'Stone-Ruiz');
+    await user.upload(screen.getByLabelText(/Take your photo/), new File([new Uint8Array([1, 2])], 'me.jpg', { type: 'image/jpeg' }));
+    await user.click(await screen.findByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('How sore is your arm?')).toBeTruthy();
+    const row = server.tables.players[0];
+    expect(row).toMatchObject({ last_name: 'Stone-Ruiz', photo: 'data:image/jpeg;base64,AAAA' });
+    expect(row).toMatchObject({ arm_permission: true, parent_ok_name: 'Jordan Stone', parent_ok_by: 'app' });
+    expect(typeof row.parent_ok_at).toBe('string');
+  });
+
+  it('Later skips it for today and leaves a way back to it', async () => {
+    localStorage.removeItem('parentOk.later');
+    server.tables.players[0].arm_permission = false;
+    server.session = { user: { id: 'u1' }, access_token: 't' };
+    const user = userEvent.setup();
+    const { unmount } = render(<PlanPage />);
+    await user.click(await screen.findByRole('button', { name: 'Later' }));
+    unmount();
+    render(<PlanPage />);
+    await user.click(await screen.findByRole('button', { name: 'Parent OK' }));
+    expect(await screen.findByRole('button', { name: 'Agree for Avery' })).toBeTruthy();
   });
 
   it('shows his own bullpens with counts, not scores', async () => {
@@ -172,6 +236,31 @@ describe('coach phone sync', () => {
     server.tables.users.push({ id: 'c1', email: 'coach@accounts.meridian-pitching-lab.app', password: 'x' });
   });
 
+  it('copies the parent OK onto the phone, so saving to the server knows whose photo may go', async () => {
+    await seedFictional(db);
+    const a = (await db.athletes.toArray())[0];
+    server.tables.players[0].local_id = a.id;
+    server.tables.players[0].arm_permission = false;
+    await syncPlayers(db);
+    expect((await db.athletes.get(a.id))?.parentOk).toBeFalsy();
+    server.tables.players[0].arm_permission = true;
+    await syncPlayers(db);
+    expect((await db.athletes.get(a.id))?.parentOk).toBe(true);
+  });
+
+  it('takes a player\u2019s own name and photo onto his record once, and leaves later coach edits alone', async () => {
+    await seedFictional(db);
+    const a = (await db.athletes.toArray())[0];
+    Object.assign(server.tables.players[0], { local_id: a.id, first_name: 'Avery', last_name: 'Stone-Ruiz', photo: 'data:image/jpeg;base64,AAAA', profile_at: '2026-12-30T01:00:00Z' });
+    expect((await syncPlayers(db)).profiles).toBe(1);
+    const got = await db.athletes.get(a.id);
+    expect(got).toMatchObject({ firstName: 'Avery', lastName: 'Stone-Ruiz' });
+    expect(got?.photo).toBeInstanceOf(Blob);
+    await db.athletes.update(a.id, { lastName: 'Stone' });
+    expect((await syncPlayers(db)).profiles).toBe(0);
+    expect((await db.athletes.get(a.id))?.lastName).toBe('Stone');
+  });
+
   it('sends his test day bests without height or body weight, and takes a deleted test day off', async () => {
     await seedFictional(db);
     const a = (await db.athletes.toArray())[0];
@@ -202,7 +291,7 @@ describe('coach phone sync', () => {
     ]);
 
     const r1 = await syncPlayers(db);
-    expect(r1).toEqual({ checkins: 1, bullpens: 1, focus: 1, plans: 1, throws: 0, tests: 0 });
+    expect(r1).toEqual({ checkins: 1, bullpens: 1, focus: 1, plans: 1, throws: 0, tests: 0, profiles: 1 });
     const day = await loadDay(db, a.id, today);
     expect(day.gate.canThrow).toBe(false);
     expect(day.concerns.some((c) => c.kind === 'pain' && c.blocking)).toBe(true);
@@ -217,7 +306,7 @@ describe('coach phone sync', () => {
     expect(JSON.stringify(gp)).not.toMatch(/pain|trainer|concern/i);
 
     // Running again changes nothing.
-    expect(await syncPlayers(db)).toEqual({ checkins: 0, bullpens: 0, focus: 0, plans: 0, throws: 0, tests: 0 });
+    expect(await syncPlayers(db)).toEqual({ checkins: 0, bullpens: 0, focus: 0, plans: 0, throws: 0, tests: 0, profiles: 0 });
     // A new pitch sends the bullpen again.
     await db.pitches.add({ id: 's1:3', sessionId: 's1', athleteId: a.id, date: today, seq: 3, pitchType: 'Fastball', call: 'Z', mph: 74, source: 'live', at, start: 'Windup' });
     expect((await syncPlayers(db)).bullpens).toBe(1);

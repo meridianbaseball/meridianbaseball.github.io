@@ -63,7 +63,7 @@ async function blobToDataUrl(b: Blob | null | undefined): Promise<string | null>
   for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
   return `data:${b.type || 'application/octet-stream'};base64,${btoa(bin)}`;
 }
-function dataUrlToBlob(u: unknown): Blob | null {
+export function dataUrlToBlob(u: unknown): Blob | null {
   if (typeof u !== 'string') return null;
   const m = /^data:([^;]*);base64,(.*)$/.exec(u);
   if (!m) return null;
@@ -73,12 +73,13 @@ function dataUrlToBlob(u: unknown): Blob | null {
   return new Blob([bytes], { type: m[1] });
 }
 
-/** What goes to the server for one record. Photos and voice clips only when photos are on. */
+/** What goes to the server for one record. Photos and voice clips only when photos are on and his parent has OK'd. */
 async function toServer(kind: Kind, rec: Record<string, unknown>): Promise<Record<string, unknown>> {
   if (kind !== 'athletes') return rec;
   const a = rec as unknown as Athlete;
   const { photo, pronunciationAudio, ...rest } = a;
-  if (!photosOn()) return { ...rest, photo: null, pronunciationAudio: null };
+  // A pitcher's photo goes up only once his parent's OK is on file (a coach's own profile needs none).
+  if (!photosOn() || !(a.parentOk || a.staff)) return { ...rest, photo: null, pronunciationAudio: null };
   return { ...rest, photo: await blobToDataUrl(photo), pronunciationAudio: await blobToDataUrl(pronunciationAudio) };
 }
 
