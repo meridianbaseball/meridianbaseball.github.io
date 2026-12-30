@@ -624,3 +624,9 @@ button.sched-tap { cursor: pointer; }
 .staff-list { list-style: none; padding: 0; margin: 0 0 12px; }
 .staff-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.08); }
 .add-coach { align-items: flex-end; }
+
+/* Pitcher page */
+.pitcher-head { align-items: center; gap: 14px; margin: 4px 0 12px; }
+.pitcher-head h1 { margin: 0; }
+.pitcher-head .hint { margin: 2px 0 0; }
+.table.goals td, .table.goals th { font-size: 0.92rem; padding: 6px 4px; }

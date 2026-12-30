@@ -114,7 +114,8 @@ describe('readiness pages', () => {
     const first = (await db.athletes.toArray())[0];
     await waitFor(() => expect(screen.getAllByRole('link').some((l) => l.getAttribute('href') === `#/readiness/${encodeURIComponent(first.id)}`)).toBe(true));
     window.location.hash = `#/readiness/${encodeURIComponent(first.id)}`;
-    expect(await screen.findByRole('heading', { name: 'Next 7 days' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Road to full length' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Next 7 days' })).toBeNull();
     expect(screen.getByText('Catch play first')).toBeTruthy();
     const today = boiseDate();
     screen.getByLabelText('Pitches').focus();

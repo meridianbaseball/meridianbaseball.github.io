@@ -58,7 +58,8 @@ export const EX: Record<string, Exercise> = {
   sidePlank: { id: 'sidePlank', dose: '2 x 20 seconds each side', name: 'Side plank', how: 'Elbow under shoulder, knees down to start. Straight line head to feet.' },
   birdDog: { id: 'birdDog', dose: '1 x 6 each side, 3-second hold', name: 'Bird dog', how: 'Hands and knees. Reach the opposite arm and leg long, no twisting. Back stays flat enough to hold a ball.' },
   threadNeedle: { id: 'threadNeedle', dose: '8 each side', name: 'Thread the needle', how: 'Hands and knees. Reach one arm under your body, then open it up to the ceiling, eyes following the hand. Both sides.' },
-  lowerCore: { id: 'lowerCore', dose: "Strength coach's plan", name: 'Lower body and core', how: 'Your normal lifting plan.' },
+  lowerCore: { id: 'lowerCore', dose: "Strength coach's plan", name: 'Lower body and core', how: 'Legs and core only today: squat, trap bar deadlift, split squat and core. No chin-ups or push-ups.' },
+  lifts: { id: 'lifts', dose: "Strength coach's plan", name: 'Strength lifts', how: 'Trap bar deadlift, squat, rear-foot-elevated split squat, chin-ups and push-ups at the weights for your level, then core. Your coach has your goals.' },
 };
 
 export const mobility = [EX.openBooks, EX.hip9090, EX.shoulderStretch, EX.balanceReach];
@@ -114,7 +115,7 @@ export const PLANS_BY_FEEL: Record<Exclude<Feel, 'pain'>, Record<DayKind, Plan>>
       blocks: [
         { title: 'Before lifting', note: 'About 15 minutes. The band series builds strength on lifting days.', items: armWarmup },
         { title: 'Arm strength', note: 'Light weights, about 2 to 5 pounds. Hold 2 seconds at the top, lower slowly. 1 x 10 once games start. Stop any exercise that hurts.', items: armStrength },
-        { title: 'Lift', items: [EX.lowerCore] },
+        { title: 'Lift', items: [EX.lifts] },
       ],
     },
     off: {

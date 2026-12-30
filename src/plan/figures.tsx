@@ -94,6 +94,7 @@ export const FIGURES: Record<string, Fig> = {
     b: p(side, { H: [74, 30], N: [70, 39], Ls: [70, 41], Rs: [70, 41], Le: [84, 40], Lh: [98, 36], Re: [85, 40], Rh: [99, 36], Pv: [62, 68], Lk: [80, 88], Lf: [88, 107], Rk: [52, 86], Rf: [42, 104] }) },
   lowerCore: { label: 'Lower body and core', a: p(side, { Re: [68, 42], Rh: [80, 40], Le: [66, 42], Lh: [78, 40] }), b: p(side, { H: [66, 40], N: [64, 50], Ls: [64, 52], Rs: [64, 52], Pv: [48, 80], Lk: [70, 84], Lf: [62, 107], Rk: [71, 84], Rf: [63, 107], Re: [76, 56], Rh: [90, 54], Le: [75, 56], Lh: [89, 54] }) },
 };
+FIGURES.lifts = { ...FIGURES.lowerCore, label: 'Strength lifts' };
 
 const SEGS: Array<[keyof Pose, keyof Pose, boolean]> = [
   ['N', 'Pv', false], ['N', 'Ls', false], ['N', 'Rs', false],

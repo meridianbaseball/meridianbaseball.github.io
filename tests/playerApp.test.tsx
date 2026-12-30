@@ -212,6 +212,13 @@ describe('trainer program', () => {
     const user = userEvent.setup();
     render(<PlanPage />);
     expect(await screen.findByText('Road to a full game')).toBeTruthy();
+    if (today < '2027-02-26') {
+      // Before the first practice his week follows the team schedule; the road still shows, on throwing days.
+      expect(screen.getByRole('tablist', { name: 'Your week' })).toBeTruthy();
+      expect(screen.queryByText(/catch play out to 90 to 120 feet/)).toBeNull();
+      void user;
+      return;
+    }
     expect(screen.getByRole('tablist', { name: 'Until your next outing' })).toBeTruthy();
     expect(screen.getByText(/catch play out to 90 to 120 feet/)).toBeTruthy();
     expect(screen.getAllByRole('tab')).toHaveLength(3);
