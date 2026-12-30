@@ -76,7 +76,7 @@ export function PlayerAppSettings() {
       <h2>Player app</h2>
       {!on ? (
         <>
-          <p className="hint">Pitchers get the app on their own phones: a two-tap arm check-in that shows up on your Practice tab, their focus points, and their own bullpen numbers as soon as they throw. Photos, memory aids and throwing history stay on this phone.</p>
+          <p className="hint">Pitchers get the app on their own phones: a two-tap arm check-in that shows up on your Practice tab, their focus points, and their own bullpen numbers as soon as they throw. Throwing history stays on this phone.</p>
           <div className="row">
             <button className="btn primary" disabled={busy} onClick={turnOn}>{busy ? 'Turning on\u2026' : 'Turn on the player app'}</button>
             <button className="btn ghost" onClick={() => setOther(!other)}>I turned it on on another phone</button>

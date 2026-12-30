@@ -2,7 +2,6 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { db, displayName, firstName } from '../db';
 import { Photo } from '../components/common';
-import { aidFor } from '../lib/mnemonics';
 import { GRADES, gradeFromGradYear } from '../lib/grade';
 import { checkAnswer } from '../lib/names';
 import { applyReview, buildQueue, gradeFor, newMemoryCards, percent, pickChoices } from '../lib/memory';
@@ -104,9 +103,9 @@ export function Trainer() {
                 const [x, y] = key.split('|').map((i) => byId.get(i)!);
                 return (
                   <div key={key} className="pair">
-                    <div className="stack center"><Photo athlete={x} size={72} /><span>{displayName(x)}</span><span className="hint">{aidFor(x)}</span></div>
+                    <div className="stack center"><Photo athlete={x} size={72} /><span>{displayName(x)}</span></div>
                     <span className="hint">{n}x</span>
-                    <div className="stack center"><Photo athlete={y} size={72} /><span>{displayName(y)}</span><span className="hint">{aidFor(y)}</span></div>
+                    <div className="stack center"><Photo athlete={y} size={72} /><span>{displayName(y)}</span></div>
                   </div>
                 );
               })}
@@ -271,10 +270,6 @@ function Session({ mode, items: initial, athletes, cards, confusions, onExit }: 
         <div className="stack center">
           <Photo athlete={athlete} size={240} />
           <h1>{displayName(athlete)}</h1>
-          <div className="panel private">
-            <p><strong>Memory aid:</strong> {aidFor(athlete) || 'None yet. Add one on his profile.'}</p>
-            {athlete.faceCue && <p><strong>Notice:</strong> {athlete.faceCue}</p>}
-          </div>
           <button className="btn primary big" onClick={() => setPhase('ask')}>Test me</button>
         </div>
       )}
@@ -330,10 +325,9 @@ function Session({ mode, items: initial, athletes, cards, confusions, onExit }: 
           <h1>{displayName(athlete)}</h1>
           {!result.correct && result.answered && (
             <div className="pair">
-              <div className="stack center"><Photo athlete={result.answered} size={72} /><span>That is {firstName(result.answered)}</span><span className="hint">{aidFor(result.answered)}</span></div>
+              <div className="stack center"><Photo athlete={result.answered} size={72} /><span>That is {firstName(result.answered)}</span></div>
             </div>
           )}
-          <p className="hint">{[aidFor(athlete), athlete.faceCue].filter(Boolean).join(' ')}</p>
           <p className="hint">{(result.ms / 1000).toFixed(1)} s</p>
           <button className="btn primary big" onClick={() => void next()} autoFocus>Next</button>
         </div>

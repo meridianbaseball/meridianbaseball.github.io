@@ -34,23 +34,20 @@ describe('roster', () => {
     expect(await screen.findByText('3 of 12')).toBeTruthy();
   });
 
-  it('adds a player with a grade and an automatic memory aid', async () => {
+  it('adds a player with a grade, with no memory aid or notice fields', async () => {
     render(<App />);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Add player' }));
     await user.type(await screen.findByLabelText('First name'), 'Riley');
     await user.type(screen.getByLabelText('Last name'), 'Stone');
     await user.selectOptions(screen.getByLabelText('Grade'), 'Junior');
-    const aid = screen.getByLabelText('Memory aid') as HTMLTextAreaElement;
-    expect(aid.value).toContain('Stone = a smooth stone');
-    await user.click(screen.getByRole('button', { name: 'Another idea' }));
-    expect((screen.getByLabelText('Memory aid') as HTMLTextAreaElement).value).not.toBe('');
+    expect(screen.queryByLabelText('Memory aid')).toBeNull();
+    expect(screen.queryByText(/something you notice/i)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('1 of 1')).toBeTruthy();
     expect(document.querySelector('.card-meta')!.textContent).toContain('Junior');
     const saved = (await db.athletes.toArray())[0];
     expect(saved.gradYear).toBe(gradYearFromGrade(11));
-    expect(saved.mnemonic).not.toBe('');
   });
 
   it('a coach profile lives under Coaches, out of the player count, Stats and the name trainer', async () => {

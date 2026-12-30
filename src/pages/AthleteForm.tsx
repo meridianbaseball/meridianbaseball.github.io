@@ -7,7 +7,6 @@ import { PhotoPicker } from '../components/PhotoPicker';
 import { BullpenHistory } from '../components/BullpenHistory';
 import { TestHistory } from './TestDay';
 import { findDuplicate } from '../lib/names';
-import { buildAids } from '../lib/mnemonics';
 import { GRADES, gradeFromGradYear, gradYearFromGrade } from '../lib/grade';
 import { deleteAthlete } from '../lib/backup';
 import { STAGES } from '../lib/intake';
@@ -33,7 +32,6 @@ export function AthleteForm({ id, staff = false }: { id: string; staff?: boolean
   const [message, setMessage] = useState('');
   const [confirmDup, setConfirmDup] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [aidIndex, setAidIndex] = useState(0);
   const photoUrl = useObjectUrl(a?.photo);
 
   useEffect(() => {
@@ -44,8 +42,6 @@ export function AthleteForm({ id, staff = false }: { id: string; staff?: boolean
   if (!a) return <p>Athlete not found. <a href="#/roster">Back to roster</a></p>;
 
   const set = <K extends keyof Athlete>(k: K, v: Athlete[K]) => setA({ ...a, [k]: v });
-  const aids = buildAids(a.preferredName || a.firstName, a.lastName);
-  const autoAid = aids[aidIndex % Math.max(1, aids.length)]?.text ?? '';
   const grade = gradeFromGradYear(a.gradYear);
 
   async function save() {
@@ -136,25 +132,6 @@ export function AthleteForm({ id, staff = false }: { id: string; staff?: boolean
         <p className="hint">These are the choices on his bullpen card. Tap Save when done.</p>
       </section>
 
-      <section className="panel private">
-        <h2>Memory aid</h2>
-        <p className="hint">Written from his name. Private to you, never shown to players.</p>
-        {a.firstName.trim() && a.lastName.trim() ? (
-          <>
-            <textarea rows={4} aria-label="Memory aid" value={a.mnemonic || autoAid} onChange={(e) => set('mnemonic', e.target.value)} />
-            <div className="row">
-              {aids.length > 1 && (
-                <button className="btn ghost" onClick={() => { const n = aidIndex + 1; setAidIndex(n); set('mnemonic', aids[n % aids.length].text); }}>Another idea</button>
-              )}
-              {a.mnemonic && <button className="btn ghost" onClick={() => { setAidIndex(0); set('mnemonic', ''); }}>Back to the first idea</button>}
-            </div>
-            <p className="hint">Tip: picture it on something you notice about him, like his hair or his smile.</p>
-            <label>Something you notice about him (optional)<input value={a.faceCue} onChange={(e) => set('faceCue', e.target.value)} autoComplete="off" /></label>
-          </>
-        ) : (
-          <p className="hint">Type his first and last name to get a memory aid.</p>
-        )}
-      </section>
 
       {!isNew && arm && arm.length > 0 && (
         <section className="panel private">
