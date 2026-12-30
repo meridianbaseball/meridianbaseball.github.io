@@ -1,12 +1,13 @@
 // Coach view: every coach signs in with his own login and sees the whole team's player logs, arm check-ins,
 // bullpens and drills from the server. The pitching coach's phone stays the place for charting and the roster.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { callAccounts, client, must, parentOkLine, usernameToEmail, type BullpenSummary, type RemoteCheckin, type RemotePlayer } from '../lib/playerApp';
+import { callAccounts, client, must, parentOkLine, setCoachNote, usernameToEmail, type BullpenSummary, type RemoteCheckin, type RemotePlayer } from '../lib/playerApp';
 import { drillProgress, logs, shift, throwLabel, throwingDays, type ArmCareLog, type Drill, type DrillLog, type ThrowLog } from '../lib/logs';
 import { DrillCard } from '../plan/PlayerLogs';
 import { boiseDay } from '../plan/PlanPage';
 import { Brand } from '../components/Brand';
 import { CoachStaff } from '../components/CoachStaff';
+import { CoachNoteBox } from '../components/CoachNote';
 import { useTopOn } from '../components/common';
 import { SchedulePlanner } from '../components/SchedulePlanner';
 import { useScheduleStore } from '../lib/scheduleStore';
@@ -86,7 +87,7 @@ function CoachSignIn({ onDone }: { onDone: () => Promise<void> }) {
 }
 
 async function loadTeam(today: string): Promise<Team> {
-  const players = (must(await sb().from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_name, parent_ok_at, parent_ok_by, profile_at, focus, trainer_program, trainer_note, game_plan, staff, active').eq('active', true).order('first_name')) as RemotePlayer[])
+  const players = (must(await sb().from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_name, parent_ok_at, parent_ok_by, profile_at, coach_note, coach_note_at, focus, trainer_program, trainer_note, game_plan, staff, active').eq('active', true).order('first_name')) as RemotePlayer[])
     .map((p) => ({ ...p, focus: p.focus ?? [], trainer_program: p.trainer_program ?? [], trainer_note: p.trainer_note ?? '' }));
   const ids = players.map((p) => p.id);
   const from = shift(today, -42);
@@ -224,6 +225,7 @@ function PlayerDetail({ p, team, today, onChange }: { p: RemotePlayer; team: Tea
       {photo && <img className="my-photo staff-photo" src={photo} alt={`${p.first_name} ${p.last_name}`} />}
       {flags.length > 0 && <p>{flags.map((f) => <span key={f.text} className={`flag ${f.kind}`}>{f.text}</span>)}</p>}
       {p.focus.length > 0 && <p><strong>Focus:</strong> {p.focus.join('; ')}</p>}
+      {!p.staff && <section className="panel"><h2>Note to him</h2><CoachNoteBox key={p.id + (p.coach_note_at ?? '')} note={p.coach_note ?? ''} at={p.coach_note_at} onSave={async (t) => { await setCoachNote(sb(), p.id, t); await onChange(); }} /></section>}
       {p.trainer_program.length > 0 && <div className="panel trainer"><h2>Athletic trainer&rsquo;s program</h2>{p.trainer_note && <p>{p.trainer_note}</p>}<ol>{p.trainer_program.map((x, i) => <li key={i}>{x}</li>)}</ol></div>}
 
       {gp && (

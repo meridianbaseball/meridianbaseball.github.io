@@ -4,8 +4,9 @@ import { db, displayName } from '../db';
 import {
   coachLogin, coachSignIn, ensureCoach, giveLogin, listPlayers, loginMessage, newPassword, playerAppOn, playerLink,
   removeLogin, setArmPermission, setTrainerProgram, syncPlayers, type Login, type RemotePlayer,
-  parentOkLine,
+  parentOkLine, setCoachNote,
 } from '../lib/playerApp';
+import { CoachNoteBox } from './CoachNote';
 import type { Athlete } from '../types';
 
 /** Keeps players' check-ins, bullpens and focus points moving while the coach app is open. */
@@ -183,6 +184,7 @@ export function PlayerAppPanel({ athlete }: { athlete: Athlete }) {
             {remote.arm_permission && <button className="btn ghost" disabled={busy} onClick={() => act(() => setArmPermission(remote.id, false))}>Turn arm check-ins off</button>}
             <button className="btn" disabled={busy} onClick={() => act(async () => { setLogin(await newPassword(remote.id)); setCopied(false); })}>New password</button>
           </div>
+          <CoachNoteBox key={remote.id + (remote.coach_note_at ?? '')} note={remote.coach_note ?? ''} at={remote.coach_note_at} onSave={async (t) => { await setCoachNote(await ensureCoach(), remote.id, t); await load(); }} />
           <TrainerProgram key={remote.id + remote.trainer_program.join('|')} remote={remote} busy={busy} onSave={(lines, note) => act(() => setTrainerProgram(remote.id, lines, note))} />
           {confirm === 'remove' ? (
             <div className="row">

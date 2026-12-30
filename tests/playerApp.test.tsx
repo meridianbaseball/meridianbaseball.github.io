@@ -477,6 +477,24 @@ describe('coach view', () => {
     vi.unstubAllGlobals();
   });
 
+  it('a coach writes a one-way note on his page and it shows at the top of his app', async () => {
+    const user = userEvent.setup();
+    server.session = { user: { id: 'c2' }, access_token: 't' };
+    const { unmount } = render(<CoachPage />);
+    await user.click(await screen.findByRole('link', { name: 'Pitchers' }));
+    await user.click(await screen.findByText(/Avery/));
+    await user.type(await screen.findByLabelText('Note to him'), 'Great pen Saturday. Keep the front side closed.');
+    await user.click(screen.getByRole('button', { name: 'Send note' }));
+    await waitFor(() => expect(server.tables.players[0].coach_note).toBe('Great pen Saturday. Keep the front side closed.'));
+    expect(typeof server.tables.players[0].coach_note_at).toBe('string');
+    unmount();
+    server.session = { user: { id: 'u1' }, access_token: 't' };
+    render(<PlanPage />);
+    expect(await screen.findByRole('heading', { name: 'From your coach' })).toBeTruthy();
+    expect(screen.getByText('Great pen Saturday. Keep the front side closed.')).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: /reply/i })).toBeNull();
+  });
+
   it('coach profiles show under Coaches, not in the pitcher list', async () => {
     const user = userEvent.setup();
     server.tables.players.push({ ...P1, id: 'p3', user_id: 'u3', local_id: 'L3', first_name: 'Rob', last_name: 'Coachman', username: 'robc', staff: true });
