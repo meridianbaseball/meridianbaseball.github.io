@@ -29,7 +29,7 @@ export function useTicks(playerId: string, role: string, parts: string[]) {
       await load();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
-  return { done, tick, busy, error };
+  return { done, tick, busy, error, total: parts.length };
 }
 
 const TRAINER_PART = 'Athletic trainer\u2019s exercises';
