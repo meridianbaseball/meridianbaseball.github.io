@@ -44,7 +44,7 @@ input, select, textarea { font: inherit; font-size: 16px; color: var(--fg); back
 label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 10px; }
 label > input, label > select, label > textarea { margin-top: 4px; }
 .row > select, .row > input { width: auto; flex: 1; min-width: 140px; }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
 .search { margin-bottom: 10px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .chip { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--card); color: var(--fg); padding: 7px 12px; border-radius: 999px; cursor: pointer; min-height: 36px; text-align: left; }
