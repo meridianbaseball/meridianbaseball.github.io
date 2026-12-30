@@ -39,16 +39,18 @@ export const LOOK_AHEAD = 7;
  * bullpen is recovery, the day before one is getting ready, any other day is strength. His own recent bullpen on
  * another day counts too. Missed days are never made up: the week simply carries on by the calendar.
  */
-export function schedule(today: string, lastBullpen: string | null, practice = PRACTICE_DAYS, days = LOOK_AHEAD): PlanDay[] {
-  const isPen = (d: string) => (practice.includes(weekday(d)) && weekday(d) !== 0) || (!!lastBullpen && d === lastBullpen && lastBullpen < today && gap(lastBullpen, today) <= 4);
+export function schedule(today: string, lastBullpen: string | null, practice = PRACTICE_DAYS, days = LOOK_AHEAD, dates?: Set<string> | null): PlanDay[] {
+  // Throwing days come from the shared team schedule when it covers that week, otherwise from the usual weekdays.
+  const on = (d: string) => weekday(d) !== 0 && (dates && [...dates].some((x) => Math.abs(gap(x, d)) <= 4) ? dates.has(d) : practice.includes(weekday(d)));
+  const isPen = (d: string) => on(d) || (!!lastBullpen && d === lastBullpen && lastBullpen < today && gap(lastBullpen, today) <= 4);
   const out: PlanDay[] = [];
   for (let i = 0; i < days; i++) {
     const d = addDays(today, i);
     let role: Role;
     if (weekday(d) === 0) role = 'off';
-    else if (practice.includes(weekday(d))) role = 'bullpen';
+    else if (on(d)) role = 'bullpen';
     else if (isPen(addDays(d, -1))) role = 'recover';
-    else if (practice.includes(weekday(addDays(d, 1))) && weekday(addDays(d, 1)) !== 0) role = 'prep';
+    else if (on(addDays(d, 1))) role = 'prep';
     else role = 'strength';
     out.push({ date: d, role });
   }

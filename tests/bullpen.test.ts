@@ -327,7 +327,7 @@ describe('database and backups', () => {
     old.close();
     const upgraded = new LabDB(name);
     await upgraded.open();
-    expect(upgraded.verno).toBe(4);
+    expect(upgraded.verno).toBe(5);
     expect((await upgraded.athletes.get('x1'))?.firstName).toBe('Test');
     expect((await upgraded.athletes.get('x1'))?.photo).toBeTruthy();
     expect(await upgraded.memory.count()).toBe(1);
@@ -395,7 +395,7 @@ describe('database and backups', () => {
     await recordPitch(db, s.id, { pitchType: 'Fastball', call: 'T', mph: 72 });
     await db.memory.add({ id: `${A}:f2n`, athleteId: A, direction: 'f2n', due: 5, fsrs: { due: '', stability: 1, difficulty: 1, elapsed_days: 0, scheduled_days: 0, learning_steps: 0, reps: 1, lapses: 0, state: 1, last_review: null }, learnedAt: '' });
     const json = await exportAll(db);
-    expect(JSON.parse(json).version).toBe(4);
+    expect(JSON.parse(json).version).toBe(5);
     await clearAll(db);
     await importAll(db, json);
     const rows: PitchRecord[] = await db.pitches.toArray();

@@ -7,6 +7,7 @@ import { DrillCard } from '../plan/PlayerLogs';
 import { boiseDay } from '../plan/PlanPage';
 import { Brand } from '../components/Brand';
 import { useTopOn } from '../components/common';
+import { TeamSchedule, useTeamSchedule } from '../components/ScheduleList';
 import { DAILY_GUIDE, DRILL_CUES, DRILL_PRESETS, presetHow } from '../lib/drillPresets';
 
 const sb = () => client('staff');
@@ -117,7 +118,8 @@ function CoachHome({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   const [team, setTeam] = useState<Team | null>(null);
   const [error, setError] = useState('');
   const [open, setOpen] = useState<string | null>(null);
-  const [tab, setTab] = useState<'team' | 'staff'>('team');
+  const [tab, setTab] = useState<'team' | 'schedule' | 'staff'>('team');
+  const sched = useTeamSchedule('staff');
   useTopOn(tab, open);
   const load = useCallback(async () => {
     try { setTeam(await loadTeam(today)); setError(''); } catch (e) { setError((e as Error).message); }
@@ -128,17 +130,19 @@ function CoachHome({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   return (
     <>
       <header className="page-head">
-        <h1>{player ? `${player.first_name} ${player.last_name}` : 'Pitchers'}</h1>
+        <h1>{player ? `${player.first_name} ${player.last_name}` : tab === 'schedule' ? 'Schedule' : tab === 'staff' ? 'Coaches' : 'Pitchers'}</h1>
         {player ? <button className="btn ghost" onClick={() => setOpen(null)}>All pitchers</button> : <button className="btn ghost" onClick={onSignOut}>Sign out</button>}
       </header>
       {error && <p className="error">{error}</p>}
       {!team && !error && <p className="hint">Loading&hellip;</p>}
       {team && !player && tab === 'team' && <TeamTable team={team} today={today} onOpen={setOpen} />}
       {team && player && <PlayerDetail p={player} team={team} today={today} onChange={load} />}
+      {!player && tab === 'schedule' && <TeamSchedule {...sched} today={today} />}
       {!player && tab === 'staff' && <Staff me={me} />}
       {!player && (
         <nav className="tabs" aria-label="Sections">
           <a href="#team" className={tab === 'team' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('team'); }}>Pitchers</a>
+          <a href="#schedule" className={tab === 'schedule' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('schedule'); }}>Schedule</a>
           <a href="#staff" className={tab === 'staff' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('staff'); }}>Coaches</a>
         </nav>
       )}

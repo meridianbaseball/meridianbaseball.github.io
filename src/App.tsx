@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { db } from './db';
 import { PlayerSync } from './components/PlayerApp';
 import { pullHelperCards, pushRoster, teamKey } from './lib/sync';
+import { SchedulePage } from './pages/Schedule';
 import { TestDayPage } from './pages/TestDay';
 import { useHashRoute, useTopOn } from './components/common';
 import { Brand } from './components/Brand';
@@ -32,7 +33,7 @@ const TABS: Array<[string, string, string]> = [
   ['/depth', 'Depth', 'M4 6h16M4 12h16M4 18h10'],
   ['/more', 'More', 'M5 12h.01M12 12h.01M19 12h.01'],
 ];
-const MORE_PATHS = ['/more', '/tests', '/practice', '/train', '/intake', '/settings'];
+const MORE_PATHS = ['/more', '/tests', '/schedule', '/practice', '/train', '/intake', '/settings'];
 
 export function App() {
   const route = useHashRoute();
@@ -54,6 +55,7 @@ export function App() {
   else if (path.startsWith('/readiness/')) page = <ReadinessDetail key={path} id={decodeURIComponent(path.slice('/readiness/'.length))} />;
   else if (path === '/chart') page = <Chart key={query} pick={param('p')} />;
   else if (path === '/depth') page = <DepthChart />;
+  else if (path === '/schedule') page = <SchedulePage />;
   else if (path === '/more') page = <More />;
   else if (path === '/tests') page = <TestDayPage key={query} pick={param('p')} />;
   else if (path.startsWith('/progress')) page = <Progress />;
