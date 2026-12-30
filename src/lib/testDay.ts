@@ -69,7 +69,7 @@ export function series(all: readonly TestDay[], athleteId: string, key: TestKey,
     .map((t) => ({ date: t.date, value: best(t[key])!, ballLb: t.ballLb }));
 }
 
-/** No testing today: arm pain or a restriction, a sore check-in (5 or more on his 0 to 10), or an open hold. */
+/** No testing today: arm pain or a restriction, a sore check-in (5 or more on his saved 0 to 10), or an open hold. */
 export function whyNoTest(date: string, checkins: readonly CheckIn[], concerns: readonly Concern[]): string | null {
   if (concerns.some((c) => c.blocking && !c.resolvedAt)) return 'Open hold. No testing until it is cleared.';
   const today = checkins.filter((c) => c.date === date);

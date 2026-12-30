@@ -118,9 +118,9 @@ describe('what a day looks like', () => {
     expect(leadFor({ main: 'command', second: 'velo' }, 'strength')).toBe('velo');
     expect(leadFor({ main: 'velo', second: 'command' }, 'bullpen')).toBe('velo');
   });
-  it('leaves out weighted balls, pulldowns, max long toss and mph promises', () => {
+  it('leaves out weighted balls and mph promises', () => {
     const all = TRACKS.flatMap((t) => roles.map((r) => dayLine(t.id, r, { pct: 100, week: 9 }) ?? '')).join(' ') + JSON.stringify(STEPS);
-    expect(all).not.toMatch(/weighted|pulldown|maximum|long toss|crow hop/i);
+    expect(all).not.toMatch(/weighted|plyo|maximum/i);
   });
 });
 

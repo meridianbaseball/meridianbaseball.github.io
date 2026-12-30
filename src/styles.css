@@ -271,8 +271,8 @@ a.btn { text-decoration: none; }
 .rank h3 { font-size: 16px; margin: 14px 0 4px; }
 .rank-n { width: 20px; text-align: right; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
 .tabs a { font-size: 14px; padding: 12px 2px; }
-.scale { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 10px; }
-.scale-n { font: inherit; font-weight: 800; font-size: 18px; min-height: 46px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }
+.scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 10px; }
+.scale-n { font: inherit; font-weight: 800; font-size: 20px; min-height: 54px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }
 .scale-n.on { background: var(--navy); color: var(--maize); border-color: var(--navy); }
 .chip.warn-chip.on { background: var(--miss); border-color: var(--miss); color: #fff; }
 .practice-set { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
@@ -759,3 +759,14 @@ details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pil
 .sq-row i { width: 15px; height: 15px; border-radius: 4px; border: 1px solid var(--line); box-sizing: border-box; }
 .sq-row i.on { border-color: transparent; background: #4f8fd6; }
 .sq-row i.velo { background: #ffcb05; } .sq-row i.recovery { background: #4caf50; } .sq-row i.off { background: #9aa7b8; } .sq-row i.body { background: var(--accent); }
+/* The sore-arm plan: what each number feels like, and the next few days */
+.scale-word { margin: 6px 0 10px; font-weight: 600; min-height: 1.4em; }
+.next-days dl, .bands { margin: 0; }
+.next-days dl > div { display: grid; grid-template-columns: 92px 1fr; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.next-days dl > div:first-child { border-top: 0; }
+.next-days dt { font-weight: 800; } .next-days dd, .bands dd { margin: 0; }
+.band { display: grid; grid-template-columns: 104px 1fr; gap: 12px; padding: 10px 0 10px 12px; border-left: 5px solid #2e7d32; margin-bottom: 10px; }
+.band dt { font-weight: 800; font-size: 18px; } .band dt strong { display: block; font-size: 13px; } .band dd .hint { display: block; margin: 0 0 3px; }
+.band.b1 { border-color: #ffcb05; } .band.b2 { border-color: #e07b1a; } .band.b3 { border-color: #b23a2e; }
+.day-tabs { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 8px 0 12px; }
+.day-tabs .chip { padding: 8px 0; min-width: 0; font-size: 13px; justify-content: center; text-align: center; }

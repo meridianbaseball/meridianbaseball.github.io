@@ -102,6 +102,19 @@ FIGURES.chinUps = { label: 'Chin-up', props: ['bar'], dur: 2.8,
   a: { H: [60, 30], N: [60, 40], Ls: [52, 42], Rs: [68, 42], Le: [49, 24], Lh: [50, 7], Re: [71, 24], Rh: [70, 7], Pv: [60, 70], Lk: [57, 86], Lf: [57, 102], Rk: [63, 86], Rf: [63, 102] },
   b: { H: [60, 10], N: [60, 20], Ls: [52, 22], Rs: [68, 22], Le: [43, 18], Lh: [50, 7], Re: [77, 18], Rh: [70, 7], Pv: [60, 50], Lk: [57, 66], Lf: [57, 82], Rk: [63, 66], Rf: [63, 82] } };
 FIGURES.core = { ...FIGURES.sidePlank, label: 'Side plank' };
+for (const [id, from, label] of [
+  ['bodySplitSquat', 'splitSquat', 'Body-weight split squat'], 
+  ['forearmSix', 'forearmGrip', 'Forearm on the bench, move the wrist all six ways'], ['slowEr', 'sideLyingEr', 'Lift in 1 second, lower in 4'],
+  ['movingTarget', 'easyCatch', 'A new target every throw'], ['oneEye', 'easyCatch', 'One eye closed, easy throw'], ['changeupCatch', 'easyCatch', 'Changeup grip, same arm speed'], ['mixedGrips', 'easyCatch', 'A new pitch every throw'], ['landStrong', 'walkingWindup', 'Land on a firm front leg'],
+  ['maxLongToss', 'walkingWindup', 'Crow hop and throw it far'], ['pulldowns', 'walkingWindup', 'Run into it and throw on a line'], ['penVelo', 'catchPlay', 'Bullpen'], ['penCommand', 'catchPlay', 'Bullpen'], ['penArsenal', 'catchPlay', 'Bullpen'], ['penArm', 'catchPlay', 'Bullpen'],
+]) FIGURES[id] = { ...FIGURES[from], label };
+Object.assign(FIGURES, {
+  singleLegRdl: { label: 'Stand on one leg, push the hips back, stand tall', props: ['dbR'], a: side, b: p(side, { H: [88, 50], N: [78, 53], Ls: [77, 54], Rs: [77, 54], Le: [77, 70], Lh: [76, 84], Re: [78, 70], Rh: [78, 86], Pv: [52, 60], Lk: [60, 84], Lf: [60, 107], Rk: [32, 62], Rf: [12, 64] }) },
+  oneArmRow: { label: 'Hand and knee on the bench, pull the dumbbell to your hip', props: ['dbR', 'bench'], a: { H: [98, 42], N: [88, 46], Ls: [86, 48], Rs: [86, 48], Le: [87, 60], Lh: [88, 72], Re: [82, 66], Rh: [80, 84], Pv: [46, 50], Lk: [44, 72], Lf: [26, 72], Rk: [42, 80], Rf: [40, 107] }, b: { H: [98, 42], N: [88, 46], Ls: [86, 48], Rs: [86, 48], Le: [87, 60], Lh: [88, 72], Re: [62, 42], Rh: [62, 60], Pv: [46, 50], Lk: [44, 72], Lf: [26, 72], Rk: [42, 80], Rf: [40, 107] } },
+  cableChop: { label: 'One knee down, pull from high to low across your body', band: [112, 6], bandBoth: true, a: { H: [60, 34], N: [60, 45], Ls: [51, 48], Rs: [69, 48], Le: [72, 38], Lh: [88, 28], Re: [82, 40], Rh: [90, 28], Pv: [60, 76], Lk: [44, 80], Lf: [44, 107], Rk: [68, 104], Rf: [88, 106] }, b: { H: [58, 34], N: [59, 45], Ls: [51, 48], Rs: [68, 48], Le: [40, 58], Lh: [32, 74], Re: [54, 62], Rh: [34, 74], Pv: [60, 76], Lk: [44, 80], Lf: [44, 107], Rk: [68, 104], Rf: [88, 106] } },
+  wallHold: { label: 'Elbow at your side, push into the wall and hold', props: ['wall'], a: p(front, { Ls: [20, 34], N: [30, 31], H: [30, 20], Rs: [40, 34], Le: [18, 50], Lh: [18, 64], Pv: [30, 64], Lk: [24, 86], Lf: [23, 107], Rk: [36, 86], Rf: [37, 107], Re: [42, 50], Rh: [10, 50] }), b: p(front, { Ls: [21, 34], N: [31, 31], H: [31, 20], Rs: [41, 34], Le: [18, 50], Lh: [18, 64], Pv: [30, 64], Lk: [24, 86], Lf: [23, 107], Rk: [36, 86], Rf: [37, 107], Re: [43, 50], Rh: [10, 50] }) },
+  fingers: { label: 'Squeeze a ball with your fingertips', props: ['ball'], a: p(side, { Re: [64, 50], Rh: [82, 46] }), b: p(side, { Re: [64, 50], Rh: [82, 43] }) },
+} satisfies Record<string, Fig>);
 if (FIGURES.pushUpPlus) FIGURES.pushUps = { ...FIGURES.pushUpPlus, label: 'Push-ups' };
 
 const SEGS: Array<[keyof Pose, keyof Pose, boolean]> = [

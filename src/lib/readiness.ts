@@ -7,6 +7,7 @@
 // The step sizes and days between outings are coaching practice, not tested values. They are written here so they
 // can be changed in one place.
 
+import { shownOr } from './armScale';
 import type { CheckIn, Concern, IntakeRecord, OtherThrows, PitchRecord, PitchSession } from '../types';
 import { intakeHold, stopsToday } from './bullpen';
 
@@ -193,9 +194,9 @@ export function readiness(input: ReadinessInput): Readiness {
   let hold = false;
   const latest = [...checkins].filter((c) => typeof c.armScale === 'number').sort((a, b) => a.at.localeCompare(b.at)).pop();
   const usual = latest ? usualArm(checkins, latest.date) : null;
-  if (latest && usual !== null && (latest.armScale as number) >= usual + 2 && daysFrom(latest.date, today) <= 3) {
+  if (latest && usual !== null && (latest.armScale as number) >= usual + 2 && (latest.armScale as number) >= 3 && daysFrom(latest.date, today) <= 3) {
     hold = true;
-    reasons.push(`Arm number ${latest.armScale} on ${latest.date.slice(5)}, above his usual ${usual}. Repeat the last outing; two in a row goes to the trainer.`);
+    reasons.push(`Arm ${shownOr(latest.armScale)} of 5 on ${latest.date.slice(5)}, above his usual ${shownOr(usual)}. Repeat the last outing; two in a row goes to the trainer.`);
   }
   if (lastOuting && daysFrom(lastOuting, today) > 7) {
     hold = true;

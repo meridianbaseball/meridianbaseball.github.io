@@ -119,7 +119,7 @@ describe('player app', () => {
     await user.click(screen.getByRole('button', { name: 'Elbow' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(server.tables.player_checkins).toHaveLength(1));
-    expect(server.tables.player_checkins[0]).toMatchObject({ player_id: 'p1', day: today, arm_scale: 3, areas: ['Elbow'], flag: '' });
+    expect(server.tables.player_checkins[0]).toMatchObject({ player_id: 'p1', day: today, arm_scale: 4, areas: ['Elbow'], flag: '' });
     // 3 picks the light version of today's piece of the bullpen-to-bullpen plan.
     expect(await screen.findByRole('tablist', { name: 'Your week' })).toBeTruthy();
     expect(screen.getByText(planForRole('tired', schedule(today, null)[0].role).headline)).toBeTruthy();
@@ -234,7 +234,7 @@ describe('trainer program', () => {
     server.session = { user: { id: 'u1' }, access_token: 't' };
     server.tables.player_checkins.push({ id: 'k0', player_id: 'p1', day: today, arm_scale: 6, areas: [], flag: '', created_at: new Date().toISOString() });
     render(<PlanPage />);
-    expect(await screen.findByText(/Focus work waits/)).toBeTruthy();
+    expect(await screen.findByText('Recovery day. No throwing.')).toBeTruthy();
     expect(screen.queryByText(/full effort, radar on|med ball fast/)).toBeNull();
     cleanup();
     server.tables.player_checkins.push({ id: 'k1', player_id: 'p1', day: today, arm_scale: null, areas: [], flag: 'pain', created_at: new Date(Date.now() + 1000).toISOString() });
@@ -336,7 +336,7 @@ describe('coach phone sync', () => {
     ]);
 
     const r1 = await syncPlayers(db);
-    expect(r1).toEqual({ checkins: 1, bullpens: 1, focus: 1, plans: 1, throws: 0, tests: 0, profiles: 1 });
+    expect(r1).toEqual({ checkins: 1, bullpens: 1, focus: 1, plans: 2, throws: 0, tests: 0, profiles: 1 });
     const day = await loadDay(db, a.id, today);
     expect(day.gate.canThrow).toBe(false);
     expect(day.concerns.some((c) => c.kind === 'pain' && c.blocking)).toBe(true);
@@ -565,7 +565,7 @@ describe('coach view', () => {
     const c = (day: string, n: number | null, flag = '') => ({ id: day + n, player_id: 'p1', day, arm_scale: n, areas: [], flag, created_at: day });
     expect(flagsFor(p, { checkins: [c(today, null, 'pain')] as never }, today)[0]).toMatchObject({ kind: 'stop' });
     const up = flagsFor(p, { checkins: [c(addDays(today, -9), 1), c(addDays(today, -7), 1), c(addDays(today, -5), 2), c(today, 4)] as never }, today);
-    expect(up.map((f) => f.text)).toContain('Arm 4, usual 1');
+    expect(up.map((f) => f.text)).toContain('Arm 3, usual 2');
     expect(flagsFor(p, { checkins: [c(addDays(today, -5), 1)] as never }, today).map((f) => f.text)).toContain('No check-in in 3 days');
   });
 });

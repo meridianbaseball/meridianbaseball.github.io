@@ -2,8 +2,10 @@
 import { useState } from 'react';
 import { db } from '../db';
 import type { Athlete, TrackId } from '../types';
-import { BASIS, STEPS, TRACKS, dayLine, leadFor, saveTrack, secondAllowed, trackLabel, weekCounts, type Suggestion, type WeekCounts } from '../lib/track';
-import type { Role } from '../plan/cycle';
+import { BASIS, PHASES, STEPS, TRACKS, WEEK, dayType, saveTrack, secondAllowed, trackLabel, weekCounts, withTrack, type Suggestion, type WeekCounts } from '../lib/track';
+import { FIRST_PRACTICE, planForRole } from '../plan/cycle';
+import { StepList } from '../plan/StepList';
+import { BANDS } from '../lib/soreness';
 
 export function TrackPanel({ a, s, today }: { a: Athlete; s: Suggestion | undefined; today: string }) {
   const [open, setOpen] = useState(false);
@@ -45,7 +47,6 @@ const SQUARES: Array<[string, (c: WeekCounts) => number, string]> = [
   ['Velocity', (c) => c.types.velo, 'velo'], ['Skill', (c) => c.types.skill, 'skill'], ['Recovery', (c) => c.types.recovery, 'recovery'], ['Off', (c) => c.types.off, 'off'],
   ['Arm care', (c) => c.armCare, 'body'], ['Strength', (c) => c.strength, 'body'], ['Conditioning', (c) => c.conditioning, 'body'], ['Mobility', (c) => c.mobility, 'body'],
 ];
-const DAY_ROWS: Array<[Role, string]> = [['bullpen', 'Bullpen'], ['strength', 'Lift'], ['prep', 'Day before']];
 
 /** One focus on one screen: its three steps, its week, and what it rests on. */
 export function TrackGuide({ main, second = null }: { main: TrackId; second?: TrackId | null }) {
@@ -60,9 +61,8 @@ export function TrackGuide({ main, second = null }: { main: TrackId; second?: Tr
           <li key={label} className={i === 4 ? 'gap' : ''}><span>{label}</span><span className="sq-row" aria-hidden="true">{Array.from({ length: 7 }, (_, k) => <i key={k} className={k < n(c) ? `on ${kind}` : ''} />)}</span><strong>{n(c)}<span className="hint"> a week</span></strong></li>
         ))}
       </ul>
-      <p className="hint">A full week with Wednesday and Saturday bullpens. Throwing starts at 4 days and reaches 6 as his ramp climbs.{main !== 'arm' && ' Velocity days stay at ramp effort until he reaches 100%.'}</p>
-      <h3>What he is told</h3>
-      <table className="table"><tbody>{DAY_ROWS.map(([r, label]) => <tr key={r}><td><strong>{label}</strong></td><td>{dayLine(leadFor(t, r), r, { pct: 100, week: 8 })}</td></tr>)}</tbody></table>
+      <p className="hint">A full week with Wednesday and Saturday bullpens. Throwing starts at 4 days and reaches 6 as his ramp climbs.{main !== 'arm' && ` Hard bullpens wait for 100%. ${main === 'velo' ? 'Max long toss starts at 90% and pulldowns at 95%' : 'Max long toss starts at 90%'}, Saturdays only. Once practice starts, games are his velocity days.`}</p>
+      <WeekDays t={t} />
       <details className="ramp-more">
         <summary>What it rests on</summary>
         <p><strong>Studies:</strong> {BASIS[main].evidence}</p>
@@ -70,5 +70,37 @@ export function TrackGuide({ main, second = null }: { main: TrackId; second?: Tr
         <p><strong>Drills that fit:</strong> {BASIS[main].drills}</p>
       </details>
     </div>
+  );
+}
+
+const DAY_WORD = { velo: 'Velocity', skill: 'Skill', recovery: 'Recovery', off: 'Off' } as const;
+
+/** Every warm-up, drill, lift and arm care exercise in one focus's week, a day at a time, exactly as his app shows it at 100%. */
+function WeekDays({ t }: { t: { main: TrackId; second: TrackId | null } }) {
+  const [i, setI] = useState(2);
+  const [date, role] = WEEK[i];
+  const { plan, focus } = withTrack(planForRole('good', role), t, role, 'good', { pct: 100, week: 8 }, date);
+  const name = (d: string, o: 'short' | 'long') => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: o, timeZone: 'UTC' });
+  return (
+    <div className="week-days">
+      <h3>Day by day</h3>
+      <div className="day-tabs" role="group" aria-label="Pick a day">
+        {WEEK.map(([d], k) => <button key={d} className={`chip ${k === i ? 'on' : ''}`} aria-pressed={k === i} aria-label={name(d, 'long')} onClick={() => setI(k)}>{name(d, 'short')}</button>)}
+      </div>
+      <p><strong>{role === 'bullpen' ? 'Bullpen' : DAY_WORD[dayType(t, role, date)]}</strong>{focus && <span className="hint"> {focus.line}</span>}</p>
+      <StepList blocks={plan.blocks} />
+      <p className="hint">{PHASES.map((x) => `${x.label}: ${x.dose}`).join('. ')}. No lifting on bullpen or game days from {new Date(`${FIRST_PRACTICE}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' })}.</p>
+    </div>
+  );
+}
+
+/** The soreness scale and what each band means that day. */
+export function SoreGuide() {
+  return (
+    <section className="panel" aria-label="Sore arm plan">
+      <h2>Sore arm plan</h2>
+      <dl className="bands">{BANDS.map((b, i) => <div key={b.range} className={`band b${i}`}><dt>{b.range}<strong>{b.name}</strong></dt><dd><span className="hint">{b.feels}</span>{b.today}</dd></div>)}</dl>
+      <p className="hint">After pain, once the athletic trainer clears him: three easy throwing days, then his next bullpen. A missed bullpen is never made up.</p>
+    </section>
   );
 }

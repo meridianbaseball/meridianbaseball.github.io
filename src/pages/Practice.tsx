@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
+import { shownOr } from '../lib/armScale';
 import { useState } from 'react';
 import { db, displayName } from '../db';
 import { Photo, navigate } from '../components/common';
@@ -32,7 +33,7 @@ export function StatusPill({ day }: { day: AthleteDay }) {
 }
 
 export function dayText(day: AthleteDay): string {
-  const arm = day.todayScale !== null ? `arm ${day.todayScale}${day.todayAreas.length ? ` (${day.todayAreas.join(', ')})` : ''}` : day.lastScale !== null ? `last arm ${day.lastScale}` : '';
+  const arm = day.todayScale !== null ? `arm ${shownOr(day.todayScale)}${day.todayAreas.length ? ` (${day.todayAreas.join(', ')})` : ''}` : day.lastScale !== null ? `last arm ${shownOr(day.lastScale)}` : '';
   return [arm, day.usedToday ? `${day.usedToday} pitches today` : ''].filter(Boolean).join(' · ');
 }
 

@@ -5,6 +5,9 @@ import { AREAS, DAYS, FEELS, PLAN_STATUS, feelFromCheckIn, planFor, type DayKind
 import { addDays, carryFromYesterday, daysFromGamePlan, FIRST_PRACTICE, freshGamePlan, planForRole, schedule, snapRoad, snapToThrowDay, withCarry, type GamePlanDays, type Role } from './cycle';
 import { LogToday, MyDrills, TrainerTick, useTicks } from './PlayerLogs';
 import { VideoContext, useVideos } from './videos';
+import { ArmScale } from '../components/ArmScale';
+import { shown, shownOr } from '../lib/armScale';
+import { armState, armStateOn, feelOf, sorePlan, soreWord, stateFromFeel, type ArmState, type Entry, type Hold } from '../lib/soreness';
 import { armFirstDays, dayWord, withTrack, type FocusToday, type Step } from '../lib/track';
 import type { Track } from '../types';
 import { RAMP_START, penLine, ramp, rowOn, type Ramp } from '../lib/ramp';
@@ -203,15 +206,18 @@ function Today({ me, sched, onOpenSchedule, onParentOk, onProfile }: { me: Remot
   const [askedFeel, setAskedFeel] = useState<Feel | null>(null);
   const [lastBullpen, setLastBullpen] = useState<string | null>(null);
   const [road, setRoad] = useState<{ r: Ramp; topFb: number | null } | null>(null);
+  const [past, setPast] = useState<Entry[] | null>(null);
+  const from = addDays(day, -14) < RAMP_START ? addDays(day, -14) : RAMP_START;
   useEffect(() => {
     let live = true;
     void (async () => {
       const [b, t, c] = await Promise.all([
         player.bullpens(me.id).catch(() => [] as BullpenSummary[]),
         logs(client('player')).throws([me.id], RAMP_START).catch(() => []),
-        me.arm_permission ? player.checkins(me.id, RAMP_START).catch(() => [] as RemoteCheckin[]) : Promise.resolve([] as RemoteCheckin[]),
+        me.arm_permission ? player.checkins(me.id, from).catch(() => [] as RemoteCheckin[]) : Promise.resolve([] as RemoteCheckin[]),
       ]);
       if (!live) return;
+      setPast(c.map((x) => ({ date: x.day, scale: x.arm_scale, flag: x.flag })));
       setLastBullpen(b.filter((x) => x.date <= day).map((x) => x.date).sort().at(-1) ?? null);
       const penDays = [...b.filter((x) => x.thrown > 0).map((x) => x.date), ...t.filter((x) => x.kind === 'bullpen' || x.kind === 'game').map((x) => x.day)];
       const painDays = c.filter((x) => x.flag).map((x) => x.day);
@@ -220,9 +226,12 @@ function Today({ me, sched, onOpenSchedule, onParentOk, onProfile }: { me: Remot
       setRoad({ r: ramp({ armFirst: armFirstDays(me.track), today: day, penDays, painDays, heldDays, stopped: c.some((x) => x.day === day && !!x.flag) }), topFb: Math.max(0, ...fb) || null });
     })();
     return () => { live = false; };
-  }, [me.id, me.arm_permission, me.track, day]);
+  }, [me.id, me.arm_permission, me.track, day, from]);
   const planFeel: Feel | null = me.arm_permission ? (last && !again ? feel : null) : askedFeel;
-  const showPlan = planFeel !== null;
+  // With his check-ins, the last two weeks decide the day; without them, only the word he tapped.
+  const hist: Entry[] | null = me.arm_permission && past ? [...past.filter((x) => x.date !== day), ...(todays ?? []).filter((c) => c.day === day).map((c) => ({ date: c.day, scale: c.arm_scale, flag: c.flag }))] : null;
+  const hold = (me.arm_hold as Hold | null | undefined) ?? null;
+  const showPlan = planFeel !== null && (!me.arm_permission || past !== null);
 
   const penDays = useMemo(() => throwingDates(sched), [sched]);
 
@@ -242,7 +251,7 @@ function Today({ me, sched, onOpenSchedule, onParentOk, onProfile }: { me: Remot
       )}
       {last && !again && (
         <p className="hint checked">
-          Arm today: <strong>{last.flag === 'pain' ? 'Pain' : last.flag === 'restriction' ? 'Restriction' : last.arm_scale}</strong>
+          Arm today: <strong>{last.flag === 'pain' ? 'Pain' : last.flag === 'restriction' ? 'Restriction' : shownOr(last.arm_scale)}</strong>
           {last.areas.length > 0 && ` (${last.areas.join(', ')})`}. Your coach can see it.{' '}
           <button className="btn ghost" onClick={() => setAgain(true)}>Change</button>
         </p>
@@ -278,7 +287,7 @@ function Today({ me, sched, onOpenSchedule, onParentOk, onProfile }: { me: Remot
           <p className="hint">Do this in place of the regular arm care until the athletic trainer says you&rsquo;re done. If anything hurts, stop and tell them.</p>
         </section>
       )}
-      {showPlan && planFeel !== 'pain' && me.trainer_program.length === 0 && <Cycle track={me.track} step={road ? (d: string) => rowOn(road.r, d) : undefined} pen={road ? (d: string) => penLine(road.r, d) : undefined} feel={planFeel!} lastBullpen={lastBullpen} gamePlan={me.game_plan as GamePlanDays | null | undefined} playerId={me.id} dates={penDays} />}
+      {showPlan && planFeel !== 'pain' && me.trainer_program.length === 0 && <Cycle hist={hist} hold={hold} track={me.track} step={road ? (d: string) => rowOn(road.r, d) : undefined} pen={road ? (d: string) => penLine(road.r, d) : undefined} feel={planFeel!} lastBullpen={lastBullpen} gamePlan={me.game_plan as GamePlanDays | null | undefined} playerId={me.id} dates={penDays} />}
       {me.focus.length > 0 && (
         <section className="panel">
           <h2>Coach&rsquo;s points</h2>
@@ -286,7 +295,7 @@ function Today({ me, sched, onOpenSchedule, onParentOk, onProfile }: { me: Remot
         </section>
       )}
       <LogToday me={me} />
-      {road && <RampPanel r={road.r} topFb={road.topFb} you />}
+      {road && !(hist && !canCarry(armState(hist, hold, day))) && <RampPanel r={road.r} topFb={road.topFb} you />}
     </>
   );
 }
@@ -308,13 +317,8 @@ export function CheckIn({ lastScale, onSave }: { lastScale: number | null; onSav
   return (
     <section className="panel" aria-labelledby="q-arm">
       <h2 id="q-arm">How sore is your arm?</h2>
-      <p className="hint">Lower is better.{lastScale !== null ? ` Last time: ${lastScale}.` : ''}</p>
-      <div className="scale" role="group" aria-label="Arm soreness, 0 none to 10 worst">
-        {Array.from({ length: 11 }, (_, n) => (
-          <button key={n} type="button" className={`scale-n ${scale === n ? 'on' : ''}`} aria-pressed={scale === n} onClick={() => setScale(scale === n ? null : n)}>{n}</button>
-        ))}
-      </div>
-      <div className="scale-ends" aria-hidden="true"><span>0 = no soreness</span><span>10 = worst soreness</span></div>
+      <p className="hint">Lower is better.{lastScale !== null ? ` Last time: ${shown(lastScale)}.` : ''}</p>
+      <ArmScale value={scale} onChange={setScale} />
       {!!scale && (
         <>
           <p className="label">Where?</p>
@@ -417,7 +421,7 @@ function RoadToGame({ gp: raw, dates }: { gp: GamePlanDays & { built?: number; t
   );
 }
 
-export function Cycle({ feel, lastBullpen, gamePlan, playerId, dates, pen, track, step }: { track?: Track | null; step?: (date: string) => Step | null; pen?: (date: string) => string | null; dates?: Set<string> | null; feel: Feel; lastBullpen: string | null; gamePlan?: GamePlanDays | null; playerId: string }) {
+export function Cycle({ hist, hold, feel, lastBullpen, gamePlan, playerId, dates, pen, track, step }: { hist?: Entry[] | null; hold?: Hold | null; track?: Track | null; step?: (date: string) => Step | null; pen?: (date: string) => string | null; dates?: Set<string> | null; feel: Feel; lastBullpen: string | null; gamePlan?: GamePlanDays | null; playerId: string }) {
   const today = boiseDay();
   const fromCoach = daysFromGamePlan(gamePlan, today);
   const days = fromCoach ?? schedule(today, lastBullpen, undefined, undefined, dates);
@@ -431,9 +435,10 @@ export function Cycle({ feel, lastBullpen, gamePlan, playerId, dates, pen, track
   const carry = !fromCoach && yDone !== undefined ? carryFromYesterday(schedule(yesterday, lastBullpen, undefined, 1, dates)[0].role, yDone, days[0].role, feel) : null;
   const sel = days[Math.min(pick, days.length - 1)];
   const label = (d: string, i: number) => (i === 0 ? 'Today' : new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }));
-  const dayFeel: Feel = pick === 0 ? feel : 'good';
-  const focused = withTrack(planForRole(dayFeel, sel.role), track, sel.role, dayFeel, step?.(sel.date) ?? null, sel.date);
-  const plan = withPen(pick === 0 ? withCarry(focused.plan, carry) : focused.plan, sel.throwing ? null : pen?.(sel.date) ?? null);
+  const stateOn = (d: string): ArmState => (hist ? armStateOn(hist, hold, today, d) : d === today ? stateFromFeel(feel) : stateFromFeel('good'));
+  const arm = stateOn(sel.date);
+  const focused = dayPlan(arm, track, sel.role, step?.(sel.date) ?? null, sel.date);
+  const plan = withPen(pick === 0 && carry && canCarry(arm) ? withCarry(focused.plan, carry) : focused.plan, sel.throwing ? null : pen?.(sel.date) ?? null);
   const ticks = useTicks(playerId, days[0].role, pick === 0 ? plan.blocks.map((b) => b.title) : []);
   const title = fromCoach ? 'Until your next outing' : 'Your week';
   return (
@@ -445,16 +450,25 @@ export function Cycle({ feel, lastBullpen, gamePlan, playerId, dates, pen, track
             <button key={d.date} role="tab" aria-selected={i === pick} className={`cycle-day ${i === pick ? 'on' : ''} role-${d.role}`} onClick={() => setPick(i)}>
               <span className="cycle-when">{label(d.date, i)}</span>
               <span className="cycle-num">{Number(d.date.slice(8))}</span>
-              <span className="cycle-what">{dayWord(track, d.role, d.date, step?.(d.date) ?? null)}</span>
+              <span className="cycle-what">{soreWord(stateOn(d.date), d.role) ?? dayWord(track, d.role, d.date, step?.(d.date) ?? null)}</span>
             </button>
           ))}
         </div>
         {pick > 0 && <p className="hint">If your arm feels good that day.</p>}
-        {sel.throwing && (pick > 0 || feel === 'good') && <p className="panel throw-line"><strong>{sel.throwing}</strong></p>}
-        <PlanView plan={plan} feel={pick === 0 ? feel : 'good'} day={null} onReset={() => setPick(0)} resetLabel="Back to today" hideReset={pick === 0} quiet ticks={pick === 0 ? ticks : undefined} focus={focused.focus} note={pick === 0 ? carry?.line : null} />
+        {sel.throwing && arm.stage === 'full' && <p className="panel throw-line"><strong>{sel.throwing}</strong></p>}
+        <PlanView plan={plan} feel={feelOf(arm)} day={null} onReset={() => setPick(0)} resetLabel="Back to today" hideReset={pick === 0} quiet ticks={pick === 0 ? ticks : undefined} focus={focused.focus} note={pick === 0 && canCarry(arm) ? carry?.line : null} />
       </section>
     </>
   );
+}
+
+/** A missed set can only move onto a normal or lighter day, never onto a day where the arm comes first. */
+const canCarry = (s: ArmState) => s.stage === 'full' || s.stage === 'light';
+
+/** One day of his plan: the sore-arm plan when his arm comes first, otherwise the day with his focus in it. */
+export function dayPlan(arm: ArmState, track: Pick<Track, 'main' | 'second'> | null | undefined, role: Role, step: Step | null, date: string): { plan: Plan; focus: FocusToday | null } {
+  const first = sorePlan(arm, role);
+  return first ? { plan: first, focus: null } : withTrack(planForRole('good', role), track, role, 'good', step, date);
 }
 
 /** Arm care: by his check-in when there is one, otherwise by asking how the arm feels. */
@@ -517,6 +531,12 @@ export function PlanView({ ticks, plan, feel, day, onReset, resetLabel, hideRese
         {plan.say.length > 0 && <ul className="say">{plan.say.map((s) => <li key={s}>{s}</li>)}</ul>}
         {note && <p className="moved-line">{note}</p>}
       </div>
+      {plan.next && (
+        <section className="panel next-days">
+          <h2>{plan.nextTitle ?? 'Tomorrow, by your number'}</h2>
+          <dl>{plan.next.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+        </section>
+      )}
       {plan.blocks.length > 0 && (
         <section className="panel">
           <StepList blocks={plan.blocks} done={ticks?.done} busy={ticks?.busy} onTick={ticks && ((t) => void ticks.tick(t))} />

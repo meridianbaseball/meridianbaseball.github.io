@@ -9,7 +9,7 @@
 //   misread should not drag him down). Average stays visible as a second number. Only compared
 //   between bullpens at the same effort. A top more than TOP_GAP mph above his next best reading is
 //   flagged to check, since top speed is the number most exposed to one high misread.
-// - Arm number: the player's own 0 to 10 report (0 nothing, 10 worst). Manually entered, his own
+// - Arm number: the player's own saved 0 to 10 report (0 nothing, 10 worst). Manually entered, his own
 //   trend only. It never enters a ranking or a comparison between players.
 //
 // Trend: the most recent bullpens (up to 3) against the ones before them (up to 3), pooled.
@@ -191,11 +191,11 @@ export function topChange(recentXs: readonly number[], earlierXs: readonly numbe
 }
 
 // ---------------------------------------------------------------------------
-// Arm reports. Read the new 0 to 10 number when present; older check-ins only had words.
+// Arm reports. Read the new saved 0 to 10 number when present; older check-ins only had words.
 
 export interface ArmPoint {
   date: string;
-  scale: number | null; // 0 to 10, 10 worst; null for older check-ins without a number
+  scale: number | null; // saved 0 to 10, 10 worst; null for older check-ins without a number
   word: string; // older check-ins: good, tired, sore, pain
   areas: string[];
   pain: boolean; // flagged pain, or the older Pain answer
