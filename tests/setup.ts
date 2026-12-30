@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import 'fake-indexeddb/auto';
 import { Blob as NodeBlob } from 'node:buffer';
 import { afterEach, vi } from 'vitest';

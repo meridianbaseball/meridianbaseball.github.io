@@ -96,7 +96,6 @@ export function Practice() {
           <p className="hint">{prettyDate(today)} · Boise time</p>
         </div>
         <div className="head-actions">
-          <a className="btn small" href="#/practice/messages">Player messages</a>
           <button className="btn small" onClick={() => setShowKey(!showKey)} aria-expanded={showKey}>Scoring key</button>
         </div>
       </header>
@@ -198,7 +197,6 @@ export function Practice() {
         {teamKey() && <p className="hint">Helper sync is on{lastPull() ? `. Last checked ${new Date(lastPull()!).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}.</p>}
         <div className="row">
           <button className="btn primary" onClick={shareHelperLink}>Send the helper link</button>
-          <button className="btn ghost" onClick={() => navigate('/practice/import')}>Paste a helper's card</button>
         </div>
         {linkMsg && <p className="hint">{linkMsg}</p>}
       </section>

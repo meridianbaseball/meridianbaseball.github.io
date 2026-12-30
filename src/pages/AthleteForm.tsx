@@ -161,7 +161,7 @@ export function AthleteForm({ id, staff = false }: { id: string; staff?: boolean
           {intakes.map((r) => (
             <div key={r.id}>
               <p><strong>{r.status === 'approved' ? 'Approved start:' : 'Proposed start:'}</strong> {stageText(r)}</p>
-              <p className="hint">Submitted {r.submittedAt || 'date not given'}. <a href="#/intake">Review in History</a></p>
+              <p className="hint">Submitted {r.submittedAt || 'date not given'}.</p>
             </div>
           ))}
         </section>

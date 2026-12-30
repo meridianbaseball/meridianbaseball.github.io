@@ -2,14 +2,11 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { db } from '../db';
 import { clearAll, importAll } from '../lib/backup';
-import { CloudPanel, RebuildPanel, backupNow } from '../components/Safekeeping';
+import { CloudPanel, backupNow } from '../components/Safekeeping';
 import { cloudOn } from '../lib/cloud';
-import { removeFictional, seedFictional } from '../lib/seed';
-import { PlayerAppSettings } from '../components/PlayerApp';
 
 export function Settings() {
   const count = useLiveQuery(() => db.athletes.count(), []);
-  const fictional = useLiveQuery(() => db.athletes.filter((a) => a.fictional).count(), []);
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [message, setMessage] = useState('');
   const [confirmText, setConfirmText] = useState('');
@@ -60,10 +57,6 @@ export function Settings() {
 
       <CloudPanel />
 
-      <RebuildPanel />
-
-      <PlayerAppSettings />
-
       <section className="panel">
         <h2>Backup</h2>
         <p className="hint">{lastBackup ? `Last backup ${new Date(lastBackup).toLocaleString()}.` : 'No backup yet.'} A backup includes photos, health answers and your coach login, so store it carefully.</p>
@@ -78,15 +71,6 @@ export function Settings() {
             <button className="btn ghost" onClick={() => setRestoreFile(null)}>Cancel</button>
           </div>
         )}
-      </section>
-
-      <section className="panel">
-        <h2>Fictional practice roster</h2>
-        <p className="hint">Twelve invented athletes with illustrated faces, for trying the app. {fictional ? `${fictional} loaded.` : ''}</p>
-        <div className="row">
-          <button className="btn" onClick={async () => setMessage(`Added ${await seedFictional(db)} fictional athletes.`)}>Load fictional athletes</button>
-          {!!fictional && <button className="btn ghost" onClick={async () => setMessage(`Removed ${await removeFictional(db)} fictional athletes.`)}>Remove fictional athletes</button>}
-        </div>
       </section>
 
       <section className="panel">

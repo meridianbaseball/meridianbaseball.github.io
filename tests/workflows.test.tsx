@@ -117,51 +117,6 @@ function csv(rows: Record<string, string>[]): string {
 }
 const Q = (id: string) => FIELDS.find((f) => f.id === id)!.question;
 
-describe('throwing-history import', () => {
-  it('imports responses, keeps health separate, proposes stages and records approval', async () => {
-    await seedFictional(db);
-    render(<App />);
-    await go('/intake');
-    const user = userEvent.setup();
-    const data = csv([
-      { [Q('timestamp')]: '12/12/2026 9:00', [Q('fullName')]: 'Mason Brooks', [Q('lastThrow')]: 'Within 2 weeks', [Q('longestBreak')]: '2 to 3 months', [Q('daysPerWeek')]: '3 to 4', [Q('bullpens')]: '3 to 5', [Q('lastMound')]: 'Within 2 weeks', [Q('armFeel')]: 'Normal', [Q('restriction')]: 'None' },
-      { [Q('timestamp')]: '12/12/2026 9:05', [Q('fullName')]: 'Riley Newman', [Q('grade')]: 'Sophomore', [Q('throwingHand')]: 'Left', [Q('lastThrow')]: 'Within 2 weeks', [Q('longestBreak')]: '2 to 3 months', [Q('armFeel')]: 'Painful', [Q('painWhere')]: 'Elbow' },
-    ]);
-    const file = new File([data], 'responses.csv', { type: 'text/csv' });
-    await screen.findByText('Import responses');
-    const input = document.querySelector('input[type=file]') as HTMLInputElement;
-    await user.upload(input, file);
-    expect(await screen.findByText('Check the columns')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Import 2' }));
-    expect(await screen.findByText('Imported 2 responses.')).toBeTruthy();
-
-    const intakes = await db.intakes.toArray();
-    expect(intakes).toHaveLength(2);
-    const mason = intakes.find((r) => r.matchName === 'Mason Brooks')!;
-    expect(mason.athleteId).toBe('demo-mason-brooks');
-    expect(mason.proposal.stage).toBe(5);
-    expect(mason.fields.armFeel).toBeUndefined();
-    const riley = intakes.find((r) => r.matchName === 'Riley Newman')!;
-    expect(riley.proposal.hold).toBe(true);
-    const newAthlete = await db.athletes.get(riley.athleteId!);
-    expect(newAthlete).toMatchObject({ firstName: 'Riley', lastName: 'Newman', throws: 'L' });
-    expect(newAthlete?.gradYear).toBe(parseGradeAnswer('Sophomore'));
-    const health = await db.health.where('athleteId').equals(riley.athleteId!).first();
-    expect(health?.answers.painWhere).toBe('Elbow');
-
-    // Approve Mason's proposal.
-    const card = screen.getAllByText('Mason Brooks').map((e) => e.closest('section.intake')).find(Boolean) as HTMLElement;
-    await user.click(within(card).getByRole('button', { name: 'Approve' }));
-    await waitFor(async () => expect((await db.intakes.get(mason.id!))?.status).toBe('approved'));
-    expect((await db.intakes.get(mason.id!))?.approvedStage).toBe(5);
-
-    // Importing the same file again adds nothing.
-    await screen.findByText('Import responses');
-    await user.upload(document.querySelector('input[type=file]') as HTMLInputElement, file);
-    expect(await screen.findByRole('button', { name: 'Import 0' })).toBeTruthy();
-  });
-});
-
 describe('backup', () => {
   it('round-trips athletes, photos and progress', async () => {
     await seedFictional(db);

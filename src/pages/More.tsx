@@ -5,11 +5,9 @@ const ITEMS: Array<[string, string, string]> = [
   ['/schedule', 'Schedule', 'Every coach plans it together: what is allowed, practices, games and days out'],
   ['/coaches', 'Coaches', 'Add a coach, send a sign-in link, rename or remove'],
   ['/practice', 'Practice', 'Arm check-ins, holds, this practice\'s pitch limit and effort, paper and helper cards'],
-  ['/practice/messages', 'Player messages', 'Drafts to send through GameChanger'],
   ['/tests', 'Test day', 'Broad jump, med ball speed, height and weight every 6 to 8 weeks, with how to measure'],
   ['/train', 'Names', 'Learn faces and names'],
-  ['/intake', 'Throwing history', 'Import the questionnaire'],
-  ['/settings', 'Settings', 'Backup, helper sync, fictional roster'],
+  ['/settings', 'Settings', 'Saving to the server, your coach login, backup'],
 ];
 
 export function More() {

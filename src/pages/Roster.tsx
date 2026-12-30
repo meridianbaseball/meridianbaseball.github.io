@@ -69,8 +69,7 @@ export function Roster() {
       {athletes.length === 0 ? (
         <div className="empty">
           <p>No players yet.</p>
-          <p className="hint">Add your first player, or load the fictional practice roster from Settings.</p>
-          <p><a className="btn" href="#/settings">Lost your roster? Rebuild it</a></p>
+          <p className="hint">Add your first player. On a new phone, sign in under More &gt; Settings to bring your roster back.</p>
         </div>
       ) : (
         <>

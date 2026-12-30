@@ -13,7 +13,7 @@ export function CoachesPage() {
         ? <CoachStaff client={client} isOwner />
         : (
           <section className="panel">
-            <p>Turn on the player app first. It holds the logins.</p>
+            <p>Turn on automatic saving in Settings first. It sets up your coach login.</p>
             <button className="btn primary" onClick={() => navigate('/settings')}>Open Settings</button>
           </section>
         )}

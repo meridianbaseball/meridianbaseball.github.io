@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import { db } from '../db';
 import { exportAll, saveBackupFile } from '../lib/backup';
-import { rebuildFromServer, teamKeyFromText, type RebuildResult } from '../lib/sync';
 import { cloudOn, lastSaved, onCloudChange, pendingCount, photosOn, setPhotos, startRestore, syncCloud, turnOn } from '../lib/cloud';
-import { coachLogin, coachSignIn, ensureCoach } from '../lib/playerApp';
+import { coachLogin, coachSignIn, ensureCoach, playerLink } from '../lib/playerApp';
 
 const WEEK = 7 * 24 * 3600 * 1000;
 
@@ -35,35 +34,6 @@ export function BackupNudge({ players }: { players: number }) {
   );
 }
 
-/** Settings: bring back names and helper-charted bullpens from the helper link. Only adds. */
-export function RebuildPanel() {
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<RebuildResult | null>(null);
-  const [error, setError] = useState('');
-  const key = teamKeyFromText(text);
-  return (
-    <section className="panel" id="rebuild">
-      <h2>Lost your roster?</h2>
-      <p className="hint">Paste the helper link you sent your helpers. This brings back the names your helpers saw (first name and last initial) and every bullpen a helper charted. It only adds: nothing on this phone is replaced or removed. Photos, full names and bullpens charted on this phone can&rsquo;t come back this way.</p>
-      <textarea aria-label="Helper link" rows={3} value={text} onChange={(e) => { setText(e.target.value); setResult(null); setError(''); }} />
-      {text.trim() && !key && <p className="error" role="alert">That doesn&rsquo;t look like a helper link.</p>}
-      <button className="btn primary" disabled={!key || busy} onClick={async () => {
-        setBusy(true); setError('');
-        try { setResult(await rebuildFromServer(db, key!)); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
-      }}>{busy ? 'Rebuilding\u2026' : 'Rebuild'}</button>
-      {error && <p className="error" role="alert">{error}</p>}
-      {result && (
-        <p role="status">
-          Added {result.pitchersAdded} pitchers and {result.bullpensAdded} bullpens ({result.pitches} pitches).
-          {result.pitchersKept + result.bullpensKept > 0 && ` Already here and left alone: ${result.pitchersKept} pitchers, ${result.bullpensKept} bullpens.`}
-          {result.relinked && ' Helper sync is reconnected to your team.'}
-          {' '}Add photos and full last names on each pitcher&rsquo;s page, then save a backup.
-        </p>
-      )}
-    </section>
-  );
-}
 
 /** Settings: automatic saving to the server, and getting everything back on a new phone by signing in. */
 export function CloudPanel() {
@@ -95,7 +65,11 @@ export function CloudPanel() {
             <button className="btn" disabled={busy} onClick={() => run(async () => { const r = await syncCloud(db, await ensureCoach()); return `Saved ${r.sent}, brought in ${r.received}.`; })}>Save now</button>
             {login && <button className="btn ghost" onClick={() => setShowLogin(!showLogin)}>{showLogin ? 'Hide coach login' : 'Your coach login'}</button>}
           </div>
-          {showLogin && login && <p className="private-box">Username: <strong>{login.username}</strong><br />Password: <strong>{login.password}</strong><br />Keep this somewhere safe. It&rsquo;s how you get everything back on a new phone.</p>}
+          {showLogin && login && <p className="private-box">Username: <strong>{login.username}</strong><br />Password: <strong>{login.password}</strong><br />Keep this somewhere safe. It&rsquo;s how you get everything back on a new phone, and it signs you in to the coach view.</p>}
+          <div className="row">
+            <a className="btn" href={playerLink()} target="_blank" rel="noopener">Open the player app</a>
+            <a className="btn" href={playerLink().replace('plan.html', 'staff.html')} target="_blank" rel="noopener">Open the coach view</a>
+          </div>
           <label className="check"><input type="checkbox" checked={photosOn()} onChange={(e) => void setPhotos(db, e.target.checked)} /> Save photos and name recordings too</label>
         </>
       ) : (
