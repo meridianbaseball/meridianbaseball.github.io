@@ -5,7 +5,7 @@ import { awayLine, timeLine, type Away, type SchedEvent, type SharedSchedule } f
 type Shown = SharedSchedule['events'][number];
 const at = (d: string) => new Date(`${d}T12:00:00Z`);
 const fmt = (d: string, o: Intl.DateTimeFormatOptions) => at(d).toLocaleDateString('en-US', { ...o, timeZone: 'UTC' });
-export const KIND_LABEL: Record<SchedEvent['kind'], string> = { open: 'Offseason', practice: 'Practice', game: 'Game', date: 'Date' };
+export const KIND_LABEL: Record<SchedEvent['kind'], string> = { open: 'Open throwing', lesson: 'Two at a time', practice: 'Practice', game: 'Game', date: 'Date' };
 
 /** Loads the shared schedule and keeps the last copy on the phone, so it opens with no signal. */
 export function useTeamSchedule(kind: 'player' | 'staff'): { data: SharedSchedule | null; loading: boolean } {

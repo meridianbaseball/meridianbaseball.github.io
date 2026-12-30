@@ -4,6 +4,7 @@ import { boiseDate } from '../lib/bullpen';
 import { callAccounts, ensureCoach, playerAppOn } from '../lib/playerApp';
 import { useScheduleStore, type ScheduleStore } from '../lib/scheduleStore';
 import { SchedulePlanner } from '../components/SchedulePlanner';
+import { shortName } from '../lib/sync';
 import { coachInvite } from '../lib/coachInvite';
 
 export function SchedulePage() {
@@ -44,20 +45,34 @@ function useBringOver(store: ScheduleStore) {
   useEffect(() => {
     if (!store.ready || done.current) return;
     done.current = true;
-    if (store.events.length || store.away.length) return;
     void (async () => {
+      const known = store.settings.pitchers.length ? store.settings.pitchers : await pitcherNames();
+      if (store.events.length || store.away.length) {
+        if (known.length && !store.settings.pitchers.length) await store.save([{ id: 'settings', kind: 'settings', data: { ...store.settings, pitchers: known } }]);
+        return;
+      }
       const [events, away] = [await db.schedule.toArray(), await db.away.toArray()];
-      if (!events.length && !away.length) return;
+      if (!events.length && !away.length && !known.length) return;
       let settings = {};
       try { settings = JSON.parse(localStorage.getItem('schedule.settings') ?? '{}'); } catch { /* start fresh */ }
       // Untouched built days are left out: building again gives them their full plans.
       await store.save([
-        { id: 'settings', kind: 'settings', data: settings },
+        { id: 'settings', kind: 'settings', data: { ...settings, pitchers: known } },
         ...away.map((a) => ({ id: a.id, kind: 'away' as const, data: a })),
         ...events.filter((e) => !e.built).map((e) => ({ id: e.id, kind: 'event' as const, data: e })),
       ]);
     })();
   }, [store]);
+}
+
+/** Pitchers on this phone as first name and last initial, for taking turns. A second Sam R. becomes Sam R. 2. */
+async function pitcherNames(): Promise<string[]> {
+  const seen = new Map<string, number>();
+  return (await db.athletes.toArray()).filter((a) => !a.archived && !a.staff).map(shortName).sort((a, b) => a.localeCompare(b)).map((n) => {
+    const k = (seen.get(n) ?? 0) + 1;
+    seen.set(n, k);
+    return k > 1 ? `${n} ${k}` : n;
+  });
 }
 
 /** Type a name, send one link. The link signs that coach in and opens the schedule. */
