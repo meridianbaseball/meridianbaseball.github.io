@@ -129,9 +129,10 @@ describe('coaches planning together', () => {
     await u.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Coach Rouse out Feb 17');
     await u.click(screen.getByRole('button', { name: 'Build the schedule' }));
-    await screen.findByText('Dec 27 to Jan 2');
+    await screen.findByRole('button', { name: /^Sat ?2\D/ });
     expect(stored('b-2027-02-17-1')!.date).toBe('2027-02-16'); // held the day before he is out
-    expect(screen.getByText(/Teach the group 30 min/)).toBeTruthy();
+    await u.click(screen.getByRole('button', { name: /^Sat ?2\D/ }));
+    expect(screen.getByText(/Teach the group for 30 minutes/)).toBeTruthy();
     await u.click(screen.getByRole('button', { name: 'Show to players' }));
     await waitFor(() => expect(server.shared).toBeTruthy(), { timeout: 3000 });
     expect(JSON.stringify(server.shared)).not.toMatch(/coachNote|groupMin|"teach"|lead/);
@@ -139,7 +140,7 @@ describe('coaches planning together', () => {
 
     server.uid = 'u2';
     render(<SchedulePage />);
-    await u.click(await screen.findByRole('button', { name: /Sat, Jan 2: Throwing session/ }));
+    await u.click(await screen.findByRole('button', { name: /^Sat ?2\D/ }));
     await u.click(screen.getByRole('button', { name: 'I can\u2019t make it' }));
     expect(document.querySelector('.who-out')!.textContent).toBe('Out: Coach Two');
     await u.click(screen.getByRole('button', { name: 'Edit' }));

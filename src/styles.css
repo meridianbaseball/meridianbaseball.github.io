@@ -594,3 +594,22 @@ button.sched-tap { cursor: pointer; }
 .hours-row > div strong { font-size: 24px; line-height: 1.1; }
 .sched-more summary { cursor: pointer; }
 .sched-more ol { margin: 6px 0 0; padding-left: 18px; font-size: 14px; }
+/* Coaches' schedule: one row a day */
+.limits { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 17px; }
+.used { margin-top: 12px; }
+.used input { max-width: 120px; }
+.more-rules { margin-top: 12px; }
+.more-rules summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.month-chips { margin-top: 16px; }
+.day-list { list-style: none; margin: 8px 0 14px; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.day { border-left: 5px solid #6d8fb0; }
+.day + .day { border-top: 1px solid var(--line); }
+.day.k-practice { border-left-color: var(--navy); }
+.day.k-game { border-left-color: var(--maize); }
+.day.k-date { border-left-color: var(--line); }
+.day-tap { font: inherit; color: inherit; background: none; border: 0; width: 100%; text-align: left; cursor: pointer; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; padding: 12px; align-items: center; }
+.day-date { display: flex; flex-direction: column; align-items: center; font-size: 13px; color: var(--muted); }
+.day-date strong { font-size: 22px; line-height: 1.1; color: var(--fg); }
+.day-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.day > .event-open, .day > .event-form { padding: 4px 12px 14px; margin: 0; }
+.day h3 { margin: 6px 0 4px; font-size: 16px; }

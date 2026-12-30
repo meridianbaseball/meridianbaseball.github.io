@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { hideFromPlayers, OWNER_NAME, type Cant, type ScheduleStore } from '../lib/scheduleStore';
 import {
   FIRST_PRACTICE, GROUP_CAP_MIN, SEASON_START, STATE_END, addMinutes, asText, awayLine, buildChanges, byTime, checks, forSharing, hours, isOut, minutesOf,
-  plannedGroupMin, plusDays, teachMinutes, timeLine, weekOf, type Away, type Block, type BuildSettings, type SchedEvent, type SchedKind, type SchedLevel,
+  plannedGroupMin, teachMinutes, timeLine, type Away, type Block, type BuildSettings, type SchedEvent, type SchedKind, type SchedLevel,
 } from '../lib/schedule';
 import { KIND_LABEL } from './ScheduleList';
 
@@ -13,8 +13,8 @@ const newId = () => `x-${Date.now().toString(36)}-${Math.random().toString(36).s
 /** The schedule every coach edits. Same screen in the coach app and the coach view. */
 export function SchedulePlanner({ store, today, getClient }: { store: ScheduleStore; today: string; getClient: () => Promise<SupabaseClient> }) {
   const { events, away, cant, settings, coaches, me, save } = store;
-  const [week, setWeek] = useState(() => weekOf(today < SEASON_START ? SEASON_START : today));
-  const [open, setOpen] = useState<string | null>(null);
+  const [month, setMonth] = useState(() => (today < SEASON_START ? SEASON_START : today > STATE_END ? STATE_END : today).slice(0, 7));
+  const [openDay, setOpenDay] = useState<string | null>(null);
   const [edit, setEdit] = useState<string | null>(null);
   const [adding, setAdding] = useState<SchedEvent | null>(null);
   if (!store.ready) return <p className={store.error ? 'error' : 'hint'}>{store.error || 'Loading\u2026'}</p>;
@@ -23,64 +23,75 @@ export function SchedulePlanner({ store, today, getClient }: { store: ScheduleSt
   const canBe = (e: SchedEvent) => coaches.filter((c) => !cant.some((x) => x.event === e.id && x.who === c) && !away.some((a) => a.who === c && isOut(a, e)));
   const found = events.length ? checks(sorted, away, settings.usedHours) : [];
   const nobody = sorted.filter((e) => (e.kind === 'open' || e.kind === 'practice') && e.date >= today && !e.lead && !canBe(e).length);
-  const inWeek = sorted.filter((e) => weekOf(e.date) === week);
-  const outWeek = away.filter((a) => a.from <= plusDays(week, 6) && a.to >= week);
+  const inMonth = sorted.filter((e) => e.date.startsWith(month));
+  const days = [...new Set(inMonth.map((e) => e.date))].map((d) => ({ d, list: inMonth.filter((e) => e.date === d) }));
+  const todo = found.length + (nobody.length ? 1 : 0);
 
   return (
     <div className="planner">
       {store.error && <p className="error" role="alert">{store.error}</p>}
-      <Allowed events={sorted} settings={settings} today={today} onUsed={(usedHours) => save([{ id: 'settings', kind: 'settings', data: { ...settings, usedHours } }])} />
+      <Allowed month={month} events={sorted} settings={settings} onUsed={(usedHours) => save([{ id: 'settings', kind: 'settings', data: { ...settings, usedHours } }])} />
       <DaysOut store={store} />
 
       {!events.length ? <Builder store={store} today={today} first /> : (
         <>
-          <div className="week-nav">
-            <button className="btn" aria-label="Week before" disabled={week <= weekOf(SEASON_START)} onClick={() => { setWeek(plusDays(week, -7)); setOpen(null); }}>&lsaquo;</button>
-            <strong>{fmt(week, { month: 'short', day: 'numeric' })} to {fmt(plusDays(week, 6), { month: 'short', day: 'numeric' })}</strong>
-            <button className="btn" aria-label="Week after" disabled={week >= weekOf(STATE_END)} onClick={() => { setWeek(plusDays(week, 7)); setOpen(null); }}>&rsaquo;</button>
+          <div className="chips month-chips" role="group" aria-label="Month">
+            {MONTHS.map((m) => <button key={m} className={`chip ${m === month ? 'on' : ''}`} aria-pressed={m === month} onClick={() => { setMonth(m); setOpenDay(null); setEdit(null); }}>{fmt(`${m}-01`, { month: 'short' })}</button>)}
           </div>
-          {outWeek.map((a) => <p key={a.id} className="sched-out">{awayLine(a)}</p>)}
-          {!inWeek.length && <p className="hint">Nothing this week.</p>}
-          {inWeek.map((e) => (
-            <section key={e.id} className={`sched-item k-${e.kind}`}>
-              <button className="sched-tap" aria-expanded={open === e.id} onClick={() => { setOpen(open === e.id ? null : e.id); setEdit(null); }}>
-                <span className="sched-top"><strong>{fmt(e.date, { weekday: 'short', month: 'short', day: 'numeric' })}: {e.title}</strong>{e.level !== 'All' && <span className="pill">{e.level}</span>}</span>
-                <span className="hint">{[timeLine(e), e.place].filter(Boolean).join(' \u00b7 ')}</span>
-                {e.kind === 'open' && <span className="rule-line">{e.groupMin ? `Teach the group ${e.groupMin} min. The rest, supervise only.` : 'Supervise only. No group teaching.'}</span>}
-                {e.kind !== 'date' && <Who e={e} can={canBe(e)} all={coaches} />}
-              </button>
-              {open === e.id && (edit === e.id ? (
-                <EventForm e={e} coaches={coaches} onSave={(x) => { void save([{ id: x.id, kind: 'event', data: x }]); setEdit(null); }} onCancel={() => setEdit(null)} onDelete={() => { void save([], [e.id]); setOpen(null); }} />
-              ) : (
-                <div className="event-open">
-                  {(e.blocks ?? []).length > 0 ? <Blocks e={e} /> : e.plan && <p>{e.plan}</p>}
-                  {e.coachNote && <p className="coach-note">{e.coachNote}</p>}
-                  <div className="row">
-                    {e.kind !== 'date' && me && <CantToggle e={e} me={me} cant={cant} save={save} />}
-                    <button className="btn" onClick={() => setEdit(e.id)}>Edit</button>
-                  </div>
-                  {store.changedBy(e.id) && <p className="hint">Last change: {store.changedBy(e.id)}</p>}
-                </div>
-              ))}
-            </section>
-          ))}
+          <p className="hint">Tap a day for the full plan.</p>
+          <ul className="day-list">
+            {days.map(({ d, list }) => {
+              const out = coaches.filter((c) => list.some((e) => e.kind !== 'date' && !canBe(e).includes(c)));
+              const names = [...new Set(list.map((e) => (e.kind === 'open' || e.kind === 'practice' ? e.title.replace(/ \d$/, '') : e.title)))];
+              return (
+                <li key={d} className={`day k-${list.some((e) => e.kind === 'game') ? 'game' : list[0].kind}`}>
+                  <button className="day-tap" aria-expanded={openDay === d} onClick={() => { setOpenDay(openDay === d ? null : d); setEdit(null); }}>
+                    <span className="day-date">{fmt(d, { weekday: 'short' })}<strong>{Number(d.slice(8))}</strong></span>
+                    <span className="day-main">
+                      <strong>{names.join(', ')}</strong>
+                      {list.map((e) => timeLine(e)).filter(Boolean).map((t, i) => <span key={i}>{t}</span>)}
+                      {out.length > 0 && <span className="who-out">Out: {out.join(', ')}</span>}
+                    </span>
+                  </button>
+                  {openDay === d && list.map((e) => (edit === e.id ? (
+                    <EventForm key={e.id} e={e} coaches={coaches} onSave={(x) => { void save([{ id: x.id, kind: 'event', data: x }]); setEdit(null); }} onCancel={() => setEdit(null)} onDelete={() => { void save([], [e.id]); setEdit(null); }} />
+                  ) : (
+                    <div key={e.id} className="event-open">
+                      {list.length > 1 && <h3>{e.title}{timeLine(e) && `, ${timeLine(e)}`}</h3>}
+                      {(e.place || e.level !== 'All') && <p className="hint">{[e.level !== 'All' && e.level, e.place].filter(Boolean).join(' \u00b7 ')}</p>}
+                      {e.kind === 'open' && <p className="rule-line">{e.groupMin ? `Teach the group for ${e.groupMin} minutes. The rest, watch only.` : 'Watch only. No group teaching.'}</p>}
+                      {(e.blocks ?? []).length > 0 ? <Blocks e={e} /> : e.plan && <p>{e.plan}</p>}
+                      {e.kind !== 'date' && <Who e={e} can={canBe(e)} all={coaches} />}
+                      {e.coachNote && <p className="coach-note">{e.coachNote}</p>}
+                      <div className="row">
+                        {e.kind !== 'date' && me && <CantToggle e={e} me={me} cant={cant} save={save} />}
+                        <button className="btn" onClick={() => setEdit(e.id)}>Edit</button>
+                      </div>
+                      {store.changedBy(e.id) && <p className="hint">Last change: {store.changedBy(e.id)}</p>}
+                    </div>
+                  )))}
+                </li>
+              );
+            })}
+          </ul>
+          {!days.length && <p className="hint">Nothing this month.</p>}
           {adding ? (
-            <section className="panel"><EventForm e={adding} coaches={coaches} onSave={(x) => { void save([{ id: x.id, kind: 'event', data: x }]); setWeek(weekOf(x.date)); setAdding(null); }} onCancel={() => setAdding(null)} /></section>
+            <section className="panel"><EventForm e={adding} coaches={coaches} onSave={(x) => { void save([{ id: x.id, kind: 'event', data: x }]); setMonth(x.date.slice(0, 7)); setOpenDay(x.date); setAdding(null); }} onCancel={() => setAdding(null)} /></section>
           ) : (
             <button className="btn big" onClick={() => {
-              const d = plusDays(week, 1);
+              const d = today.startsWith(month) ? today : month === SEASON_START.slice(0, 7) ? SEASON_START : `${month}-01`;
               setAdding({ id: newId(), date: d, start: '', end: '', kind: d < FIRST_PRACTICE ? 'open' : 'practice', title: d < FIRST_PRACTICE ? 'Throwing session' : 'Practice', place: settings.place, level: 'All', plan: '', coachNote: '', groupMin: 0, blocks: [], built: false, updatedAt: '' });
             }}>Add a day</button>
           )}
 
-          {(found.length > 0 || nobody.length > 0) && (
-            <section className="panel">
-              <h2>To sort out</h2>
+          {todo > 0 && (
+            <details className="panel block">
+              <summary><h2>{todo} {todo === 1 ? 'thing' : 'things'} to sort out</h2></summary>
               <ul className="check-list">
                 {nobody.length > 0 && <li className="fix">No coach can be there: {[...new Set(nobody.map((e) => fmt(e.date, { month: 'short', day: 'numeric' })))].join(', ')}.</li>}
                 {found.map((c) => <li key={c.text} className={c.level}>{c.text}</li>)}
               </ul>
-            </section>
+            </details>
           )}
           <Sharing store={store} today={today} getClient={getClient} />
           <Builder store={store} today={today} />
@@ -90,55 +101,52 @@ export function SchedulePlanner({ store, today, getClient }: { store: ScheduleSt
   );
 }
 
-/** What the rules allow, in plain words, always at the top. */
-function Allowed({ events, settings, today, onUsed }: { events: SchedEvent[]; settings: BuildSettings; today: string; onUsed: (n: number | null) => void }) {
-  const [season, setSeason] = useState(today >= FIRST_PRACTICE);
+const MONTHS = ['2027-01', '2027-02', '2027-03', '2027-04', '2027-05'];
+
+/** The limits in three plain lines. Everything else is one tap away. */
+function Allowed({ month, events, settings, onUsed }: { month: string; events: SchedEvent[]; settings: BuildSettings; onUsed: (n: number | null) => void }) {
+  const season = month > FIRST_PRACTICE.slice(0, 7);
   const planned = plannedGroupMin(events);
   const used = (settings.usedHours ?? 0) * 60;
   const left = GROUP_CAP_MIN - used - planned;
-  const pct = (n: number) => Math.min(100, Math.max(0, (n / GROUP_CAP_MIN) * 100));
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <section className="panel allowed">
-      <h2>What we&rsquo;re allowed</h2>
-      <div className="chips">
-        <button className={`chip ${!season ? 'on' : ''}`} aria-pressed={!season} onClick={() => setSeason(false)}>Now to Feb 25</button>
-        <button className={`chip ${season ? 'on' : ''}`} aria-pressed={season} onClick={() => setSeason(true)}>From Feb 26</button>
-      </div>
+      <h2>What we&rsquo;re allowed {season ? 'in season' : 'before Feb 26'}</h2>
       {!season ? (
         <>
-          <p className="big-line"><strong>10 hours</strong> of teaching the group, for the whole school year</p>
-          <div className="hours-bar" role="img" aria-label={`${hours(used)} hours used, ${hours(planned)} planned, 10 allowed`}>
-            <span className="hb-used" style={{ width: `${pct(used)}%` }} />
-            <span className={`hb-plan ${left < 0 ? 'over' : ''}`} style={{ width: `${Math.min(100 - pct(used), pct(planned))}%` }} />
-          </div>
-          <div className="hours-row">
-            <label>Used since August<input type="number" inputMode="decimal" min="0" step="0.5" value={draft ?? settings.usedHours ?? ''} onChange={(e) => setDraft(e.target.value)} onBlur={() => { if (draft !== null) { onUsed(draft === '' ? null : Math.max(0, Number(draft))); setDraft(null); } }} /></label>
-            <div><strong>{hours(planned)}</strong><span>planned</span></div>
-            <div className={left < 0 ? 'miss' : ''}><strong>{settings.usedHours === null ? '?' : hours(Math.abs(left))}</strong><span>{left < 0 ? 'hours over' : 'left'}</span></div>
-          </div>
-          <ul className="rules">
-            <li className="yes"><strong>Two players at a time:</strong> coach them as much as you want.</li>
-            <li className="yes"><strong>Open throwing, any number:</strong> coaches supervise only.</li>
-            <li className="no">Teaching or running drills in open throwing with more than two, unless it comes out of the 10 hours.</li>
-            <li className="no">Required attendance, invite-only sessions, or scrimmages against other schools.</li>
-            <li className="must">Your AD OKs every session first, and it is announced to the whole school.</li>
+          <ul className="limits">
+            <li><strong>Whole group:</strong> teach 10 hours total this school year.{planned > 0 && ` ${hours(planned)} planned.`}{settings.usedHours !== null && <strong className={left < 0 ? 'miss' : ''}> {hours(Math.abs(left))} {left < 0 ? 'over.' : 'left.'}</strong>}</li>
+            <li><strong>One or two players:</strong> teach as much as you want.</li>
+            <li><strong>Everything else:</strong> players throw, coaches watch.</li>
           </ul>
+          <label className="used">Group hours already used since August<input type="number" inputMode="decimal" min="0" step="0.5" value={draft ?? settings.usedHours ?? ''} onChange={(e) => setDraft(e.target.value)} onBlur={() => { if (draft !== null) { onUsed(draft === '' ? null : Math.max(0, Number(draft))); setDraft(null); } }} /></label>
         </>
       ) : (
-        <>
-          <p className="big-line"><strong>3 hours</strong> of practice a day, Monday to Saturday</p>
+        <ul className="limits">
+          <li><strong>Practice:</strong> up to 3 hours a day. No Sundays.</li>
+          <li><strong>Before his first game:</strong> each player needs 10 practice days. Only 6 count in a week.</li>
+          <li><strong>Days school is closed:</strong> your AD and the district must OK it.</li>
+        </ul>
+      )}
+      <details className="more-rules">
+        <summary>All the rules</summary>
+        {!season ? (
+          <ul className="rules">
+            <li className="must">Your AD OKs every session first, and it is announced to the whole school.</li>
+            <li className="no">Teaching or running drills with more than two players, unless it comes out of the 10 hours.</li>
+            <li className="no">Required attendance, invite-only sessions, or scrimmages against other schools.</li>
+            <li className="yes">From Feb 26: full team practice, up to 3 hours a day, no Sundays.</li>
+          </ul>
+        ) : (
           <ul className="rules">
             <li className="yes">Full team coaching and required practice. First practice Feb 26, first game Mar 10.</li>
-            <li className="no">Sunday practice.</li>
             <li className="no">Pitching three days in a row.</li>
-            <li className="must">Each player needs 10 practice days before his first game, and only 6 count in a week.</li>
-            <li className="must">Days school is closed need an OK from your AD and the district.</li>
             <li className="must">Varsity rest to Apr 1: 29 to 49 pitches 1 day, 50 to 70 two days, 71 to 88 three days. JV and freshman: 29 to 49 two days, 50 to 70 three days.</li>
           </ul>
-        </>
-      )}
-      <p className="hint">IDHSAA 2026-27 rules 8-12-2 and 17, 2027 pitch count rules, and West Ada&rsquo;s 2023 athletics handbook.</p>
+        )}
+        <p className="hint">IDHSAA 2026-27 rules 8-12-2 and 17, 2027 pitch count rules, and West Ada&rsquo;s 2023 athletics handbook.</p>
+      </details>
     </section>
   );
 }
@@ -190,7 +198,7 @@ function CantToggle({ e, me, cant, save }: { e: SchedEvent; me: string; cant: Ca
   return <button className="btn" aria-pressed={no} onClick={() => void (no ? save([], [id]) : save([{ id, kind: 'cant', data: { event: e.id, who: me } }]))}>{no ? 'I can make it' : 'I can\u2019t make it'}</button>;
 }
 
-const MODE: Record<Block['mode'], string> = { teach: 'Teach the group', open: 'Supervise only', team: '' };
+const MODE: Record<Block['mode'], string> = { teach: 'Teach', open: 'Watch only', team: '' };
 
 function Blocks({ e }: { e: SchedEvent }) {
   let t = minutesOf(e.start);
@@ -271,8 +279,8 @@ function Sharing({ store, today, getClient }: { store: ScheduleStore; today: str
     } catch { /* share sheet closed */ }
   }
   return (
-    <section className="panel">
-      <h2>Players&rsquo; phones</h2>
+    <details className="panel block">
+      <summary><h2>Players&rsquo; phones</h2><span className="hint">{settings.live ? 'Players see the schedule' : 'Only coaches see it now'}</span></summary>
       <p className="hint">{settings.live ? 'Players see this schedule, and changes show up on their own.' : 'Only coaches see this now.'} Coach notes and who is teaching stay with coaches.</p>
       <div className="row">
         <button className={`btn ${settings.live ? '' : 'primary'}`} onClick={async () => {
@@ -283,7 +291,7 @@ function Sharing({ store, today, getClient }: { store: ScheduleStore; today: str
         <button className="btn" onClick={text}>Send as text</button>
       </div>
       {msg && <p className="ok" role="status">{msg}</p>}
-    </section>
+    </details>
   );
 }
 
