@@ -2,8 +2,8 @@
 import { useState } from 'react';
 import { db } from '../db';
 import type { Athlete, TrackId } from '../types';
-import { BASIS, TRACKS, dayLine, leadFor, saveTrack, secondAllowed, trackLabel, type Step, type Suggestion } from '../lib/track';
-import { ROLE_LABEL, type PlanDay, type Role } from '../plan/cycle';
+import { BASIS, STEPS, TRACKS, dayLine, leadFor, saveTrack, secondAllowed, trackLabel, weekCounts, type Suggestion, type WeekCounts } from '../lib/track';
+import type { Role } from '../plan/cycle';
 
 export function TrackPanel({ a, s, today }: { a: Athlete; s: Suggestion | undefined; today: string }) {
   const [open, setOpen] = useState(false);
@@ -41,29 +41,34 @@ export function TrackPanel({ a, s, today }: { a: Athlete; s: Suggestion | undefi
   );
 }
 
-/** What the focus changes in his week, and what it rests on. */
-export function TrackWeek({ track, days, step }: { track: NonNullable<Athlete['track']>; days: PlanDay[]; step: Step | null }) {
-  const roles: Role[] = ['bullpen', 'strength', 'recover', 'prep'];
-  const ids = [track.main, ...(track.second ? [track.second] : [])];
+const SQUARES: Array<[string, (c: WeekCounts) => number, string]> = [
+  ['Velocity', (c) => c.types.velo, 'velo'], ['Skill', (c) => c.types.skill, 'skill'], ['Recovery', (c) => c.types.recovery, 'recovery'], ['Off', (c) => c.types.off, 'off'],
+  ['Arm care', (c) => c.armCare, 'body'], ['Strength', (c) => c.strength, 'body'], ['Conditioning', (c) => c.conditioning, 'body'], ['Mobility', (c) => c.mobility, 'body'],
+];
+const DAY_ROWS: Array<[Role, string]> = [['bullpen', 'Bullpen'], ['strength', 'Lift'], ['prep', 'Day before']];
+
+/** One focus on one screen: its three steps, its week, and what it rests on. */
+export function TrackGuide({ main, second = null }: { main: TrackId; second?: TrackId | null }) {
+  const t = { main, second };
+  const c = weekCounts(t);
   return (
-    <>
-      <table className="table">
-        <tbody>
-          {roles.filter((r) => days.some((d) => d.role === r)).map((r) => {
-            const lead = leadFor(track, r);
-            return <tr key={r}><td><strong>{ROLE_LABEL[r]}</strong><br /><span className="hint">{days.filter((d) => d.role === r).length} of {days.length} days</span></td><td>{dayLine(lead, r, step)}{lead !== track.main && <span className="hint"> ({trackLabel(lead)})</span>}</td></tr>;
-          })}
-        </tbody>
-      </table>
-      {ids.map((id) => (
-        <div key={id}>
-          {ids.length > 1 && <h3>{trackLabel(id)}</h3>}
-          <p><strong>Studies:</strong> {BASIS[id].evidence}</p>
-          <p><strong>Coaching theory:</strong> {BASIS[id].theory}</p>
-          <p><strong>Drills that fit:</strong> {BASIS[id].drills}</p>
-        </div>
-      ))}
-      <p className="hint">Adds no throws. Focus work shows only on days his arm feels good.</p>
-    </>
+    <div className="guide">
+      <ol className="guide-steps">{STEPS[main].map(([title, text]) => <li key={title}><strong>{title}</strong><p>{text}</p></li>)}</ol>
+      <h3>His week</h3>
+      <ul className="squares">
+        {SQUARES.map(([label, n, kind], i) => (
+          <li key={label} className={i === 4 ? 'gap' : ''}><span>{label}</span><span className="sq-row" aria-hidden="true">{Array.from({ length: 7 }, (_, k) => <i key={k} className={k < n(c) ? `on ${kind}` : ''} />)}</span><strong>{n(c)}<span className="hint"> a week</span></strong></li>
+        ))}
+      </ul>
+      <p className="hint">A full week with Wednesday and Saturday bullpens. Throwing starts at 4 days and reaches 6 as his ramp climbs.{main !== 'arm' && ' Velocity days stay at ramp effort until he reaches 100%.'}</p>
+      <h3>What he is told</h3>
+      <table className="table"><tbody>{DAY_ROWS.map(([r, label]) => <tr key={r}><td><strong>{label}</strong></td><td>{dayLine(leadFor(t, r), r, { pct: 100, week: 8 })}</td></tr>)}</tbody></table>
+      <details className="ramp-more">
+        <summary>What it rests on</summary>
+        <p><strong>Studies:</strong> {BASIS[main].evidence}</p>
+        <p><strong>Coaching theory:</strong> {BASIS[main].theory}</p>
+        <p><strong>Drills that fit:</strong> {BASIS[main].drills}</p>
+      </details>
+    </div>
   );
 }

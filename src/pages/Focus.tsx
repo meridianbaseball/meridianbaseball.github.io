@@ -2,8 +2,10 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, displayName } from '../db';
 import { boiseDate } from '../lib/bullpen';
+import { useState } from 'react';
+import { TrackGuide } from '../components/TrackPanel';
 import { TRACKS, saveTrack, suggestAll, trackLabel, type Suggestion } from '../lib/track';
-import type { Athlete } from '../types';
+import type { Athlete, TrackId } from '../types';
 
 export function FocusPage() {
   const today = boiseDate();
@@ -31,7 +33,20 @@ export function FocusPage() {
           <ul className="track-list">{g.map((a) => <Row key={a.id} a={a} s={s.get(a.id)} wait={waiting(a)} today={today} />)}</ul>
         </section>
       ))}
+      <Guides />
     </div>
+  );
+}
+
+/** The four plans side by side, one tab each. */
+function Guides() {
+  const [id, setId] = useState<TrackId>('velo');
+  return (
+    <section className="panel" aria-label="How each focus works">
+      <h2>How each focus works</h2>
+      <div className="chips">{TRACKS.map((t) => <button key={t.id} className={`chip ${t.id === id ? 'on' : ''}`} aria-pressed={t.id === id} onClick={() => setId(t.id)}>{t.label}</button>)}</div>
+      <TrackGuide main={id} />
+    </section>
   );
 }
 
