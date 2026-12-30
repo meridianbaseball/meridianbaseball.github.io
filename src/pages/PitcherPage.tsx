@@ -1,7 +1,7 @@
 // One pitcher, at a glance: his week (the same plan his app shows), his strength goals, then his records.
 // Editing his details is one tap away. Nothing here is a clearance; pain and holds always come first.
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { db, displayName } from '../db';
 import { Photo, navigate } from '../components/common';
 import { BullpenHistory } from '../components/BullpenHistory';
@@ -17,21 +17,61 @@ import { shortName } from '../lib/sync';
 import { ROLE_LABEL, planForRole, schedule } from '../plan/cycle';
 import { feelFromCheckIn, type Feel } from '../plan/plans';
 import { PlanView } from '../plan/PlanPage';
+import { armHealth } from '../lib/armHealth';
+import { best } from '../lib/testDay';
+import { ensureCoach, playerAppOn } from '../lib/playerApp';
+import { logs, type ArmCareLog } from '../lib/logs';
+import { addDays } from '../plan/cycle';
+
+const FASTBALL = /^(FB|Fastball|4-seam|2-seam)$/i;
+/** Pitcher-seasons with every input before Meridian's own formula is fit (strength doc, "Building Meridian's own line"). */
+export const LINE_NEEDS = 40;
+
+/** What he ticked off in the player app, the last 7 days. Empty when the coach login is off or he has no login. */
+function useDoneDays(athleteId: string, today: string): ArmCareLog[] | null {
+  const [rows, setRows] = useState<ArmCareLog[] | null>(null);
+  useEffect(() => {
+    if (!playerAppOn()) return;
+    let live = true;
+    void (async () => {
+      try {
+        const sb = await ensureCoach();
+        const { data } = await sb.from('players').select('id').eq('local_id', athleteId).maybeSingle();
+        if (!data || !live) return;
+        const r = await logs(sb).armCare([(data as { id: string }).id], addDays(today, -6));
+        if (live) setRows(r);
+      } catch { /* leave it out */ }
+    })();
+    return () => { live = false; };
+  }, [athleteId, today]);
+  return rows;
+}
 
 export function PitcherPage({ id }: { id: string }) {
   const today = boiseDate();
   const events = useCoachEvents();
+  const doneDays = useDoneDays(id, today);
   const [pick, setPick] = useState(0);
   const data = useLiveQuery(async () => {
     const a = await db.athletes.get(id);
     if (!a) return null;
-    const [sessions, checkins, concerns, tests, depth] = await Promise.all([
+    const [sessions, checkins, concerns, tests, depth, pitches, allTests, allPitches] = await Promise.all([
       db.sessions.where('athleteId').equals(id).toArray(),
       db.checkins.where('athleteId').equals(id).toArray(),
       db.concerns.where('athleteId').equals(id).toArray(),
       db.tests.where('athleteId').equals(id).toArray(),
       db.depth.get('main'),
+      db.pitches.where('athleteId').equals(id).toArray(),
+      db.tests.toArray(),
+      db.pitches.filter((x) => typeof x.mph === 'number' && FASTBALL.test(x.pitchType ?? '')).toArray(),
     ]);
+    const health = armHealth(checkins, concerns, today);
+    const lastTest = (k: 'weightLb' | 'jump' | 'mb') => tests.filter((t) => (k === 'weightLb' ? t.weightLb : best(k === 'jump' ? t.jumpIn : t.mbThrowSide) !== null)).sort((x, y) => y.date.localeCompare(x.date))[0] ?? null;
+    const topFb = pitches.filter((x) => typeof x.mph === 'number' && FASTBALL.test(x.pitchType ?? '')).reduce((m, x) => Math.max(m, x.mph as number), 0) || null;
+    const wTest = lastTest('weightLb'); const jTest = lastTest('jump'); const mTest = lastTest('mb');
+    const inputs = { weight: wTest?.weightLb ?? null, jump: jTest ? best(jTest.jumpIn) : null, mb: mTest ? best(mTest.mbThrowSide) : null, mbLb: mTest?.ballLb ?? null, topFb };
+    const withFb = new Set(allPitches.map((x) => x.athleteId));
+    const complete = new Set(allTests.filter((t) => t.weightLb && best(t.jumpIn) !== null && best(t.mbThrowSide) !== null && withFb.has(t.athleteId)).map((t) => t.athleteId)).size;
     const lastBullpen = sessions.map((s) => s.date).filter((d) => d < today).sort().pop() ?? null;
     const todays = checkins.filter((c) => c.date === today && c.timing !== 'after').sort((x, y) => x.at.localeCompare(y.at)).pop() ?? null;
     const hold = concerns.some((c) => c.blocking && !c.resolvedAt);
@@ -40,12 +80,12 @@ export function PitcherPage({ id }: { id: string }) {
     const weighed = tests.filter((t) => t.weightLb).sort((x, y) => y.date.localeCompare(x.date))[0] ?? null;
     const arm = checkins.filter((c) => typeof c.armScale === 'number' || c.flag).sort((x, y) => y.at.localeCompare(x.at));
     const ready = await loadOne(a, today, depth);
-    return { a, lastBullpen, todays, hold, feel, weighed, arm, ready };
+    return { a, lastBullpen, todays, hold, feel, weighed, arm, ready, health, inputs, complete };
   }, [id, today]);
 
   if (data === undefined) return <p className="hint">Loading.</p>;
   if (data === null) return <p className="empty">Pitcher not found. <a href="#/roster">Back to roster</a></p>;
-  const { a, lastBullpen, todays, hold, feel, weighed, arm, ready } = data;
+  const { a, lastBullpen, todays, hold, feel, weighed, arm, ready, health, inputs, complete } = data;
   const dates = throwDates(events);
   const turns = turnsFor(events, shortName(a));
   const days = schedule(today, lastBullpen, undefined, 7, dates);
@@ -94,6 +134,32 @@ export function PitcherPage({ id }: { id: string }) {
         <PlanView plan={plan} feel={dayFeel} day={null} onReset={() => setPick(0)} resetLabel="Back to today" hideReset quiet />
       </section>
 
+      {doneDays && (
+        <section className="panel">
+          <h2>Did he do it?</h2>
+          <ol className="done-week">
+            {Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).map((d) => {
+              const r = doneDays.find((x) => x.day === d);
+              const mark = !r ? '' : r.done === 'all' ? '\u2713' : r.done === 'some' ? '\u00bd' : '\u2013';
+              return <li key={d} className={`done-${r?.done ?? 'blank'}`}><span className="hint">{new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'narrow' })}</span><strong>{mark}</strong></li>;
+            })}
+          </ol>
+          <p className="hint">From his app, last 7 days: {doneDays.filter((x) => x.done === 'all').length} all done, {doneDays.filter((x) => x.done === 'some').length} part done, {7 - doneDays.length} not logged.</p>
+        </section>
+      )}
+
+      <section className={`panel private arm-health arm-${health.status}`}>
+        <h2>Arm health</h2>
+        <p className="big-line"><strong>{health.todo}</strong></p>
+        <p className="hint">
+          {health.latest ? `Last check-in ${prettyDate(health.latest.date)}: ${health.latest.flag === 'pain' ? 'pain' : health.latest.flag === 'restriction' ? 'restriction' : `${health.latest.scale ?? '\u2013'} of 10`}. ` : ''}
+          {health.usual !== null ? `His usual: ${health.usual}. ` : ''}
+          {health.avg7 !== null ? `Last 7 days: average ${health.avg7} over ${health.checkins7} check-in day${health.checkins7 === 1 ? '' : 's'}. ` : ''}
+          {health.areas.length ? `Where, last 2 weeks: ${health.areas.map(([x, n]) => `${x} ${n}`).join(', ')}.` : ''}
+        </p>
+        <p className="hint">His own 0 to 10, against himself. Draft rules for the athletic trainer to approve; never a clearance or a diagnosis.</p>
+      </section>
+
       <section className="panel private">
         <h2>Strength goals</h2>
         {weighed?.weightLb ? (
@@ -137,10 +203,26 @@ export function PitcherPage({ id }: { id: string }) {
       <TestHistory athleteId={id} />
 
       {!a.staff && (
+        <section className="panel expected-velo">
+          <h2>Expected velocity</h2>
+          <p><strong>Not shown yet.</strong> It comes from Meridian&rsquo;s own formula, fit on our pitchers once about {LINE_NEEDS} pitcher records have every input. {complete} of {LINE_NEEDS} so far.</p>
+          <table className="table">
+            <tbody>
+              <tr><td>Body weight</td><td>{inputs.weight ? `${inputs.weight} lb` : 'Not yet'}</td></tr>
+              <tr><td>Broad jump</td><td>{inputs.jump !== null ? `${inputs.jump} in` : 'Not yet'}</td></tr>
+              <tr><td>Med ball, throwing side</td><td>{inputs.mb !== null ? `${inputs.mb} mph${inputs.mbLb ? `, ${inputs.mbLb} lb ball` : ''}` : 'Not yet'}</td></tr>
+              <tr><td>Top fastball, radar</td><td>{inputs.topFb ? `${inputs.topFb} mph` : 'Not yet'}</td></tr>
+            </tbody>
+          </table>
+          <p className="hint">Test day fills the first three; charted bullpens with the radar fill the last.</p>
+        </section>
+      )}
+
+      {!a.staff && (
         <section className="panel">
           <h2>Game readiness <span className={`rstate ${r.state}`}>{r.headline}</span></h2>
           <ReadinessBar r={r} team={ready.team} />
-          <p>Built to <strong>{r.built}</strong> of {r.target} pitches.{r.next ? ` Next outing: ${r.next.pitches} pitches, ${prettyDate(r.next.date)} at the earliest.` : ''}</p>
+          <p>Built to <strong>{r.built}</strong> of {r.target} pitches{r.assumed ? ' (assumed: two 20-pitch bullpens a week)' : ''}.{r.next ? ` Next outing: ${r.next.pitches} pitches, ${prettyDate(r.next.date)} at the earliest.` : ''}</p>
           <p><a href={`#/readiness/${encodeURIComponent(id)}`}>Details and add throwing</a></p>
         </section>
       )}

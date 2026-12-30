@@ -83,7 +83,19 @@ export interface ReadinessInput {
   checkins: CheckIn[];
   concerns: Concern[];
   intakes: IntakeRecord[];
+  /** The staff's starting point when nothing is recorded yet (see OFFSEASON_BASE). */
+  assume?: Baseline | null;
 }
+
+/** What the staff assumes about a pitcher with no recorded outings in the last two weeks. */
+export interface Baseline { pitches: number; perWeek: number; effort: number; weekdays: number[] }
+
+/**
+ * RJ, Dec 30 2026: everyone is already at two 20-pitch bullpens a week at about 80%, throwing regularly, arms in
+ * fine shape from summer. Used only when he has nothing recorded in the last 14 days; real records replace it.
+ * Pain, holds and open concerns still stop everything.
+ */
+export const OFFSEASON_BASE: Baseline = { pitches: 20, perWeek: 2, effort: 80, weekdays: [3, 6] };
 
 export type ReadinessState = 'stopped' | 'catch-play' | 'building' | 'holding' | 'full';
 
@@ -97,6 +109,8 @@ export interface Readiness {
   reasons: string[];
   built: number; // most pitches in one day in the last 14 days (measured or entered)
   builtDate: string | null;
+  /** True when built comes from the staff's assumed starting point, not a record. */
+  assumed?: boolean;
   target: number; // full game length for his level
   legalToday: number;
   throwingDays7: number; // days with any recorded throw in the last 7
@@ -141,14 +155,27 @@ export function readiness(input: ReadinessInput): Readiness {
   let builtDate: string | null = null;
   for (const [d, n] of recent) if (n > built || (n === built && builtDate && d > builtDate)) { built = n; builtDate = d; }
   const allDays = [...byDay.keys()].filter((d) => d <= today).sort();
-  const lastOuting = allDays.length ? allDays[allDays.length - 1] : null;
+  const lastRecorded = allDays.length ? allDays[allDays.length - 1] : null;
 
   const throwDays = new Set<string>();
   for (const d of byDay.keys()) throwDays.add(d);
   for (const o of other) throwDays.add(o.date);
-  const throwingDays7 = [...throwDays].filter((d) => d <= today && daysFrom(d, today) < 7).length;
+  let throwingDays7 = [...throwDays].filter((d) => d <= today && daysFrom(d, today) < 7).length;
+  let lastOuting = lastRecorded;
+  let assumed = false;
+  if (input.assume && built === 0) {
+    // His last assumed bullpen: the most recent usual bullpen weekday before today.
+    for (let i = 1; i <= 7; i++) {
+      const d = addDays(today, -i);
+      if (input.assume.weekdays.includes(new Date(d + 'T12:00:00Z').getUTCDay())) { builtDate = d; break; }
+    }
+    built = input.assume.pitches;
+    lastOuting = builtDate;
+    throwingDays7 = Math.max(throwingDays7, 3);
+    assumed = true;
+  }
 
-  const base = { built, builtDate, target, legalToday: legalMax(team, today), throwingDays7, lastOuting };
+  const base = { built, builtDate, assumed, target, legalToday: legalMax(team, today), throwingDays7, lastOuting };
 
   // Pain, a restriction or an open concern stops the build. Nothing here lowers a number instead.
   const blocking = concerns.some((c) => c.blocking && !c.resolvedAt);
@@ -162,6 +189,7 @@ export function readiness(input: ReadinessInput): Readiness {
   }
 
   const reasons: string[] = [];
+  if (assumed) reasons.push(`Starting point: two ${input.assume!.pitches}-pitch bullpens a week at about ${input.assume!.effort}%, as the staff set. Charted bullpens replace it.`);
   let hold = false;
   const latest = [...checkins].filter((c) => typeof c.armScale === 'number').sort((a, b) => a.at.localeCompare(b.at)).pop();
   const usual = latest ? usualArm(checkins, latest.date) : null;

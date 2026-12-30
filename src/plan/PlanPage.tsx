@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { client, player, type BullpenSummary, type RemoteCheckin, type RemotePlayer } from '../lib/playerApp';
 import { logs } from '../lib/logs';
 import { AREAS, DAYS, FEELS, PLAN_STATUS, feelFromCheckIn, planFor, type DayKind, type Feel, type Plan } from './plans';
-import { ROLE_LABEL, addDays, carryFromYesterday, daysFromGamePlan, freshGamePlan, planForRole, schedule, snapRoad, snapToThrowDay, withCarry, type GamePlanDays } from './cycle';
+import { ROLE_LABEL, addDays, carryFromYesterday, daysFromGamePlan, freshGamePlan, planForRole, schedule, snapRoad, snapToThrowDay, withCarry, type GamePlanDays, type Role } from './cycle';
 import { LogToday, MyDrills } from './PlayerLogs';
 import { ExerciseFigure } from './figures';
 import { Brand } from '../components/Brand';
@@ -259,9 +259,17 @@ function Today({ me, sched, onOpenSchedule, onParentOk, onProfile }: { me: Remot
         </section>
       )}
       {showPlan && planFeel !== 'pain' && me.trainer_program.length === 0 && <Cycle feel={planFeel!} lastBullpen={lastBullpen} gamePlan={me.game_plan as GamePlanDays | null | undefined} playerId={me.id} dates={penDays} />}
-      <LogToday me={me} role={planFeel === 'pain' ? 'stop' : me.trainer_program.length ? 'trainer' : (daysFromGamePlan(me.game_plan as GamePlanDays | null | undefined, day) ?? schedule(day, lastBullpen, undefined, undefined, penDays))[0]?.role ?? ''} />
+      <LogToday me={me} checkedIn={!!last} {...todaysList(me, planFeel, (daysFromGamePlan(me.game_plan as GamePlanDays | null | undefined, day) ?? schedule(day, lastBullpen, undefined, undefined, penDays))[0]?.role ?? null)} />
     </>
   );
+}
+
+/** Today's list to tick off: the parts of today's plan, in order. Pain: nothing to do but tell the coach and trainer. */
+export function todaysList(me: Pick<RemotePlayer, 'trainer_program'>, feel: Feel | null, role: Role | null): { role: string; parts: string[] } {
+  if (feel === 'pain') return { role: 'stop', parts: [] };
+  if (me.trainer_program.length) return { role: 'trainer', parts: ['Athletic trainer\u2019s exercises'] };
+  if (!role) return { role: '', parts: [] };
+  return { role, parts: planForRole(feel ?? 'good', role).blocks.map((b) => b.title) };
 }
 
 /** Offseason throwing sessions on the shared schedule, so his week shows bullpens on the days the team really throws. */

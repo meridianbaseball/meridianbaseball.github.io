@@ -4,7 +4,7 @@ import { db, displayName } from '../db';
 import { Photo, navigate } from '../components/common';
 import { boiseDate, prettyDate } from '../lib/bullpen';
 import { findSpot, normalize, type DepthChart } from '../lib/depth';
-import { fullLength, legalMax, readiness, type GameTeam, type Readiness as R } from '../lib/readiness';
+import { OFFSEASON_BASE, fullLength, legalMax, readiness, type GameTeam, type Readiness as R } from '../lib/readiness';
 import type { Athlete } from '../types';
 import { snapRoad } from '../plan/cycle';
 import { throwDates, useCoachEvents } from '../lib/coachSchedule';
@@ -38,7 +38,7 @@ export async function loadOne(a: Athlete, today: string, depth: DepthChart | und
     db.intakes.where('athleteId').equals(a.id).toArray(),
   ]);
   const { team, from } = teamOf(a, depth);
-  return { athlete: a, team, teamFrom: from, r: readiness({ today, team, sessions, pitches, other, checkins, concerns, intakes }) };
+  return { athlete: a, team, teamFrom: from, r: readiness({ today, team, sessions, pitches, other, checkins, concerns, intakes, assume: OFFSEASON_BASE }) };
 }
 
 /** Built so far against full game length, with the early-season limit and the next step marked. */
@@ -149,7 +149,7 @@ export function ReadinessDetail({ id }: { id: string }) {
         <ReadinessBar r={r} team={team} />
         <table className="table rfacts">
           <tbody>
-            <tr><td>Built to</td><td><strong>{r.built}</strong> pitches{r.builtDate ? ` on ${prettyDate(r.builtDate)}` : ''} <span className="tag">counted</span></td></tr>
+            <tr><td>Built to</td><td><strong>{r.built}</strong> pitches{r.assumed ? '' : r.builtDate ? ` on ${prettyDate(r.builtDate)}` : ''} <span className="tag">{r.assumed ? 'assumed' : 'counted'}</span></td></tr>
             <tr><td>Full game</td><td>{r.target} pitches ({team}, from {teamFrom}) <span className="tag">IDHSAA limit</span></td></tr>
             <tr><td>Game limit today</td><td>{r.legalToday} pitches</td></tr>
             <tr><td>Throwing days, last 7</td><td>{r.throwingDays7} <span className="tag">recorded only</span></td></tr>

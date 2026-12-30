@@ -362,13 +362,19 @@ describe('coach phone sync', () => {
 describe('player logs and drills', () => {
   beforeEach(() => { server.session = { user: { id: 'u1' }, access_token: 't' }; });
 
-  it('logs arm care in one tap and a throwing session in a few', async () => {
+  it('ticks off each part of today\u2019s plan and logs a throwing session in a few taps', async () => {
     const user = userEvent.setup();
     server.tables.player_checkins.push({ id: 'k0', player_id: 'p1', day: today, arm_scale: 1, areas: [], flag: '', created_at: new Date().toISOString() });
     render(<PlanPage />);
-    await user.click(await screen.findByRole('button', { name: 'Did it all' }));
+    const list = await screen.findByRole('list', { name: "Today's list" });
+    const boxes = within(list).getAllByRole('checkbox');
+    expect(boxes.length).toBeGreaterThan(0);
+    await user.click(boxes[0]);
     await waitFor(() => expect(server.tables.player_armcare).toHaveLength(1));
-    expect(server.tables.player_armcare[0]).toMatchObject({ player_id: 'p1', day: today, done: 'all' });
+    expect(server.tables.player_armcare[0]).toMatchObject({ player_id: 'p1', day: today, done: boxes.length === 1 ? 'all' : 'some', total: boxes.length });
+    for (const b of within(list).getAllByRole('checkbox').slice(1)) { await user.click(b); await waitFor(() => expect(b.getAttribute('aria-checked')).toBe('true')); }
+    await waitFor(() => expect(server.tables.player_armcare[0]).toMatchObject({ done: 'all' }));
+    expect(screen.getByText(new RegExp(`${boxes.length} of ${boxes.length} done`))).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Long toss' }));
     await user.type(screen.getByLabelText('Throws'), '40');
     await user.click(screen.getByRole('button', { name: '70%' }));

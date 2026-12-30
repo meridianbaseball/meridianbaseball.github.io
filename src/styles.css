@@ -630,3 +630,17 @@ button.sched-tap { cursor: pointer; }
 .pitcher-head h1 { margin: 0; }
 .pitcher-head .hint { margin: 2px 0 0; }
 .table.goals td, .table.goals th { font-size: 0.92rem; padding: 6px 4px; }
+
+/* Today's list */
+.todo { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; }
+.todo li { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.todo-tap { all: unset; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; cursor: pointer; font-weight: 600; }
+.todo-box { width: 28px; height: 28px; border-radius: 8px; border: 2px solid var(--line, #9aa7b8); display: inline-grid; place-items: center; font-weight: 800; flex: none; }
+.todo-box.on { background: var(--gold, #ffcb05); border-color: var(--gold, #ffcb05); color: #00274c; }
+.done-week { list-style: none; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; padding: 0; margin: 8px 0; text-align: center; }
+.done-week li { display: grid; gap: 2px; padding: 6px 0; border-radius: 10px; background: rgba(0,0,0,0.04); }
+.done-week li.done-all { background: #ffcb05; color: #00274c; }
+.done-week li.done-some { background: #fff1b3; }
+.arm-health.arm-stop, .arm-health.arm-trainer { border-left: 6px solid #c0392b; }
+.arm-health.arm-easy, .arm-health.arm-light { border-left: 6px solid #e0a800; }
+.arm-health.arm-full { border-left: 6px solid #2e7d32; }

@@ -10,8 +10,8 @@ const api = () => logs(client('player'));
 const EFFORTS = [50, 60, 70, 80, 90, 100];
 const num = (s: string): number | null => (s.trim() === '' || Number.isNaN(Number(s)) ? null : Number(s));
 
-/** Under today's plan: one tap for arm care, a few taps for throwing. */
-export function LogToday({ me, role }: { me: RemotePlayer; role: string }) {
+/** Under today's plan: tick off each part as he does it, a few taps for throwing. */
+export function LogToday({ me, role, parts, checkedIn }: { me: RemotePlayer; role: string; parts: string[]; checkedIn: boolean }) {
   const day = boiseDay();
   const [care, setCare] = useState<ArmCareLog | null | undefined>(undefined);
   const [throws, setThrows] = useState<ThrowLog[]>([]);
@@ -29,6 +29,8 @@ export function LogToday({ me, role }: { me: RemotePlayer; role: string }) {
   }, [me.id, day]);
   useEffect(() => { load().catch(() => setCare(null)); }, [load]);
 
+  const doneParts = care?.parts?.length ? care.parts : care?.done === 'all' ? parts : [];
+
   async function run(f: () => Promise<void>) {
     setBusy(true);
     setError('');
@@ -37,14 +39,25 @@ export function LogToday({ me, role }: { me: RemotePlayer; role: string }) {
 
   return (
     <section className="panel log-today" aria-labelledby="log-h">
-      <h2 id="log-h">Log today</h2>
-      <p className="label">Arm care</p>
-      <div className="chips">
-        {([['all', 'Did it all'], ['some', 'Did some'], ['none', 'Not today']] as const).map(([id, label]) => (
-          <button key={id} className={`chip ${care?.done === id ? 'on' : ''}`} aria-pressed={care?.done === id} disabled={busy}
-            onClick={() => run(() => api().setArmCare({ player_id: me.id, day, role, done: id }))}>{label}</button>
-        ))}
-      </div>
+      <h2 id="log-h">Today&rsquo;s list</h2>
+      {role === 'stop' ? <p>Nothing to do today but tell your coach and the athletic trainer.</p> : (
+        <ul className="todo" aria-label="Today's list">
+          <li><span className={`todo-box ${checkedIn ? 'on' : ''}`} aria-hidden="true">{checkedIn ? '\u2713' : ''}</span> Arm check-in{checkedIn ? '' : ' (above)'}</li>
+          {parts.map((part) => {
+            const on = doneParts.includes(part);
+            return (
+              <li key={part}>
+                <button className={`todo-tap ${on ? 'on' : ''}`} role="checkbox" aria-checked={on} disabled={busy} onClick={() => {
+                  const next = on ? doneParts.filter((x) => x !== part) : [...doneParts, part];
+                  const done = next.length >= parts.length ? 'all' : next.length ? 'some' : 'none';
+                  void run(() => api().setArmCare({ player_id: me.id, day, role, done, parts: next, total: parts.length }));
+                }}><span className={`todo-box ${on ? 'on' : ''}`} aria-hidden="true">{on ? '\u2713' : ''}</span> {part}</button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {parts.length > 0 && <p className="hint">{doneParts.filter((x) => parts.includes(x)).length} of {parts.length} done. Your coach sees this.</p>}
 
       <p className="label">Throwing</p>
       {throws.length > 0 && (

@@ -8,6 +8,25 @@ import { boiseDate } from '../src/lib/bullpen';
 import { blankTest } from '../src/lib/testDay';
 import { goalsFor } from '../src/lib/strengthGoals';
 import { snapRoad, snapToThrowDay } from '../src/plan/cycle';
+import { armHealth } from '../src/lib/armHealth';
+import type { CheckIn } from '../src/types';
+
+const ck = (date: string, armScale: number | null, flag: '' | 'pain' = ''): CheckIn => ({ athleteId: 'x', date, at: `${date}T15:00:00Z`, armScale, flag, note: '' });
+
+describe('arm health', () => {
+  const t = '2027-01-10';
+  it('says what to do from his own check-ins, pain and holds first', () => {
+    expect(armHealth([], [], t).status).toBe('unknown');
+    expect(armHealth([ck('2027-01-05', 1)], [], t).todo).toMatch(/No check-in for 5 days/);
+    expect(armHealth([ck(t, 1)], [], t).status).toBe('full');
+    expect(armHealth([ck(t, 3)], [], t).status).toBe('light');
+    expect(armHealth([ck(t, 6)], [], t).status).toBe('easy');
+    expect(armHealth([ck('2027-01-09', 5), ck(t, 6)], [], t).status).toBe('trainer');
+    expect(armHealth([ck(t, null, 'pain')], [], t).status).toBe('stop');
+    expect(armHealth([ck('2027-01-01', 0), ck('2027-01-03', 0), ck('2027-01-06', 0), ck(t, 2)], [], t).todo).toMatch(/Above his usual 0/);
+    expect(armHealth([ck(t, 0)], [{ athleteId: 'x', date: t, at: t, kind: 'pain', blocking: true, note: '', sessionId: null, followUpDate: t, followUpDoneAt: null, resolvedAt: null } as never], t).status).toBe('stop');
+  });
+});
 
 describe('strength goals', () => {
   it('multiplies his body weight by each level, rounded down to 5 lb', () => {
@@ -49,6 +68,11 @@ describe('pitcher page', () => {
     expect(screen.getByText(/From his 163 lb/)).toBeTruthy();
     expect(screen.getByRole('heading', { name: /Game readiness/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Arm health' })).toBeTruthy();
+    expect(screen.getByText(/No check-ins yet/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Expected velocity' })).toBeTruthy();
+    expect(screen.getByText(/0 of 40 so far/)).toBeTruthy();
+    expect(screen.getByText(/assumed: two 20-pitch bullpens a week/)).toBeTruthy();
   });
 
   it('Edit opens his details and Save brings him back to his page', async () => {
