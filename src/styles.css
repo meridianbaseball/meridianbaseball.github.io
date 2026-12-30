@@ -533,3 +533,30 @@ details.block[open] > summary::after { content: '\2212'; }
 details.block[open] > summary { margin-bottom: 10px; }
 .nudge { border-color: var(--gold, #ffcb05); background: #fffbea; }
 .staff-photo { display: block; width: 120px; height: 120px; margin: 0 0 12px; }
+/* Schedule */
+.sched-month { margin: 18px 0; }
+.sched-day { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.sched-date { display: flex; flex-direction: column; align-items: center; font-size: 13px; color: var(--muted); }
+.sched-date strong { font-size: 22px; line-height: 1.1; color: var(--fg); }
+.sched-day.now .sched-date strong { background: var(--accent); color: var(--accent-fg); border-radius: 10px; padding: 4px 8px; }
+.sched-items { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.sched-item { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--navy); border-radius: 10px; padding: 10px 12px; }
+.sched-item.k-game { border-left-color: var(--maize); }
+.sched-item.k-open { border-left-color: #6d8fb0; }
+.sched-item.k-date { border-left-color: var(--line); }
+.sched-tap { font: inherit; color: inherit; background: none; border: 0; width: 100%; text-align: left; display: flex; flex-direction: column; gap: 2px; }
+button.sched-tap { cursor: pointer; }
+.sched-top { display: flex; justify-content: space-between; gap: 8px; }
+.sched-plan { font-size: 15px; margin-top: 2px; }
+.sched-out { margin: 0; font-size: 14px; font-weight: 600; color: var(--warn); }
+.coach-note { margin: 6px 0 0; padding-top: 6px; border-top: 1px dashed var(--line); font-size: 14px; color: var(--muted); }
+.event-form { margin-top: 10px; }
+.away-line { margin: 4px 0; }
+.next-up { width: 100%; font: inherit; color: inherit; text-align: left; display: flex; flex-direction: column; gap: 2px; cursor: pointer; border-left: 5px solid var(--maize); }
+.hours-bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--line); margin: 6px 0; }
+.hb-used { background: var(--navy); }
+.hb-plan { background: var(--maize); }
+.hb-plan.over { background: var(--miss); }
+.check-list { margin: 0; padding: 0; list-style: none; }
+.check-list li { padding: 8px 0 8px 12px; border-left: 4px solid var(--maize); margin-bottom: 8px; }
+.check-list li.fix { border-left-color: var(--miss); }

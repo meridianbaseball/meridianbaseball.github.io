@@ -16,6 +16,7 @@ import type {
   ReviewLog,
 } from './types';
 import type { DepthChart } from './lib/depth';
+import type { Away, SchedEvent } from './lib/schedule';
 import { watch } from './lib/cloud';
 
 export class LabDB extends Dexie {
@@ -34,6 +35,8 @@ export class LabDB extends Dexie {
   otherThrows!: Table<OtherThrows, number>;
   depth!: Table<DepthChart, string>;
   tests!: Table<TestDay, string>;
+  schedule!: Table<SchedEvent, string>;
+  away!: Table<Away, string>;
 
   constructor(name = 'meridian-pitching-lab') {
     super(name);
@@ -62,6 +65,11 @@ export class LabDB extends Dexie {
     // Version 4 only adds test day results.
     this.version(4).stores({
       tests: 'id, athleteId, date',
+    });
+    // Version 5 only adds the team schedule and coaches' days away.
+    this.version(5).stores({
+      schedule: 'id, date',
+      away: 'id, from',
     });
   }
 }

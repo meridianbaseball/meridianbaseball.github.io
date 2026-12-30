@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { client, player, type BullpenSummary, type RemoteCheckin, type RemotePlayer } from '../lib/playerApp';
 import { logs } from '../lib/logs';
 import { AREAS, DAYS, FEELS, PLAN_STATUS, feelFromCheckIn, planFor, type DayKind, type Feel, type Plan } from './plans';
@@ -8,6 +8,8 @@ import { ExerciseFigure } from './figures';
 import { Brand } from '../components/Brand';
 import { useTopOn } from '../components/common';
 import { shrinkPhoto } from './photo';
+import { NextUp, TeamSchedule, useTeamSchedule } from '../components/ScheduleList';
+import type { SharedSchedule } from '../lib/schedule';
 
 /** Today's date in Boise, the same calendar the coach's phone uses. */
 export function boiseDay(d: Date = new Date()): string {
@@ -156,25 +158,27 @@ function SignIn({ onDone }: { onDone: () => Promise<void> }) {
 }
 
 function PlayerHome({ me, onSignOut, onParentOk, onProfile }: { me: RemotePlayer; onSignOut: () => void; onParentOk: () => void; onProfile: () => void }) {
-  const [tab, setTab] = useState<'today' | 'drills' | 'bullpens'>('today');
+  const [tab, setTab] = useState<'today' | 'schedule' | 'drills' | 'bullpens'>('today');
+  const sched = useTeamSchedule('player');
   useTopOn(tab);
   return (
     <>
       <header className="page-head">
-        <h1>{tab === 'today' ? 'Today' : tab === 'drills' ? 'My drills' : 'My bullpens'}</h1>
+        <h1>{tab === 'today' ? 'Today' : tab === 'schedule' ? 'Schedule' : tab === 'drills' ? 'My drills' : 'My bullpens'}</h1>
         <button className="btn ghost" onClick={onSignOut}>Sign out</button>
       </header>
-      {tab === 'today' ? <Today me={me} onParentOk={onParentOk} onProfile={onProfile} /> : tab === 'drills' ? <MyDrills me={me} /> : <Bullpens me={me} />}
+      {tab === 'today' ? <Today me={me} sched={sched.data} onOpenSchedule={() => setTab('schedule')} onParentOk={onParentOk} onProfile={onProfile} /> : tab === 'schedule' ? <TeamSchedule {...sched} today={boiseDay()} /> : tab === 'drills' ? <MyDrills me={me} /> : <Bullpens me={me} />}
       <nav className="tabs" aria-label="Sections">
         <a href="#today" className={tab === 'today' ? 'on' : ''} aria-current={tab === 'today' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('today'); }}>Today</a>
-        <a href="#drills" className={tab === 'drills' ? 'on' : ''} aria-current={tab === 'drills' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('drills'); }}>My drills</a>
-        <a href="#bullpens" className={tab === 'bullpens' ? 'on' : ''} aria-current={tab === 'bullpens' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('bullpens'); }}>My bullpens</a>
+        <a href="#schedule" className={tab === 'schedule' ? 'on' : ''} aria-current={tab === 'schedule' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('schedule'); }}>Schedule</a>
+        <a href="#drills" className={tab === 'drills' ? 'on' : ''} aria-current={tab === 'drills' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('drills'); }}>Drills</a>
+        <a href="#bullpens" className={tab === 'bullpens' ? 'on' : ''} aria-current={tab === 'bullpens' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('bullpens'); }}>Bullpens</a>
       </nav>
     </>
   );
 }
 
-function Today({ me, onParentOk, onProfile }: { me: RemotePlayer; onParentOk: () => void; onProfile: () => void }) {
+function Today({ me, sched, onOpenSchedule, onParentOk, onProfile }: { me: RemotePlayer; sched: SharedSchedule | null; onOpenSchedule: () => void; onParentOk: () => void; onProfile: () => void }) {
   const day = boiseDay();
   const [todays, setTodays] = useState<RemoteCheckin[] | null>(me.arm_permission ? null : []);
   const [again, setAgain] = useState(false);
@@ -194,8 +198,11 @@ function Today({ me, onParentOk, onProfile }: { me: RemotePlayer; onParentOk: ()
   const planFeel: Feel | null = me.arm_permission ? (last && !again ? feel : null) : askedFeel;
   const showPlan = planFeel !== null;
 
+  const penDays = useMemo(() => throwingDates(sched), [sched]);
+
   return (
     <>
+      <NextUp data={sched} today={day} onOpen={onOpenSchedule} />
       {me.focus.length > 0 && (
         <section className="panel focus">
           <h2>Your focus</h2>
@@ -244,10 +251,16 @@ function Today({ me, onParentOk, onProfile }: { me: RemotePlayer; onParentOk: ()
           <p className="hint">Do this in place of the regular arm care until the athletic trainer says you&rsquo;re done. If anything hurts, stop and tell them.</p>
         </section>
       )}
-      {showPlan && planFeel !== 'pain' && me.trainer_program.length === 0 && <Cycle feel={planFeel!} lastBullpen={lastBullpen} gamePlan={me.game_plan as GamePlanDays | null | undefined} playerId={me.id} />}
-      <LogToday me={me} role={planFeel === 'pain' ? 'stop' : me.trainer_program.length ? 'trainer' : (daysFromGamePlan(me.game_plan as GamePlanDays | null | undefined, day) ?? schedule(day, lastBullpen))[0]?.role ?? ''} />
+      {showPlan && planFeel !== 'pain' && me.trainer_program.length === 0 && <Cycle feel={planFeel!} lastBullpen={lastBullpen} gamePlan={me.game_plan as GamePlanDays | null | undefined} playerId={me.id} dates={penDays} />}
+      <LogToday me={me} role={planFeel === 'pain' ? 'stop' : me.trainer_program.length ? 'trainer' : (daysFromGamePlan(me.game_plan as GamePlanDays | null | undefined, day) ?? schedule(day, lastBullpen, undefined, undefined, penDays))[0]?.role ?? ''} />
     </>
   );
+}
+
+/** Offseason throwing sessions on the shared schedule, so his week shows bullpens on the days the team really throws. */
+export function throwingDates(s: SharedSchedule | null): Set<string> | null {
+  const d = new Set((s?.events ?? []).filter((e) => e.kind === 'open' && /bullpen/i.test(e.plan)).map((e) => e.date));
+  return d.size ? d : null;
 }
 
 export function CheckIn({ lastScale, onSave }: { lastScale: number | null; onSave: (c: { arm_scale: number | null; areas: string[]; flag: '' | 'pain' | 'restriction' }) => Promise<void> }) {
@@ -366,10 +379,10 @@ function RoadToGame({ gp }: { gp: GamePlanDays & { built?: number; target?: numb
   );
 }
 
-export function Cycle({ feel, lastBullpen, gamePlan, playerId }: { feel: Feel; lastBullpen: string | null; gamePlan?: GamePlanDays | null; playerId: string }) {
+export function Cycle({ feel, lastBullpen, gamePlan, playerId, dates }: { dates?: Set<string> | null; feel: Feel; lastBullpen: string | null; gamePlan?: GamePlanDays | null; playerId: string }) {
   const today = boiseDay();
   const fromCoach = daysFromGamePlan(gamePlan, today);
-  const days = fromCoach ?? schedule(today, lastBullpen);
+  const days = fromCoach ?? schedule(today, lastBullpen, undefined, undefined, dates);
   const [pick, setPick] = useState(0);
   const yesterday = addDays(today, -1);
   const [yDone, setYDone] = useState<string | null | undefined>(undefined);
@@ -377,7 +390,7 @@ export function Cycle({ feel, lastBullpen, gamePlan, playerId }: { feel: Feel; l
     if (fromCoach) return;
     logs(client('player')).armCare([playerId], yesterday).then((r) => setYDone(r.find((x) => x.day === yesterday)?.done ?? null), () => setYDone(undefined));
   }, [playerId, yesterday, !!fromCoach]);
-  const carry = !fromCoach && yDone !== undefined ? carryFromYesterday(schedule(yesterday, lastBullpen, undefined, 1)[0].role, yDone, days[0].role, feel) : null;
+  const carry = !fromCoach && yDone !== undefined ? carryFromYesterday(schedule(yesterday, lastBullpen, undefined, 1, dates)[0].role, yDone, days[0].role, feel) : null;
   const sel = days[Math.min(pick, days.length - 1)];
   const label = (d: string, i: number) => (i === 0 ? 'Today' : new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' }));
   const plan = pick === 0 ? withCarry(planForRole(feel, sel.role), carry) : planForRole('good', sel.role);

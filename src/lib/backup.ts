@@ -3,13 +3,13 @@ import type { Athlete } from '../types';
 import { withoutMissing } from './depth';
 
 const FORMAT = 'meridian-pitching-lab-backup';
-// Version 2 adds practice records, version 3 the depth chart, version 4 test day results. Older backups still restore; newer tables start empty.
-const VERSION = 4;
+// Version 2 adds practice records, version 3 the depth chart, version 4 test day results, version 5 the team schedule. Older backups still restore; newer tables start empty.
+const VERSION = 5;
 
 // Settings kept outside the database. The team key and coach login travel together, so a restored phone
 // stays on the same team instead of quietly starting a second one.
 const TEAM_KEYS = ['sync.teamKey', 'playerApp.coachLogin'];
-const SETTING_KEYS = ['velo-standards', 'practice.settings', 'roster-order', 'depth-view', 'testDay.ballLb'];
+const SETTING_KEYS = ['velo-standards', 'practice.settings', 'roster-order', 'depth-view', 'testDay.ballLb', 'schedule.settings'];
 
 function exportSettings(): Record<string, string> {
   const out: Record<string, string> = {};
@@ -88,6 +88,8 @@ export async function exportAll(db: LabDB): Promise<string> {
     otherThrows: await db.otherThrows.toArray(),
     depth: await db.depth.toArray(),
     tests: await db.tests.toArray(),
+    schedule: await db.schedule.toArray(),
+    away: await db.away.toArray(),
     settings: exportSettings(),
   };
   return JSON.stringify(data);
@@ -142,6 +144,8 @@ export async function importAll(db: LabDB, json: string): Promise<{ athletes: nu
     await db.otherThrows.bulkAdd(data.otherThrows ?? []);
     await db.depth.bulkAdd(data.depth ?? []);
     await db.tests.bulkAdd(data.tests ?? []);
+    await db.schedule.bulkAdd(data.schedule ?? []);
+    await db.away.bulkAdd(data.away ?? []);
   });
   importSettings(data.settings);
   return { athletes: athletes.length };
@@ -149,7 +153,7 @@ export async function importAll(db: LabDB, json: string): Promise<{ athletes: nu
 
 function tables(db: LabDB) {
   return [db.athletes, db.memory, db.reviews, db.confusions, db.retention, db.intakes, db.health,
-    db.plans, db.checkins, db.concerns, db.sessions, db.pitches, db.otherThrows, db.depth, db.tests];
+    db.plans, db.checkins, db.concerns, db.sessions, db.pitches, db.otherThrows, db.depth, db.tests, db.schedule, db.away];
 }
 
 export async function clearAll(db: LabDB): Promise<void> {

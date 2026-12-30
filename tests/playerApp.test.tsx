@@ -184,7 +184,7 @@ describe('player app', () => {
     server.tables.player_bullpens = [{ id: 's1', player_id: 'p1', day: today, summary: { date: today, live: true, thrown: 12, scored: 10, targets: 4, zone: 8, reads: 6, meanMph: 70.2, highMph: 73, effort: '80%', types: [], motions: [] } }];
     const user = userEvent.setup();
     render(<PlanPage />);
-    await user.click(await screen.findByRole('link', { name: 'My bullpens' }));
+    await user.click(await screen.findByRole('link', { name: 'Bullpens' }));
     expect(await screen.findByText('40% (4 of 10)')).toBeTruthy();
     expect(screen.getByText('80% (8 of 10)')).toBeTruthy();
     expect(screen.getByText('In progress')).toBeTruthy();
@@ -369,7 +369,7 @@ describe('player logs and drills', () => {
     server.tables.drills.push({ id: 'd1', player_id: 'p1', name: 'Front-leg hold', how: 'Hold your finish 2 seconds', measure: 'Strikes out of 10', unit: 'strikes', higher_better: true, active: true, created_at: '1' });
     server.tables.drill_logs.push({ id: 'l1', drill_id: 'd1', player_id: 'p1', day: addDays(today, -3), value: 4, note: '', created_at: '1' });
     render(<PlanPage />);
-    await user.click(await screen.findByRole('link', { name: 'My drills' }));
+    await user.click(await screen.findByRole('link', { name: 'Drills' }));
     expect(await screen.findByText('Front-leg hold')).toBeTruthy();
     expect(screen.getByText(/First entry: 4 strikes/)).toBeTruthy();
     await user.type(screen.getByLabelText(/Today/), '7');
