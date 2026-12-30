@@ -1,3 +1,4 @@
+import { cloudOn, syncCloud } from '../lib/cloud';
 import { useEffect, useState } from 'react';
 import { db, displayName } from '../db';
 import {
@@ -20,7 +21,10 @@ export function PlayerSync() {
     const go = () => {
       if (busy || document.visibilityState === 'hidden' || !navigator.onLine) return;
       busy = true;
-      void syncPlayers(db).catch(() => undefined).finally(() => { busy = false; });
+      void (async () => {
+        if (cloudOn()) await ensureCoach().then((sb) => syncCloud(db, sb)).catch(() => undefined);
+        await syncPlayers(db).catch(() => undefined);
+      })().finally(() => { busy = false; });
     };
     go();
     const t = setInterval(go, 10000);
