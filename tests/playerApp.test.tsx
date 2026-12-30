@@ -400,6 +400,7 @@ describe('coach view', () => {
     await user.type(await screen.findByLabelText('Username'), 'coachsam');
     await user.type(screen.getByLabelText('Password'), 'pw');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    await user.click(await screen.findByRole('link', { name: 'Pitchers' }));
     const rows = await screen.findAllByRole('row');
     expect(rows[1].textContent).toMatch(/Blake Rivers.*Pain reported/);
     await user.click(screen.getByRole('link', { name: 'Avery Stone' }));
@@ -427,11 +428,11 @@ describe('coach view', () => {
     server.tables.players.push({ ...P1, id: 'p3', user_id: 'u3', local_id: 'L3', first_name: 'Rob', last_name: 'Coachman', username: 'robc', staff: true });
     server.session = { user: { id: 'c2' }, access_token: 't' };
     render(<CoachPage />);
+    await user.click(await screen.findByRole('link', { name: 'Pitchers' }));
     const rows = await screen.findAllByRole('row');
     expect(rows.map((r) => r.textContent).join(' ')).not.toMatch(/Coachman/);
     const sec = screen.getByRole('heading', { name: 'Coaches' }).closest('section')!;
     expect(sec.textContent).toMatch(/Rob Coachman/);
-    void user;
   });
 
   it('a player login is not a coach login', async () => {

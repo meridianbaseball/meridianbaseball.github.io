@@ -2,32 +2,46 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const server = vi.hoisted(() => ({ shared: null as null | { team_id: string; data: unknown } }));
+// A small stand-in server both coaches' phones talk to.
+type Row = Record<string, unknown> & { id: string };
+const server = vi.hoisted(() => ({ items: [] as Array<Record<string, unknown>>, shared: null as null | { data: unknown }, clock: 0, uid: 'u1', calls: [] as unknown[] }));
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({
-    auth: { getSession: async () => ({ data: { session: { user: { id: 'u' }, access_token: 't' } } }) },
+    auth: { getSession: async () => ({ data: { session: { user: { id: server.uid }, access_token: 't' } } }) },
     rpc: async () => ({ data: 'team-1', error: null }),
-    from: () => ({
-      upsert: async (v: { team_id: string; data: unknown }) => { server.shared = JSON.parse(JSON.stringify(v)); return { data: null, error: null }; },
-      select: () => ({ maybeSingle: async () => ({ data: server.shared, error: null }) }),
-    }),
+    from: (table: string) => {
+      if (table === 'coaches') return { select: () => ({ order: async () => ({ data: [{ user_id: 'u1', name: 'Pitching coach', is_owner: true }, { user_id: 'u2', name: 'Coach Two', is_owner: false }], error: null }) }) };
+      if (table === 'team_schedule') return {
+        upsert: async (v: { data: unknown }) => { server.shared = JSON.parse(JSON.stringify(v)); return { data: null, error: null }; },
+        delete: () => ({ eq: async () => { server.shared = null; return { data: null, error: null }; } }),
+      };
+      return {
+        select: () => ({
+          order: () => ({ limit: async () => ({ data: [{ updated_at: String(server.clock) }], count: server.items.length, error: null }) }),
+          limit: async () => ({ data: JSON.parse(JSON.stringify(server.items)), error: null }),
+        }),
+        upsert: async (rows: Row[]) => { server.clock++; for (const r of rows) { server.items = server.items.filter((x) => x.id !== r.id); server.items.push(JSON.parse(JSON.stringify(r))); } return { data: null, error: null }; },
+        delete: () => ({ in: async (_: string, ids: string[]) => { server.clock++; server.items = server.items.filter((x) => !ids.includes(x.id as string)); return { data: null, error: null }; } }),
+      };
+    },
   }),
 }));
 
 import { db } from '../src/db';
-import { clearAll, exportAll, importAll } from '../src/lib/backup';
+import { clearAll } from '../src/lib/backup';
 import { SchedulePage } from '../src/pages/Schedule';
 import { TeamSchedule, NextUp } from '../src/components/ScheduleList';
 import {
-  DEFAULTS, GAMES, applyBuild, buildSchedule, checks, forSharing, isOut, plannedGroupMin, practiceDaysBefore, weekday, type Away, type SharedSchedule,
+  DEFAULTS, GAMES, buildChanges, buildSchedule, teachMinutes, checks, forSharing, isOut, plannedGroupMin, practiceDaysBefore, weekday, type Away, type SchedEvent, type SharedSchedule,
 } from '../src/lib/schedule';
+import { coachInvite, readInvite } from '../src/lib/coachInvite';
 import { schedule } from '../src/plan/cycle';
 import { throwingDates } from '../src/plan/PlanPage';
 
 const S = { ...DEFAULTS, wedStart1: '15:30', wedStart2: '17:00', weekdayStart: '15:30' };
 const away = (from: string, to: string, freeBefore = ''): Away => ({ id: from, who: 'Coach Rouse', from, to, freeBefore });
 
-beforeEach(async () => { localStorage.clear(); server.shared = null; await clearAll(db); });
+beforeEach(async () => { localStorage.clear(); server.shared = null; server.items = []; server.uid = 'u1'; await clearAll(db); });
 afterEach(cleanup);
 
 describe('schedule builder', () => {
@@ -61,13 +75,22 @@ describe('schedule builder', () => {
     const b = buildSchedule(DEFAULTS, [away('2027-02-10', '2027-02-14', '09:00')]);
     expect(b.find((e) => e.date === '2027-02-09')!.start).toBe('');
   });
-  it('building again keeps what the coach changed, and the past', async () => {
-    await applyBuild(db, S, '2026-12-29');
-    await db.schedule.update('b-2027-01-06-1', { title: 'Mine', built: false });
-    await applyBuild(db, { ...S, satStart: '10:00' }, '2027-01-04');
-    expect((await db.schedule.get('b-2027-01-06-1'))!.title).toBe('Mine');
-    expect((await db.schedule.get('b-2027-01-02-1'))!.start).toBe('09:00');
-    expect((await db.schedule.get('b-2027-01-09-1'))!.start).toBe('10:00');
+  it('building again keeps what a coach changed, and the past', () => {
+    const first = buildChanges([], [], S, '2026-12-29').put;
+    const mine = first.map((e) => (e.id === 'b-2027-01-06-1' ? { ...e, title: 'Mine', built: false } : e));
+    const { put, drop } = buildChanges(mine, [], { ...S, satStart: '10:00' }, '2027-01-04');
+    const ids = put.map((e) => e.id);
+    expect(ids).not.toContain('b-2027-01-06-1');
+    expect(ids).not.toContain('b-2027-01-02-1');
+    expect(put.find((e) => e.id === 'b-2027-01-09-1')!.start).toBe('10:00');
+    expect(drop).toEqual([]);
+  });
+  it('gives every practice a plan that fills its time, and only offseason lessons use the hours', () => {
+    for (const e of built.filter((x) => x.kind === 'open' || x.kind === 'practice')) {
+      expect(e.blocks!.reduce((n, b) => n + b.min, 0)).toBe(e.kind === 'open' ? 90 : 120);
+      expect(teachMinutes(e.blocks)).toBe(e.groupMin);
+      expect(e.blocks!.every((b) => b.title && b.detail)).toBe(true);
+    }
   });
 });
 
@@ -95,40 +118,48 @@ describe('checks', () => {
   });
 });
 
-describe('schedule page', () => {
-  it('adds days out, builds, edits, and shares without coach notes', async () => {
+describe('coaches planning together', () => {
+  const stored = (id: string) => server.items.find((x) => x.id === id)?.data as SchedEvent | undefined;
+  it('one coach builds, another changes it, and players get it without coach details', async () => {
     localStorage.setItem('playerApp.coachLogin', '{"username":"c","password":"p"}');
     const u = userEvent.setup();
     render(<SchedulePage />);
-    await u.click(await screen.findByRole('button', { name: 'Add days out' }));
+    await u.click(await screen.findByRole('button', { name: 'Add my days out' }));
     await u.type(screen.getByLabelText('First day out'), '2027-02-17');
-    await u.type(screen.getByLabelText('Last day out'), '2027-02-17');
     await u.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Coach Rouse out Feb 17');
     await u.click(screen.getByRole('button', { name: 'Build the schedule' }));
-    await screen.findByText(/^Built \d+ days/);
-    expect(await screen.findAllByText('vs Borah')).toHaveLength(1);
-    await u.click(screen.getByText('vs Borah'));
+    await screen.findByText('Dec 27 to Jan 2');
+    expect(stored('b-2027-02-17-1')!.date).toBe('2027-02-16'); // held the day before he is out
+    expect(screen.getByText(/Teach the group 30 min/)).toBeTruthy();
+    await u.click(screen.getByRole('button', { name: 'Show to players' }));
+    await waitFor(() => expect(server.shared).toBeTruthy(), { timeout: 3000 });
+    expect(JSON.stringify(server.shared)).not.toMatch(/coachNote|groupMin|"teach"|lead/);
+    cleanup();
+
+    server.uid = 'u2';
+    render(<SchedulePage />);
+    await u.click(await screen.findByRole('button', { name: /Sat, Jan 2: Throwing session/ }));
+    await u.click(screen.getByRole('button', { name: 'I can\u2019t make it' }));
+    expect(document.querySelector('.who-out')!.textContent).toBe('Out: Coach Two');
+    await u.click(screen.getByRole('button', { name: 'Edit' }));
     const form = screen.getByLabelText('What').closest('form')!;
-    await u.clear(within(form).getByLabelText('Place'));
-    await u.type(within(form).getByLabelText('Place'), 'Main field');
+    await u.clear(within(form).getByLabelText('Part 2 minutes'));
+    await u.type(within(form).getByLabelText('Part 2 minutes'), '20');
+    await u.selectOptions(within(form).getByLabelText('Who runs it'), 'Coach Two');
     await u.click(within(form).getByRole('button', { name: 'Save' }));
-    await waitFor(async () => expect((await db.schedule.get('g-2027-03-10-Varsity'))!.built).toBe(false));
-    await u.click(screen.getByRole('button', { name: 'Share with players and coaches' }));
-    await screen.findByText(/Shared\./);
-    const sent = JSON.stringify(server.shared);
-    expect(sent).toContain('Main field');
-    expect(sent).not.toMatch(/coachNote|groupMin|group coaching/i);
-    expect(screen.getByRole('button', { name: 'Share with players and coaches' })).toHaveProperty('disabled', true);
+    await waitFor(() => expect(stored('b-2027-01-02-1')!.groupMin).toBe(20));
+    expect(stored('b-2027-01-02-1')!).toMatchObject({ lead: 'Coach Two', built: false, end: '10:20' });
+    await screen.findByText('Last change: Coach Two');
+    // The first coach's days out and build are untouched.
+    expect(server.items.filter((x) => x.kind === 'away')).toHaveLength(1);
   });
-  it('is in the backup', async () => {
-    await applyBuild(db, S, '2026-12-29');
-    await db.away.add(away('2027-02-17', '2027-02-17'));
-    const n = await db.schedule.count();
-    const json = await exportAll(db);
-    await clearAll(db);
-    await importAll(db, json);
-    expect([await db.schedule.count(), await db.away.count()]).toEqual([n, 1]);
+  it('makes a link that signs a coach in', () => {
+    const text = coachInvite('coachsam', 'abcd-efgh-jkmn', 'https://example.org/#/schedule');
+    const url = new URL(text.split('\n')[1]);
+    expect(url.pathname).toBe('/staff.html');
+    expect(readInvite(url.hash)).toEqual({ username: 'coachsam', password: 'abcd-efgh-jkmn' });
+    expect(readInvite('#schedule')).toBeNull();
   });
 });
 

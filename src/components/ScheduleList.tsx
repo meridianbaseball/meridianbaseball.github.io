@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { teamSchedule } from '../lib/playerApp';
 import { awayLine, timeLine, type Away, type SchedEvent, type SharedSchedule } from '../lib/schedule';
 
@@ -27,8 +27,8 @@ export function useTeamSchedule(kind: 'player' | 'staff'): { data: SharedSchedul
   return { data, loading };
 }
 
-/** Days with everything on them, by month. The coach's phone passes `extra` to add its own lines and buttons. */
-export function ScheduleDays({ events, away, today, onPick, extra }: { events: Shown[]; away: Array<Omit<Away, 'id'>>; today: string; onPick?: (id: string) => void; extra?: (id: string) => ReactNode }) {
+/** Days with everything on them, by month. */
+export function ScheduleDays({ events, away, today }: { events: Shown[]; away: Array<Omit<Away, 'id'>>; today: string }) {
   const [past, setPast] = useState(false);
   const shown = events.filter((e) => past || e.date >= today);
   const older = events.length - events.filter((e) => e.date >= today).length;
@@ -50,13 +50,14 @@ export function ScheduleDays({ events, away, today, onPick, extra }: { events: S
                       <>
                         <span className="sched-top"><strong>{e.title}</strong>{e.level !== 'All' && <span className="pill">{e.level}</span>}</span>
                         <span className="hint">{[timeLine(e), e.place].filter(Boolean).join(' · ')}</span>
-                        {e.plan && <span className="sched-plan">{e.plan}</span>}
+                        {(e.blocks ?? []).length > 0 ? (
+                          <details className="sched-more"><summary>{e.plan || 'The plan'}</summary><ol>{e.blocks!.map((b, i) => <li key={i}><strong>{b.min} min {b.title}</strong> {b.detail}</li>)}</ol></details>
+                        ) : e.plan && <span className="sched-plan">{e.plan}</span>}
                       </>
                     );
                     return (
                       <div key={e.id} className={`sched-item k-${e.kind}`}>
-                        {onPick ? <button className="sched-tap" onClick={() => onPick(e.id)}>{inner}</button> : <div className="sched-tap">{inner}</div>}
-                        {extra?.(e.id)}
+                        <div className="sched-tap">{inner}</div>
                       </div>
                     );
                   })}
@@ -71,9 +72,9 @@ export function ScheduleDays({ events, away, today, onPick, extra }: { events: S
   );
 }
 
-/** Player app and coach view: read only. */
+/** Player app: read only. */
 export function TeamSchedule({ data, loading, today }: { data: SharedSchedule | null; loading: boolean; today: string }) {
-  if (!data) return <p className="hint">{loading ? 'Loading\u2026' : 'The schedule shows up here once Coach Rouse shares it.'}</p>;
+  if (!data) return <p className="hint">{loading ? 'Loading\u2026' : 'The schedule shows up here once your coaches share it.'}</p>;
   const out = data.away.filter((a) => a.to >= today);
   return (
     <>

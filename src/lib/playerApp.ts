@@ -10,7 +10,7 @@ import { SYNC_PUBLIC_KEY, SYNC_URL, ensureTeamKey } from './sync';
 import { gamePlanFor, type GamePlan } from './gamePlan';
 import { throwLabel, type ThrowLog } from './logs';
 import { dataUrlToBlob } from './cloud';
-import { forSharing, type SharedSchedule } from './schedule';
+import type { SharedSchedule } from './schedule';
 
 export const LOGIN_DOMAIN = 'accounts.meridian-pitching-lab.app';
 
@@ -339,19 +339,6 @@ export async function syncPlayers(db: LabDB): Promise<SyncResult> {
 // Player's phone
 
 export interface Me { player: RemotePlayer }
-
-/** Sends the schedule to players' phones and the coach view. Only when the coach taps Share. */
-export async function shareSchedule(db: LabDB): Promise<void> {
-  const sb = await ensureCoach();
-  const { data: team, error } = await sb.rpc('coach_team');
-  if (error || !team) throw new Error('This login is not a coach login.');
-  const shared = forSharing(await db.schedule.toArray(), await db.away.toArray());
-  must(await sb.from('team_schedule').upsert({ team_id: team, data: shared, updated_at: new Date().toISOString() }));
-  localStorage.setItem(SHARED, JSON.stringify(shared));
-}
-const SHARED = 'schedule.shared';
-/** What was last shared from this phone, to show when there are changes players have not seen. */
-export const lastShared = () => localStorage.getItem(SHARED);
 
 /** The shared schedule as this login sees it: a player or a coach of the team. Null until the coach shares one. */
 export async function teamSchedule(kind: 'player' | 'staff'): Promise<SharedSchedule | null> {

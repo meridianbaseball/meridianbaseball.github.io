@@ -2,10 +2,13 @@
 // January 2 to the end of the season inside the rules. Plain date rules, no AI. The coach can change anything.
 // Rules checked Dec 29, 2026: IDHSAA 2026-27 Rules 8-12-2 and 17, the IDHSAA 2027 baseball sheet, and the West Ada
 // athletics handbook dated July 2023 (sections 37, 52, 59; the newer one could not be opened).
-import type { LabDB } from '../db';
 
 export type SchedKind = 'open' | 'practice' | 'game' | 'date';
 export type SchedLevel = 'All' | 'Varsity' | 'JV' | 'Freshman';
+
+/** One piece of a practice. teach = the coach teaches the whole group (offseason: counts toward the 10 hours);
+ *  open = players work on their own and coaches supervise; team = official practice, full coaching. */
+export interface Block { min: number; title: string; detail: string; mode: 'teach' | 'open' | 'team' }
 
 export interface SchedEvent {
   id: string;
@@ -23,6 +26,10 @@ export interface SchedEvent {
   coachNote: string;
   /** Offseason only: minutes of coaching more than two players at once. Counts toward the 10 hours. */
   groupMin: number;
+  /** The practice, piece by piece. Minutes add up to the session. */
+  blocks?: Block[];
+  /** Who runs it when it is not the pitching coach. */
+  lead?: string;
   /** Made by the builder and not touched since; building again replaces it. */
   built: boolean;
   updatedAt: string;
@@ -120,33 +127,62 @@ export interface BuildSettings {
   place: string;
   /** Group coaching hours already used this school year. Null until the coach fills it in. */
   usedHours: number | null;
+  /** Players see the schedule, and every change to it, once a coach turns this on. */
+  live: boolean;
 }
-export const DEFAULTS: BuildSettings = { wedStart1: '', wedStart2: '', satStart: '09:00', openMin: 90, groupMin: 30, weekdayStart: '', practiceMin: 120, place: '', usedHours: null };
-const SETTINGS = 'schedule.settings';
-export function getBuildSettings(): BuildSettings {
-  try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SETTINGS) ?? '{}') }; } catch { return { ...DEFAULTS }; }
-}
-export const saveBuildSettings = (s: BuildSettings) => localStorage.setItem(SETTINGS, JSON.stringify(s));
-
-/** Offseason sessions: what pitchers throw (the preseason ramp for a pitcher already throwing) and what the group coaching time is for. */
-const OPEN_PLAN: Record<string, [string, string]> = {
-  '2027-01-02': ['Catch play out to 90 to 120 feet on a line. No mound yet.', 'Show the pre-throw warm-up and how the January and February weeks build.'],
-  '2027-01-06': ['Bullpen up to 20 pitches at about 80% of your best velocity. Fastball and changeup.', 'Fastball command: one target, middle of the box.'],
-  '2027-01-09': ['Bullpen up to 20 pitches at about 80% of your best velocity. Fastball and changeup.', 'Changeup grip and arm speed.'],
-  '2027-01-13': ['Bullpen up to 20 pitches at 80 to 85%. Fastball and changeup.', 'Windup and stretch timing.'],
-  '2027-01-16': ['Bullpen up to 20 pitches at 80 to 85%. Fastball and changeup.', 'Changeup off the fastball, same target.'],
-  '2027-01-20': ['Bullpen up to 25 pitches at 85%. Add the curveball.', 'Curveball grip and release.'],
-  '2027-01-23': ['Bullpen up to 20 pitches at 85%. All three pitches.', 'Curveball for a strike.'],
-  '2027-01-27': ['Bullpen up to 25 pitches at 85%. All three pitches.', 'Holding runners and time to the plate.'],
-  '2027-01-30': ['Bullpen up to 25 pitches at 85%. All three pitches.', 'Fielding the position: bunts and covering first.'],
-  '2027-02-03': ['Lighter week. Bullpen up to 20 pitches at 85%.', ''],
-  '2027-02-06': ['Lighter week. Bullpen up to 20 pitches at 85%.', ''],
-  '2027-02-10': ['Bullpen up to 30 pitches at 90%. Last 5 fastballs at full effort.', 'Full effort with the same delivery.'],
-  '2027-02-13': ['Bullpen up to 30 pitches at 90%.', 'Two-pitch sequences.'],
-  '2027-02-17': ['Bullpen up to 35 pitches at 90 to 95%, one at full effort with all three pitches.', 'Pickoffs, one pitcher at a time.'],
-  '2027-02-20': ['Bullpen up to 35 pitches at 90 to 95%.', 'Pitching ahead and behind in the count.'],
-  '2027-02-24': ['Bullpen up to 35 pitches at full effort.', 'Each pitcher\u2019s season routine: warm-up, between innings, day after.'],
+export const DEFAULTS: BuildSettings = { live: false, wedStart1: '', wedStart2: '', satStart: '09:00', openMin: 90, groupMin: 30, weekdayStart: '', practiceMin: 120, place: '', usedHours: null };
+/** Offseason sessions: what pitchers throw (the preseason ramp for a pitcher already throwing), then the group lesson and how to run it. */
+const OPEN_PLAN: Record<string, [string, string, string]> = {
+  '2027-01-02': ['Catch play out to 90 to 120 feet on a line. No mound yet.', 'Test day', 'Broad jump and med ball throws, best of 3 tries. Enter them under More, Test day.'],
+  '2027-01-06': ['Bullpen up to 20 pitches at about 80% of your best velocity. Fastball and changeup.', 'Fastball command', 'Rocker throws, then walking windups, 3 to 5 each at catch-play effort. One target, middle of the zone.'],
+  '2027-01-09': ['Bullpen up to 20 pitches at about 80% of your best velocity. Fastball and changeup.', 'Changeup', 'Set each pitcher\u2019s grip, then 5 to 8 easy throws with fastball arm speed.'],
+  '2027-01-13': ['Bullpen up to 20 pitches at 80 to 85%. Fastball and changeup.', 'Windup and stretch', 'Front leg land strong, 3 to 5 throws each way. Same timing from both.'],
+  '2027-01-16': ['Bullpen up to 20 pitches at 80 to 85%. Fastball and changeup.', 'Changeup off the fastball', 'Fastball, then changeup, same target and same arm speed. 3 to 5 pairs at catch-play effort.'],
+  '2027-01-20': ['Bullpen up to 25 pitches at 85%. Add the curveball.', 'Curveball', 'Grip and release up close, then 5 to 8 easy spins to a partner.'],
+  '2027-01-23': ['Bullpen up to 20 pitches at 85%. All three pitches.', 'Curveball for a strike', 'Start it at the catcher\u2019s mask and let it fall in. 5 to 8 easy throws.'],
+  '2027-01-27': ['Bullpen up to 25 pitches at 85%. All three pitches.', 'Holding runners', 'Change your hold times. Time each pitcher to the plate with a phone, no throw needed.'],
+  '2027-01-30': ['Bullpen up to 25 pitches at 85%. All three pitches.', 'Fielding the position', 'Bunts and covering first. Footwork first, easy throws.'],
+  '2027-02-03': ['Lighter week. Bullpen up to 20 pitches at 85%.', '', ''],
+  '2027-02-06': ['Lighter week. Bullpen up to 20 pitches at 85%.', '', ''],
+  '2027-02-10': ['Bullpen up to 30 pitches at 90%. Last 5 fastballs at full effort.', 'Full effort, same delivery', 'Drive drill, 3 to 5 throws at catch-play effort. Then talk through what stays the same at full effort.'],
+  '2027-02-13': ['Bullpen up to 30 pitches at 90%.', 'Two-pitch sequences', 'Fastball sets up the changeup and curveball. Each pitcher says his two best pairs out loud.'],
+  '2027-02-17': ['Bullpen up to 35 pitches at 90 to 95%, one at full effort with all three pitches.', 'Pickoffs', 'Pivot pickoffs, 3 to 5 easy throws, then the move to first.'],
+  '2027-02-20': ['Bullpen up to 35 pitches at 90 to 95%.', 'Test day', 'Broad jump and med ball throws again, before the bullpens. Compare each pitcher with his January 2 best.'],
+  '2027-02-24': ['Bullpen up to 35 pitches at full effort.', 'Game routine', 'Each pitcher writes his warm-up, between innings and day-after routine.'],
 };
+
+/** An open session: his own warm-up, the group lesson if there is one, bullpens the coaches supervise, cool-down. */
+export function openBlocks(total: number, teachMin: number, plan: string, topic: string, how: string): Block[] {
+  const out: Block[] = [{ min: 15, title: 'Warm-up', detail: 'Moving warm-up, mobility and light bands from your app.', mode: 'open' }];
+  if (teachMin) out.push({ min: teachMin, title: topic, detail: how, mode: 'teach' });
+  out.push({ min: Math.max(10, total - 25 - teachMin), title: 'Throwing', detail: plan, mode: 'open' });
+  out.push({ min: 10, title: 'Cool-down', detail: 'Band cool-down and stretches. Enter how sore your arm is.', mode: 'open' });
+  return out;
+}
+
+const FIELDING: Array<[string, string]> = [
+  ['Bunts', 'Field it, set the feet, throw to first and third.'],
+  ['Covering first', 'Break on every ball to the right side. Touch the inside of the bag.'],
+  ['Pickoffs', 'Moves to first and second, holding runners between them.'],
+  ['Comebackers and double plays', 'Turn, find the base, firm throw to the middle infielder.'],
+];
+
+/** Official practice: everything can be coached. The mound piece takes whatever time the rest leaves. */
+export function practiceBlocks(total: number, plan: string, n: number, light: boolean): Block[] {
+  const [f, how] = FIELDING[n % FIELDING.length];
+  const strength = !light && total >= 105;
+  const rest = 15 + 15 + 20 + 10 + (strength ? 15 : 0);
+  const out: Block[] = [
+    { min: 15, title: 'Warm-up', detail: 'Moving warm-up, mobility and light bands from your app.', mode: 'team' },
+    { min: 15, title: 'Catch play', detail: light ? 'Short and easy.' : 'Out to long toss on a line, then 3 to 5 rocker throws.', mode: 'team' },
+    { min: 20, title: f, detail: how, mode: 'team' },
+    { min: Math.max(10, total - rest), title: light ? 'Light day' : 'Mound work', detail: plan, mode: 'team' },
+  ];
+  if (strength) out.push({ min: 15, title: 'Strength', detail: 'What your strength coach has for the day. Skip it the day before you pitch.', mode: 'team' });
+  out.push({ min: 10, title: 'Cool-down', detail: 'Band cool-down and stretches. Enter how sore your arm is.', mode: 'team' });
+  return out;
+}
+export const teachMinutes = (b: Block[] | undefined) => (b ?? []).filter((x) => x.mode === 'teach').reduce((n, x) => n + (x.min || 0), 0);
 
 /** The ten practice days before the opener. Big pitching days land on Mar 4 and 5; nobody throws both. */
 const PRE_PLAN: Record<string, string> = {
@@ -192,7 +228,7 @@ export function buildSchedule(s: BuildSettings, away: Away[], coach = 'Coach Rou
   const mine = away.filter((a) => a.who.trim() === coach);
 
   // Offseason: Wednesday (two sessions) and Saturday until the first official practice.
-  for (const [planned, [plan, teach]] of Object.entries(OPEN_PLAN)) {
+  for (const [planned, [plan, topic, how]] of Object.entries(OPEN_PLAN)) {
     const wed = weekday(planned) === 3;
     const outAt = (date: string, start: string) => mine.some((a) => isOut(a, { date, start, end: start ? addMinutes(start, s.openMin) : '' }));
     // The coach is out Wednesday but not Tuesday: hold it Tuesday. Free only early on a Saturday: finish before he has to leave.
@@ -203,11 +239,10 @@ export function buildSchedule(s: BuildSettings, away: Away[], coach = 'Coach Rou
     const satStart = until !== null && until - s.openMin >= 420 ? addMinutes('00:00', until - s.openMin) : s.satStart;
     const starts = wed ? [s.wedStart1, s.wedStart2] : [satStart];
     starts.forEach((start, i) => {
-      const min = outAt(date, start) || !teach ? 0 : Math.round(s.groupMin / starts.length);
+      const min = outAt(date, start) || !topic ? 0 : Math.round(s.groupMin / starts.length);
       out.push(event({
         id: `b-${planned}-${i + 1}`, date, kind: 'open', title: wed ? `Throwing session ${i + 1}` : 'Throwing session', place: s.place,
-        start, end: start ? addMinutes(start, s.openMin) : '', plan, groupMin: min,
-        coachNote: min ? `${min} minutes of group coaching: ${teach} The rest is open throwing the coaches only supervise.` : 'No group coaching. Open throwing, another coach supervises.',
+        start, end: start ? addMinutes(start, s.openMin) : '', plan, groupMin: min, blocks: openBlocks(s.openMin, min, plan, topic, how),
       }));
     });
   }
@@ -222,6 +257,7 @@ export function buildSchedule(s: BuildSettings, away: Away[], coach = 'Coach Rou
   // Official practices: every day but Sunday to the opener, then weekdays around the games. Saturdays only when
   // the week has fewer than two games. The Friday after three straight game days is off.
   const lastGame = GAMES[GAMES.length - 1][0];
+  let n = 0;
   for (let d = FIRST_PRACTICE; d < STATE_END; d = plusDays(d, 1)) {
     const wd = weekday(d);
     if (wd === 0 || gameDays.has(d) || d >= '2027-05-14') continue;
@@ -229,13 +265,15 @@ export function buildSchedule(s: BuildSettings, away: Away[], coach = 'Coach Rou
       const week = [...gameDays].filter((g) => weekOf(g) === weekOf(d)).length;
       if (week >= 2 || d > lastGame) continue;
     }
-    if ([1, 2, 3].every((n) => gameDays.has(plusDays(d, -n)))) continue;
+    if ([1, 2, 3].every((k) => gameDays.has(plusDays(d, -k)))) continue;
     const start = wd === 6 ? s.satStart : s.weekdayStart;
     const post = d > lastGame;
+    const plan = PRE_PLAN[d] ?? (post ? 'Bullpens and rest follow the district bracket.' : seasonPlan(d, gameDays));
+    const light = gameDays.has(plusDays(d, 1)) || ['2027-02-26', '2027-03-03', '2027-03-06'].includes(d);
     out.push(event({
       id: `b-${d}-1`, date: d, kind: 'practice', start, end: start ? addMinutes(start, s.practiceMin) : '', place: s.place,
       title: d > DISTRICT_DONE ? 'Practice, if we are still playing' : 'Practice',
-      plan: PRE_PLAN[d] ?? (post ? 'Bullpens and rest follow the district bracket.' : seasonPlan(d, gameDays)),
+      plan, blocks: practiceBlocks(s.practiceMin, plan, n++, light),
     }));
   }
 
@@ -249,17 +287,12 @@ export function buildSchedule(s: BuildSettings, away: Away[], coach = 'Coach Rou
   return out.sort(byTime);
 }
 
-/** Builds and saves. Anything the coach added or changed stays exactly as he left it, and so does the past. */
-export async function applyBuild(db: LabDB, s: BuildSettings, today: string): Promise<number> {
-  const events = buildSchedule(s, await db.away.toArray());
-  return db.transaction('rw', db.schedule, async () => {
-    const have = await db.schedule.toArray();
-    const keep = new Set(have.filter((e) => !e.built || e.date < today).map((e) => e.id));
-    await db.schedule.bulkDelete(have.filter((e) => !keep.has(e.id)).map((e) => e.id));
-    const add = events.filter((e) => !keep.has(e.id));
-    await db.schedule.bulkPut(add);
-    return add.length;
-  });
+/** What a new build changes. Anything a coach added or changed stays as it is, and so does the past. */
+export function buildChanges(have: SchedEvent[], away: Away[], s: BuildSettings, today: string): { put: SchedEvent[]; drop: string[] } {
+  const keep = new Set(have.filter((e) => !e.built || e.date < today).map((e) => e.id));
+  const put = buildSchedule(s, away).filter((e) => !keep.has(e.id));
+  const next = new Set(put.map((e) => e.id));
+  return { put, drop: have.filter((e) => !keep.has(e.id) && !next.has(e.id)).map((e) => e.id) };
 }
 
 export interface Check { level: 'fix' | 'ask' | 'ok'; text: string }
@@ -313,9 +346,9 @@ export function checks(events: SchedEvent[], away: Away[], usedHours: number | n
   for (const who of [...new Set(away.map((a) => a.who))]) {
     const hit = events.filter((e) => e.kind !== 'date' && away.some((a) => a.who === who && isOut(a, e)));
     const g = hit.filter((e) => e.kind === 'game');
-    const p = hit.filter((e) => e.kind !== 'game');
+    const p = hit.filter((e) => e.kind !== 'game' && !e.lead && who === 'Coach Rouse');
     if (g.length) out.push({ level: 'ask', text: `${who} is out for ${g.length === 1 ? 'a game' : `${g.length} games`}: ${g.map((e) => `${short(e.date)} ${e.title}`).join(', ')}.` });
-    if (p.length) out.push({ level: 'ask', text: `Another coach runs practice while ${who} is out: ${list(p.map((e) => e.date))}.` });
+    if (p.length) out.push({ level: 'ask', text: `Pick who runs it while ${who} is out: ${list(p.map((e) => e.date))}.` });
     const counted = hit.filter((e) => e.groupMin > 0);
     if (counted.length) out.push({ level: 'fix', text: `Group coaching is planned while ${who} is out: ${list(counted.map((e) => e.date))}.` });
   }
@@ -326,10 +359,10 @@ export function checks(events: SchedEvent[], away: Away[], usedHours: number | n
 }
 
 /** What goes to players' phones and the coach view. No coach notes and no coaching minutes. */
-export interface SharedSchedule { events: Array<Omit<SchedEvent, 'coachNote' | 'groupMin' | 'built' | 'updatedAt'>>; away: Array<Omit<Away, 'id'>> }
+export interface SharedSchedule { events: Array<Omit<SchedEvent, 'coachNote' | 'groupMin' | 'built' | 'updatedAt' | 'blocks' | 'lead'> & { blocks?: Array<Omit<Block, 'mode'>> }>; away: Array<Omit<Away, 'id'>> }
 export function forSharing(events: SchedEvent[], away: Away[]): SharedSchedule {
   return {
-    events: [...events].sort(byTime).map(({ id, date, start, end, kind, title, place, level, plan }) => ({ id, date, start, end, kind, title, place, level, plan })),
+    events: [...events].sort(byTime).map(({ id, date, start, end, kind, title, place, level, plan, blocks }) => ({ id, date, start, end, kind, title, place, level, plan, blocks: (blocks ?? []).map(({ min, title: t, detail }) => ({ min, title: t, detail })) })),
     away: [...away].sort((a, b) => a.from.localeCompare(b.from)).map(({ who, from, to, freeBefore }) => ({ who, from, to, freeBefore })),
   };
 }
