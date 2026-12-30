@@ -5,7 +5,9 @@ import { AREAS, DAYS, FEELS, PLAN_STATUS, feelFromCheckIn, planFor, type DayKind
 import { ROLE_LABEL, ROLE_SHORT, addDays, carryFromYesterday, daysFromGamePlan, FIRST_PRACTICE, freshGamePlan, planForRole, schedule, snapRoad, snapToThrowDay, withCarry, type GamePlanDays, type Role } from './cycle';
 import { LogToday, MyDrills } from './PlayerLogs';
 import { VideoContext, WatchVideo, useVideos } from './videos';
-import { RAMP_START, penLine, ramp, type Ramp } from '../lib/ramp';
+import { TRACKS, armFirstDays, trackLabel, withTrack, type FocusToday, type Step } from '../lib/track';
+import type { Track } from '../types';
+import { RAMP_START, penLine, ramp, rowOn, type Ramp } from '../lib/ramp';
 import { RampPanel } from '../components/RampPanel';
 
 const playerClient = () => Promise.resolve(client('player'));
@@ -215,10 +217,10 @@ function Today({ me, sched, onOpenSchedule, onParentOk, onProfile }: { me: Remot
       const painDays = c.filter((x) => x.flag).map((x) => x.day);
       const heldDays = c.filter((x) => (x.arm_scale ?? 0) >= 5).map((x) => x.day);
       const fb = b.flatMap((x) => x.types.filter((y) => /fastball|^fb$/i.test(y.type)).map((y) => y.highMph ?? 0));
-      setRoad({ r: ramp({ today: day, penDays, painDays, heldDays, stopped: c.some((x) => x.day === day && !!x.flag) }), topFb: Math.max(0, ...fb) || null });
+      setRoad({ r: ramp({ armFirst: armFirstDays(me.track), today: day, penDays, painDays, heldDays, stopped: c.some((x) => x.day === day && !!x.flag) }), topFb: Math.max(0, ...fb) || null });
     })();
     return () => { live = false; };
-  }, [me.id, me.arm_permission, day]);
+  }, [me.id, me.arm_permission, me.track, day]);
   const planFeel: Feel | null = me.arm_permission ? (last && !again ? feel : null) : askedFeel;
   const showPlan = planFeel !== null;
 
@@ -234,10 +236,12 @@ function Today({ me, sched, onOpenSchedule, onParentOk, onProfile }: { me: Remot
           {me.coach_note_at && <p className="hint">{new Date(me.coach_note_at).toLocaleDateString('en-US', { timeZone: 'America/Boise', weekday: 'short', month: 'short', day: 'numeric' })}</p>}
         </section>
       )}
-      {me.focus.length > 0 && (
+      {(me.track || me.focus.length > 0) && (
         <section className="panel focus">
           <h2>Your focus</h2>
-          {me.focus.length === 1 ? <p className="big-line">{me.focus[0]}</p> : <ol className="big-list">{me.focus.map((f) => <li key={f}>{f}</li>)}</ol>}
+          {me.track && <p className="ramp-head">{TRACKS.find((t) => t.id === me.track!.main)!.you}</p>}
+          {me.track?.second && <p className="hint">Also: {trackLabel(me.track.second).toLowerCase()}</p>}
+          {me.focus.length === 0 ? null : me.focus.length === 1 ? <p className="big-line">{me.focus[0]}</p> : <ol className="big-list">{me.focus.map((f) => <li key={f}>{f}</li>)}</ol>}
         </section>
       )}
 
@@ -283,18 +287,18 @@ function Today({ me, sched, onOpenSchedule, onParentOk, onProfile }: { me: Remot
           <p className="hint">Do this in place of the regular arm care until the athletic trainer says you&rsquo;re done. If anything hurts, stop and tell them.</p>
         </section>
       )}
-      {showPlan && planFeel !== 'pain' && me.trainer_program.length === 0 && <Cycle pen={road ? (d: string) => penLine(road.r, d) : undefined} feel={planFeel!} lastBullpen={lastBullpen} gamePlan={me.game_plan as GamePlanDays | null | undefined} playerId={me.id} dates={penDays} />}
+      {showPlan && planFeel !== 'pain' && me.trainer_program.length === 0 && <Cycle track={me.track} step={road ? (d: string) => rowOn(road.r, d) : undefined} pen={road ? (d: string) => penLine(road.r, d) : undefined} feel={planFeel!} lastBullpen={lastBullpen} gamePlan={me.game_plan as GamePlanDays | null | undefined} playerId={me.id} dates={penDays} />}
       <LogToday me={me} checkedIn={!!last} {...todaysList(me, planFeel, (daysFromGamePlan(me.game_plan as GamePlanDays | null | undefined, day) ?? schedule(day, lastBullpen, undefined, undefined, penDays))[0]?.role ?? null)} />
     </>
   );
 }
 
 /** Today's list to tick off: the parts of today's plan, in order. Pain: nothing to do but tell the coach and trainer. */
-export function todaysList(me: Pick<RemotePlayer, 'trainer_program'>, feel: Feel | null, role: Role | null): { role: string; parts: string[] } {
+export function todaysList(me: Pick<RemotePlayer, 'trainer_program' | 'track'>, feel: Feel | null, role: Role | null): { role: string; parts: string[] } {
   if (feel === 'pain') return { role: 'stop', parts: [] };
   if (me.trainer_program.length) return { role: 'trainer', parts: ['Athletic trainer\u2019s exercises'] };
   if (!role) return { role: '', parts: [] };
-  return { role, parts: planForRole(feel ?? 'good', role).blocks.map((b) => b.title) };
+  return { role, parts: withTrack(planForRole(feel ?? 'good', role), me.track, role, feel ?? 'good', null).plan.blocks.map((b) => b.title) };
 }
 
 /** Offseason throwing sessions on the shared schedule, so his week shows bullpens on the days the team really throws. */
@@ -423,7 +427,7 @@ function RoadToGame({ gp: raw, dates }: { gp: GamePlanDays & { built?: number; t
   );
 }
 
-export function Cycle({ feel, lastBullpen, gamePlan, playerId, dates, pen }: { pen?: (date: string) => string | null; dates?: Set<string> | null; feel: Feel; lastBullpen: string | null; gamePlan?: GamePlanDays | null; playerId: string }) {
+export function Cycle({ feel, lastBullpen, gamePlan, playerId, dates, pen, track, step }: { track?: Track | null; step?: (date: string) => Step | null; pen?: (date: string) => string | null; dates?: Set<string> | null; feel: Feel; lastBullpen: string | null; gamePlan?: GamePlanDays | null; playerId: string }) {
   const today = boiseDay();
   const fromCoach = daysFromGamePlan(gamePlan, today);
   const days = fromCoach ?? schedule(today, lastBullpen, undefined, undefined, dates);
@@ -437,7 +441,9 @@ export function Cycle({ feel, lastBullpen, gamePlan, playerId, dates, pen }: { p
   const carry = !fromCoach && yDone !== undefined ? carryFromYesterday(schedule(yesterday, lastBullpen, undefined, 1, dates)[0].role, yDone, days[0].role, feel) : null;
   const sel = days[Math.min(pick, days.length - 1)];
   const label = (d: string, i: number) => (i === 0 ? 'Today' : new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }));
-  const plan = pick === 0 ? withCarry(planForRole(feel, sel.role), carry) : planForRole('good', sel.role);
+  const dayFeel: Feel = pick === 0 ? feel : 'good';
+  const focused = withTrack(planForRole(dayFeel, sel.role), track, sel.role, dayFeel, step?.(sel.date) ?? null);
+  const plan = pick === 0 ? withCarry(focused.plan, carry) : focused.plan;
   const title = fromCoach ? 'Until your next outing' : 'Your week';
   return (
     <>
@@ -455,7 +461,7 @@ export function Cycle({ feel, lastBullpen, gamePlan, playerId, dates, pen }: { p
         {pick > 0 && <p className="hint">If your arm feels good that day.</p>}
         {sel.throwing && (pick > 0 || feel === 'good') && <p className="panel throw-line"><strong>{sel.throwing}</strong></p>}
         {!sel.throwing && sel.role === 'bullpen' && feel !== 'pain' && pen?.(sel.date) && <p className="panel throw-line"><strong>{pen(sel.date)}</strong></p>}
-        <PlanView plan={plan} feel={pick === 0 ? feel : 'good'} day={null} onReset={() => setPick(0)} resetLabel="Back to today" hideReset={pick === 0} quiet note={pick === 0 ? carry?.line : null} />
+        <PlanView plan={plan} feel={pick === 0 ? feel : 'good'} day={null} onReset={() => setPick(0)} resetLabel="Back to today" hideReset={pick === 0} quiet focus={focused.focus} note={pick === 0 ? carry?.line : null} />
       </section>
     </>
   );
@@ -505,12 +511,13 @@ export function PlanFlow({ fixedFeel }: { fixedFeel?: Feel }) {
   return <PlanView plan={plan} feel={feel} day={day} onReset={reset} resetLabel={fixedFeel ? 'Pick another kind of day' : 'Start over'} hideReset={fixedFeel === 'pain'} />;
 }
 
-export function PlanView({ plan, feel, day, onReset, resetLabel, hideReset, quiet, note }: { plan: Plan; feel: Feel; day: DayKind | null; onReset: () => void; resetLabel: string; hideReset?: boolean; quiet?: boolean; note?: string | null }) {
+export function PlanView({ plan, feel, day, onReset, resetLabel, hideReset, quiet, note, focus }: { focus?: FocusToday | null; plan: Plan; feel: Feel; day: DayKind | null; onReset: () => void; resetLabel: string; hideReset?: boolean; quiet?: boolean; note?: string | null }) {
   const dayLabel = day ? DAYS.find((d) => d.id === day)!.label : null;
   return (
     <section aria-live="polite">
       {!quiet && <p className="hint">{FEELS.find((f) => f.id === feel)!.label}{dayLabel && feel !== 'pain' ? ` · ${dayLabel}` : ''}</p>}
       <div className={`panel ${plan.stop ? 'hold' : ''}`}>
+        {focus && !plan.stop && <p className="focus-line"><span>{focus.label}</span><strong>{focus.line}</strong></p>}
         <p className="big-word">{plan.headline}</p>
         {plan.say.length > 0 && <ul className="say">{plan.say.map((s) => <li key={s}>{s}</li>)}</ul>}
         {note && <p className="moved-line">{note}</p>}
