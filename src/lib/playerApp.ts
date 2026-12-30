@@ -25,6 +25,9 @@ export interface RemotePlayer {
   parent_ok_name?: string | null;
   parent_ok_at?: string | null;
   parent_ok_by?: 'app' | 'coach' | null;
+  /** A one-way note from the coaches, shown at the top of his app. */
+  coach_note?: string;
+  coach_note_at?: string | null;
   /** When he last checked his name and sent his own photo (after the parent OK). */
   profile_at?: string | null;
   focus: string[];
@@ -133,7 +136,7 @@ export async function coachSignIn(username: string, password: string): Promise<v
 
 export async function listPlayers(): Promise<RemotePlayer[]> {
   const sb = await ensureCoach();
-  return must(await sb.from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_name, parent_ok_at, parent_ok_by, focus, trainer_program, trainer_note, active')) as RemotePlayer[];
+  return must(await sb.from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_name, parent_ok_at, parent_ok_by, coach_note, coach_note_at, focus, trainer_program, trainer_note, active')) as RemotePlayer[];
 }
 
 export async function giveLogin(a: Pick<Athlete, 'id' | 'firstName' | 'preferredName' | 'lastName'>): Promise<Login> {
@@ -146,6 +149,11 @@ export async function newPassword(playerId: string): Promise<Login> {
 export async function removeLogin(playerId: string): Promise<void> {
   await callAccounts(await ensureCoach(), { action: 'delete_player', player_id: playerId });
 }
+/** The coaches' note to one pitcher. Empty takes it off his app. */
+export async function setCoachNote(sb: SupabaseClient, playerId: string, text: string): Promise<void> {
+  must(await sb.from('players').update({ coach_note: text.slice(0, 600), coach_note_at: text ? new Date().toISOString() : null }).eq('id', playerId));
+}
+
 export async function setArmPermission(playerId: string, on: boolean): Promise<void> {
   const sb = await ensureCoach();
   const stamp = on ? { parent_ok_by: 'coach', parent_ok_at: new Date().toISOString(), parent_ok_name: null } : { parent_ok_by: null, parent_ok_at: null, parent_ok_name: null };
@@ -351,7 +359,7 @@ export const player = {
     const sb = client('player');
     const { data } = await sb.auth.getSession();
     if (!data.session) return null;
-    const row = must(await sb.from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_at, profile_at, focus, trainer_program, trainer_note, game_plan, active').eq('user_id', data.session.user.id).maybeSingle());
+    const row = must(await sb.from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_at, profile_at, coach_note, coach_note_at, focus, trainer_program, trainer_note, game_plan, active').eq('user_id', data.session.user.id).maybeSingle());
     if (!row) return null;
     const r = row as RemotePlayer;
     return { ...r, focus: r.focus ?? [], trainer_program: r.trainer_program ?? [], trainer_note: r.trainer_note ?? '' };

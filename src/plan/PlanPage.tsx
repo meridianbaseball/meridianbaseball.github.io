@@ -203,6 +203,13 @@ function Today({ me, sched, onOpenSchedule, onParentOk, onProfile }: { me: Remot
   return (
     <>
       <NextUp data={sched} today={day} onOpen={onOpenSchedule} />
+      {me.coach_note && (
+        <section className="panel coach-note">
+          <h2>From your coach</h2>
+          <p className="big-line">{me.coach_note}</p>
+          {me.coach_note_at && <p className="hint">{new Date(me.coach_note_at).toLocaleDateString('en-US', { timeZone: 'America/Boise', weekday: 'short', month: 'short', day: 'numeric' })}</p>}
+        </section>
+      )}
       {me.focus.length > 0 && (
         <section className="panel focus">
           <h2>Your focus</h2>
