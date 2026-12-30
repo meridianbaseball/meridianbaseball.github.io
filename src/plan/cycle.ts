@@ -1,6 +1,6 @@
 // Bullpen to bullpen: what each day between two bullpens is for. Plain date rules, no AI.
 // The plans themselves are the fixed, draft routine in plans.ts; this only decides which one each day gets.
-import { EX, PLANS_BY_FEEL, PAIN_PLAN, mobility, armWarmup, armStrength, matFlow, matFlowNoShoulder, type Block, type Exercise, type Feel, type Plan } from './plans';
+import { EX, PLANS_BY_FEEL, PAIN_PLAN, mobility, armWarmup, throwWarmup, armStrength, matFlow, matFlowNoShoulder, type Block, type Exercise, type Feel, type Plan } from './plans';
 
 export type Role = 'bullpen' | 'recover' | 'strength' | 'prep' | 'off';
 
@@ -118,7 +118,7 @@ const PREP: Record<Exclude<Feel, 'pain'>, Plan> = {
     headline: 'Get ready for your bullpen.',
     say: ['Full arm care, then easy catch play. Nothing hard today.'],
     blocks: [
-      { title: 'Warm-up', note: 'About 20 minutes. Same order as bullpen day.', items: [...armWarmup, EX.shoulderTube] },
+      { title: 'Warm-up', note: 'About 20 minutes. Same order as bullpen day.', items: [...throwWarmup, EX.shoulderTube] },
       { title: 'Easy throwing', note: 'Nothing hard today. Regular baseball only.', items: [easyCatch, EX.rocker, EX.walkingWindup] },
     ],
   },
