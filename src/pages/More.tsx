@@ -3,6 +3,7 @@ import { navigate } from '../components/common';
 // Everything that is not used every day, one tap away from the bottom bar.
 const ITEMS: Array<[string, string, string]> = [
   ['/schedule', 'Schedule', 'Every coach plans it together: what is allowed, practices, games and days out'],
+  ['/coaches', 'Coaches', 'Add a coach, send a sign-in link, rename or remove'],
   ['/practice', 'Practice', 'Arm check-ins, holds, this practice\'s pitch limit and effort, paper and helper cards'],
   ['/practice/messages', 'Player messages', 'Drafts to send through GameChanger'],
   ['/tests', 'Test day', 'Broad jump, med ball speed, height and weight every 6 to 8 weeks, with how to measure'],

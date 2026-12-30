@@ -6,6 +6,7 @@ import { drillProgress, logs, shift, throwLabel, throwingDays, type ArmCareLog, 
 import { DrillCard } from '../plan/PlayerLogs';
 import { boiseDay } from '../plan/PlanPage';
 import { Brand } from '../components/Brand';
+import { CoachStaff } from '../components/CoachStaff';
 import { useTopOn } from '../components/common';
 import { SchedulePlanner } from '../components/SchedulePlanner';
 import { useScheduleStore } from '../lib/scheduleStore';
@@ -338,54 +339,7 @@ function AddDrill({ playerId, onDone }: { playerId: string; onDone: () => Promis
   );
 }
 
-interface CoachRow { user_id: string; name: string; username: string | null; is_owner: boolean }
 function Staff({ me }: { me: Me }) {
-  const [rows, setRows] = useState<CoachRow[]>([]);
-  const [name, setName] = useState('');
-  const [shown, setShown] = useState<{ username: string; password: string; name?: string } | null>(null);
-  const [arm, setArm] = useState<string | null>(null);
-  const [error, setError] = useState('');
-  const load = useCallback(async () => {
-    setRows(must(await sb().from('coaches').select('user_id, name, username, is_owner').order('created_at')) as CoachRow[]);
-  }, []);
-  useEffect(() => { load().catch((e) => setError((e as Error).message)); }, [load]);
-  async function act(body: Record<string, unknown>, after?: (out: Record<string, string>) => void) {
-    setError('');
-    try { const out = await callAccounts(sb(), body) as unknown as Record<string, string>; after?.(out); await load(); } catch (e) { setError((e as Error).message); }
-  }
-  return (
-    <section>
-      <h2>Coaches</h2>
-      <ul className="log-list">
-        {rows.map((c) => (
-          <li key={c.user_id}>
-            <span><strong>{c.is_owner ? 'Pitching coach' : c.name}</strong> <span className="hint">{c.username}</span></span>
-            {me.is_owner && !c.is_owner && (
-              <span>
-                <button className="btn ghost small" onClick={() => act({ action: 'reset_coach_password', user_id: c.user_id }, (o) => setShown({ username: o.username, password: o.password, name: c.name }))}>New password</button>
-                {arm === c.user_id
-                  ? <button className="btn danger small" onClick={() => { setArm(null); void act({ action: 'remove_coach', user_id: c.user_id }); }}>Tap again to remove</button>
-                  : <button className="btn ghost small" onClick={() => setArm(c.user_id)}>Remove</button>}
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
-      {shown && (
-        <div className="panel">
-          <p>Login for <strong>{shown.name}</strong>. It shows only now, so send it to them.</p>
-          <p>Username: <strong>{shown.username}</strong><br />Password: <strong>{shown.password}</strong></p>
-          <button className="btn" onClick={() => void navigator.clipboard?.writeText(coachInvite(shown.username, shown.password))}>Copy</button>
-          <button className="btn ghost" onClick={() => setShown(null)}>Done</button>
-        </div>
-      )}
-      {me.is_owner ? (
-        <form className="stack" onSubmit={(e) => { e.preventDefault(); const n = name.trim(); void act({ action: 'add_coach', name: n }, (o) => { setShown({ username: o.username, password: o.password, name: n }); setName(''); }); }}>
-          <label>Coach&rsquo;s name<input value={name} onChange={(e) => setName(e.target.value)} required maxLength={40} /></label>
-          <button className="btn primary">Give a coach login</button>
-        </form>
-      ) : <p className="hint">The pitching coach adds and removes coach logins.</p>}
-      {error && <p className="error" role="alert">{error}</p>}
-    </section>
-  );
+  const client = useCallback(async () => sb(), []);
+  return <CoachStaff client={client} isOwner={me.is_owner} />;
 }

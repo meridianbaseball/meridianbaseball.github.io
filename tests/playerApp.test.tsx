@@ -1,5 +1,5 @@
 import { blankTest } from '../src/lib/testDay';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -49,6 +49,13 @@ vi.mock('@supabase/supabase-js', () => {
           const me = (server.tables.players ?? []).find((r) => r.user_id === server.session?.user.id && r.arm_permission);
           if (!me) return { data: null, error: { message: "A parent''s OK comes first" } };
           Object.assign(me, { first_name: a.first_name.trim(), last_name: a.last_name.trim(), photo: a.photo ?? me.photo ?? null, profile_at: new Date().toISOString() });
+          return { data: null, error: null };
+        }
+        if (fn === 'rename_coach') {
+          const a = args as unknown as { coach_user: string; new_name: string };
+          const c = (server.tables.coaches ?? []).find((r) => r.user_id === a.coach_user);
+          if (!c) return { data: null, error: { message: 'Coach not found' } };
+          c.name = a.new_name.trim();
           return { data: null, error: null };
         }
         if (fn !== 'give_parent_ok') return { data: null, error: { message: 'unknown' } };
@@ -419,8 +426,55 @@ describe('coach view', () => {
     // An assistant sees the staff list but can't hand out coach logins.
     await user.click(screen.getByRole('button', { name: 'All pitchers' }));
     await user.click(screen.getByRole('link', { name: 'Coaches' }));
-    expect(await screen.findByText('The pitching coach adds and removes coach logins.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Give a coach login' })).toBeNull();
+    expect(await screen.findByText('The pitching coach adds and removes coaches.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add coach' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+  });
+
+  it('the pitching coach manages the staff in one place: add, send a fresh link, rename, remove', async () => {
+    const user = userEvent.setup();
+    server.tables.users.push({ id: 'c1', email: 'coach@accounts.meridian-pitching-lab.app', password: 'x' });
+    server.tables.coaches.unshift({ user_id: 'c1', name: null, username: 'coach', is_owner: true });
+    const calls: Array<Record<string, unknown>> = [];
+    vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+      const body = JSON.parse(init.body) as Record<string, unknown>;
+      calls.push(body);
+      if (body.action === 'add_coach') { server.tables.coaches.push({ user_id: 'c9', name: body.name, username: 'coachjo', is_owner: false }); return new Response(JSON.stringify({ username: 'coachjo', password: 'aaaa-bbbb-cccc', name: body.name })); }
+      if (body.action === 'reset_coach_password') return new Response(JSON.stringify({ username: 'coachsam', password: 'new1-new2-new3' }));
+      if (body.action === 'remove_coach') { server.tables.coaches = server.tables.coaches.filter((c) => c.user_id !== body.user_id); return new Response(JSON.stringify({ ok: true })); }
+      return new Response('{}', { status: 400 });
+    });
+    const shared: string[] = [];
+    Object.defineProperty(navigator, 'share', { value: async ({ text }: { text: string }) => { shared.push(text); }, configurable: true });
+    server.session = { user: { id: 'c1' }, access_token: 't' };
+    render(<CoachPage />);
+    await user.click(await screen.findByRole('link', { name: 'Coaches' }));
+    expect(await screen.findByText('Pitching coach (you)')).toBeTruthy();
+    // Add: the link is ready to text.
+    await user.type(screen.getByLabelText(/New coach/), 'Jo Park');
+    await user.click(screen.getByRole('button', { name: 'Add coach' }));
+    await user.click(await screen.findByRole('button', { name: 'Send Jo Park the link' }));
+    expect(shared[0]).toMatch(/staff\.html#join=coachjo\.aaaa-bbbb-cccc/);
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    // Send link again for Sam: a fresh password, so an old link stops working.
+    const sam = (await screen.findByText('Sam')).closest('li')!;
+    await user.click(within(sam).getByRole('button', { name: 'Send link' }));
+    await user.click(await screen.findByRole('button', { name: 'Send Sam the link' }));
+    expect(shared[1]).toMatch(/#join=coachsam\.new1-new2-new3/);
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    // Rename.
+    await user.click(within(sam).getByRole('button', { name: 'Rename' }));
+    await user.clear(screen.getByLabelText("Coach's name"));
+    await user.type(screen.getByLabelText("Coach's name"), 'Sam Ortiz');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Sam Ortiz')).toBeTruthy();
+    // Remove takes two taps.
+    const row = screen.getByText('Sam Ortiz').closest('li')!;
+    await user.click(within(row).getByRole('button', { name: 'Remove' }));
+    await user.click(within(row).getByRole('button', { name: 'Tap again to remove' }));
+    await waitFor(() => expect(screen.queryByText('Sam Ortiz')).toBeNull());
+    expect(calls.map((c) => c.action)).toEqual(['add_coach', 'reset_coach_password', 'remove_coach']);
+    vi.unstubAllGlobals();
   });
 
   it('coach profiles show under Coaches, not in the pitcher list', async () => {
