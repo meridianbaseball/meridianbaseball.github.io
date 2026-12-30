@@ -91,7 +91,7 @@ export function ramp(input: RampInput): Ramp {
   const fmt = (d: string) => at(d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 
   if (stopped) return { ...base, state: 'stopped', headline: 'Stopped: athletic trainer first', why: 'Pain, a restriction or an open hold. No throwing until the athletic trainer clears it. The plan picks up where it left off.' };
-  if (today < RAMP_START) return { ...base, state: 'not-started', headline: `Starts ${fmt(RAMP_START)}`, why: `First bullpen: ${ROWS[0].pitches} pitches at ${ROWS[0].effort}. 100% the week of ${fmt(fullPlanned)} if every week goes to plan.` };
+  if (today < RAMP_START) return { ...base, state: 'not-started', headline: 'Week 1', why: `First bullpen: ${ROWS[0].pitches} pitches at ${ROWS[0].effort}. 100% the week of ${fmt(fullPlanned)} if every week goes to plan.` };
   if (row >= FULL_ROW) return { ...base, state: 'full', headline: 'At 100%', why: doneNow ? 'This week\u2019s bullpen is done.' : `This week: ${ROWS[row].pitches}.` };
   const lastMiss = [...weeks].reverse().find((w) => w.result === 'missed' || w.result === 'held');
   if (behind > 0) return { ...base, state: 'behind', headline: `${behind} week${behind === 1 ? '' : 's'} behind`, why: `${lastMiss?.result === 'held' ? 'A week repeated after a sore check-in' : 'A missed week'} moves 100% to the week of ${fmt(fullOn)} (planned ${fmt(fullPlanned)}). Missed pitches are never made up.` };

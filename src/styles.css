@@ -497,6 +497,7 @@ body, button, input, select, textarea { word-spacing: .08em; }
 .fig-tube { fill: none; stroke: #4b5563; stroke-width: 3; }
 .fig-hammer { stroke: #4b5563; stroke-width: 3; stroke-linecap: round; }
 .fig-prop { fill: #d6d9df; }
+.fig-prop-line { stroke: #d6d9df; stroke-width: 3; stroke-linecap: round; }
 .ex-list:has(> .ex-item) { padding-left: 0; list-style: none; }
 .fig-medball { fill: #8b5e34; stroke: #5c3d20; stroke-width: 1.5; }
 /* Test day */

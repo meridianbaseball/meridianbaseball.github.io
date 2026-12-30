@@ -1,3 +1,7 @@
+import { LEVELS, type Level } from '../lib/strengthGoals';
+
+/** Body-weight multiples from level 2 to 5, e.g. "1.25x, 1.5x, 1.75x, 2x". */
+const ratioPath = (pick: (l: Level) => number | null) => LEVELS.map(pick).filter((x): x is number => x != null).map((x) => `${x}x`).join(', ').replace(/, ([^,]+)$/, ' and $1');
 // The daily arm plans players see. Fixed, coach-approved content: the page only picks among these,
 // it never builds a workout on the spot. Source: "Meridian arm care routine (draft for trainer review)".
 // Doses: arm strength from the published Thrower's Ten (2 x 10 off-season, 1 x 10 once games start, hold 2 seconds at the top);
@@ -59,9 +63,16 @@ export const EX: Record<string, Exercise> = {
   birdDog: { id: 'birdDog', dose: '1 x 6 each side, 3-second hold', name: 'Bird dog', how: 'Hands and knees. Reach the opposite arm and leg long, no twisting. Back stays flat enough to hold a ball.' },
   threadNeedle: { id: 'threadNeedle', dose: '8 each side', name: 'Thread the needle', how: 'Hands and knees. Reach one arm under your body, then open it up to the ceiling, eyes following the hand. Both sides.' },
   squeezeCarry: { id: 'squeezeCarry', dose: '1 carry each arm, 20 yards', name: 'Squeeze carry', how: 'Hold a heavy bucket or dumbbell, about 25 pounds, in one hand. Squeeze as hard as you can, stand tall and walk 20 yards. Switch hands. Lighter if your strength coach says so.' },
-  lowerCore: { id: 'lowerCore', dose: "Strength coach's plan", name: 'Lower body and core', how: 'Legs and core only today: squat, trap bar deadlift, split squat and core. No chin-ups or push-ups.' },
-  lifts: { id: 'lifts', dose: "Strength coach's plan", name: 'Strength lifts', how: 'Trap bar deadlift, squat, rear-foot-elevated split squat, chin-ups and push-ups at the weights for your level, then core. Your coach has your goals.' },
+  trapBar: { id: 'trapBar', dose: '3 x 5', name: 'Trap bar deadlift', how: `Feet under the bar, chest up, push the floor away. Use a weight you could lift 2 more times with good form. Goal for levels 2 to 5: ${ratioPath((l) => l.trapBar)} your body weight.` },
+  squat: { id: 'squat', dose: '3 x 5', name: 'Squat', how: `Brace, sit down between your heels, knees over toes, stand tall. Level 1 is goblet squats until your strength coach OKs your form. Goal for levels 2 to 5: ${LEVELS.filter((l) => l.squat && l.squat[0] === l.squat[1]).map((l) => `${l.squat?.[0]}x`).join(', ')}, then ${LEVELS[4].squat?.[0]}x to ${LEVELS[4].squat?.[1]}x your body weight.` },
+  splitSquat: { id: 'splitSquat', dose: '3 x 6 each leg', name: 'Rear-foot-elevated split squat', how: 'Back foot on a bench, front shin about straight up. Lower until the back knee is just off the floor. Goal: both legs lift the same weight, within about 10%.' },
+  chinUps: { id: 'chinUps', dose: '3 sets, stop 2 short of your max', name: 'Chin-ups', how: `Palms toward you, chin over the bar, all the way down each rep. Goal for levels 1 to 5: ${LEVELS.map((l) => l.chinUps).join(', ')} or more in a row.` },
+  pushUps: { id: 'pushUps', dose: '3 sets, stop 2 short of your max', name: 'Push-ups', how: `Straight line head to heels, chest to a fist off the floor. Goal for levels 1 to 5: ${LEVELS.map((l) => l.pushUps).join(', ')} or more in a row.` },
+  core: { id: 'core', dose: '2 x 20 seconds each side', name: 'Side plank to finish', how: 'Elbow under shoulder, straight line head to feet. Both sides.' },
 };
+
+export const lifts = [EX.trapBar, EX.squat, EX.splitSquat, EX.chinUps, EX.pushUps, EX.core];
+export const lowerLifts = [EX.trapBar, EX.squat, EX.splitSquat, EX.core];
 
 export const mobility = [EX.openBooks, EX.hip9090, EX.shoulderStretch, EX.balanceReach];
 /** The full band series, in order, done the same way every time. */
@@ -118,7 +129,7 @@ export const PLANS_BY_FEEL: Record<Exclude<Feel, 'pain'>, Record<DayKind, Plan>>
       blocks: [
         { title: 'Before lifting', note: 'About 15 minutes. The band series builds strength on lifting days.', items: armWarmup },
         { title: 'Arm strength', note: 'Light weights, about 2 to 5 pounds. Hold 2 seconds at the top, lower slowly. 1 x 10 once games start. Stop any exercise that hurts.', items: armStrength },
-        { title: 'Lift', items: [EX.lifts] },
+        { title: 'Lift', note: 'Same lifts for everyone. Your strength coach places you in a level from 1 (Learn) to 5 (Elite), and you move up when you hit the numbers with good form. The goal is your own next level, not anyone else\u2019s.', items: lifts },
       ],
     },
     off: {
@@ -141,7 +152,7 @@ export const PLANS_BY_FEEL: Record<Exclude<Feel, 'pain'>, Record<DayKind, Plan>>
       say: ['Skip the dumbbell shoulder work today.'],
       blocks: [
         { title: 'Before lifting', note: 'Use your lightest band today.', items: armWarmup },
-        { title: 'Lift', items: [EX.lowerCore] },
+        { title: 'Lift', note: 'Legs and core only today. No chin-ups or push-ups.', items: lowerLifts },
       ],
     },
     off: {
@@ -161,7 +172,7 @@ export const PLANS_BY_FEEL: Record<Exclude<Feel, 'pain'>, Record<DayKind, Plan>>
       say: ['Nothing that loads your throwing arm today.', soreTwice],
       blocks: [
         { title: 'Before lifting', note: 'Mobility only. No bands.', items: mobility },
-        { title: 'Lift', items: [EX.lowerCore] },
+        { title: 'Lift', note: 'Legs and core only today. No chin-ups or push-ups.', items: lowerLifts },
       ],
     },
     off: {
