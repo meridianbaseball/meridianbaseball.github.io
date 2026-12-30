@@ -621,3 +621,6 @@ button.sched-tap { cursor: pointer; }
 .turns li:not(:has(form)) > .row { flex-wrap: nowrap; flex: none; gap: 2px; }
 .turns li:not(:has(form)) .btn { white-space: nowrap; padding: 8px 12px; font-size: 15px; }
 .turn-who { display: flex; flex-direction: column; min-width: 0; }
+.staff-list { list-style: none; padding: 0; margin: 0 0 12px; }
+.staff-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.08); }
+.add-coach { align-items: flex-end; }
