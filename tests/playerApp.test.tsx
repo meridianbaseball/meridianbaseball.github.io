@@ -129,7 +129,7 @@ describe('player app', () => {
     server.session = { user: { id: 'u1' }, access_token: 't' };
     const user = userEvent.setup();
     render(<PlanPage />);
-    await user.click(await screen.findByRole('button', { name: 'Pain, not just soreness' }));
+    await user.click(await screen.findByRole('switch', { name: 'Hurt' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/Stop\. No throwing/)).toBeTruthy();
     expect(screen.queryByText('What kind of day is it?')).toBeNull();
@@ -405,7 +405,7 @@ describe('player logs and drills', () => {
     expect(server.tables.player_armcare[0]).toMatchObject({ player_id: 'p1', day: today, done: boxes.length === 1 ? 'all' : 'some', total: boxes.length });
     for (const b of within(list).getAllByRole('checkbox').slice(1)) { await user.click(b); await waitFor(() => expect(b.getAttribute('aria-checked')).toBe('true')); }
     await waitFor(() => expect(server.tables.player_armcare[0]).toMatchObject({ done: 'all' }));
-    expect(screen.getByText(new RegExp(`${boxes.length} of ${boxes.length} done`))).toBeTruthy();
+    expect(screen.getByRole('img', { name: `${boxes.length + 1} of ${boxes.length + 1} done today` })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Long toss' }));
     await user.type(screen.getByLabelText('Throws'), '40');
     await user.click(screen.getByRole('button', { name: '70%' }));

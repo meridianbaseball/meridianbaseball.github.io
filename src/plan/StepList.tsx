@@ -11,18 +11,21 @@ export function stepHint(b: Block): string {
   return time ?? (b.items.length ? `${b.items.length} exercise${b.items.length === 1 ? '' : 's'}` : b.note ?? '');
 }
 
-export function StepList({ blocks, done, onTick, busy }: { blocks: Block[]; done?: string[]; onTick?: (title: string) => void; busy?: boolean }) {
+/** `checkedIn` puts his finished check-in in front as step 1. */
+export function StepList({ blocks, done, onTick, busy, checkedIn }: { checkedIn?: boolean; blocks: Block[]; done?: string[]; onTick?: (title: string) => void; busy?: boolean }) {
   const next = onTick ? blocks.find((b) => !done?.includes(b.title))?.title : undefined;
   return (
     <ol className="steps" aria-label={onTick ? "Today's list" : 'The plan'}>
+      {checkedIn && <li className="is-done"><span className="step-num on" aria-hidden="true">{'\u2713'}</span><div className="step-text"><strong>Check-in</strong></div></li>}
       {blocks.map((b, i) => {
+        const n = i + (checkedIn ? 2 : 1);
         const on = !!done?.includes(b.title);
         const text = <><strong>{b.title}</strong><span className="hint">{stepHint(b)}</span></>;
         return (
           <li key={b.title} className={`${on ? 'is-done' : ''} ${next === b.title ? 'is-next' : ''}`}>
             {onTick
-              ? <button className="step-tick" role="checkbox" aria-checked={on} aria-label={`${b.title} done`} disabled={busy} onClick={() => onTick(b.title)}><span className={`todo-box ${on ? 'on' : ''}`} aria-hidden="true">{on ? '\u2713' : ''}</span></button>
-              : <span className="step-num" aria-hidden="true">{i + 1}</span>}
+              ? <button className="step-tick" role="checkbox" aria-checked={on} aria-label={`${b.title} done`} disabled={busy} onClick={() => onTick(b.title)}><span className={`step-num ${on ? 'on' : ''}`} aria-hidden="true">{on ? '\u2713' : n}</span></button>
+              : <span className="step-num" aria-hidden="true">{n}</span>}
             {b.items.length === 0 ? <div className="step-text">{text}</div> : (
               <details className="step">
                 <summary className="step-text">{text}</summary>
