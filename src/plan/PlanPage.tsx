@@ -8,9 +8,9 @@ import { VideoContext, useVideos } from './videos';
 import { ArmScale } from '../components/ArmScale';
 import { shown, shownOr } from '../lib/armScale';
 import { armState, armStateOn, feelOf, sorePlan, soreWord, stateFromFeel, type ArmState, type Entry, type Hold } from '../lib/soreness';
-import { armFirstDays, dayWord, withTrack, type FocusToday, type Step } from '../lib/track';
+import { dayWord, extrasOn, regularDay, type FocusToday, type Step } from '../lib/track';
 import type { Track } from '../types';
-import { RAMP_START, penLine, ramp, rowOn, type Ramp } from '../lib/ramp';
+import { RAMP_START, penLine, ramp, repeats, rowOn, type Ramp } from '../lib/ramp';
 import { RampPanel } from '../components/RampPanel';
 
 const playerClient = () => Promise.resolve(client('player'));
@@ -223,19 +223,19 @@ function Today({ me, sched, onOpenSchedule, onParentOk, onProfile }: { me: Remot
       ]);
       if (!live) return;
       setKept(new Set([...c.map((x) => x.day), ...care.filter((x) => x.done !== 'none').map((x) => x.day)]));
-      setPast(c.map((x) => ({ date: x.day, scale: x.arm_scale, flag: x.flag })));
+      setPast(c.map((x) => ({ date: x.day, scale: x.arm_scale, flag: x.flag, areas: x.areas })));
       setLastBullpen(b.filter((x) => x.date <= day).map((x) => x.date).sort().at(-1) ?? null);
       const penDays = [...b.filter((x) => x.thrown > 0).map((x) => x.date), ...t.filter((x) => x.kind === 'bullpen' || x.kind === 'game').map((x) => x.day)];
       const painDays = c.filter((x) => x.flag).map((x) => x.day);
-      const heldDays = c.filter((x) => (x.arm_scale ?? 0) >= 5).map((x) => x.day);
+      const heldDays = c.filter((x) => repeats(x.day, x.arm_scale)).map((x) => x.day);
       const fb = b.flatMap((x) => x.types.filter((y) => /fastball|^fb$/i.test(y.type)).map((y) => y.highMph ?? 0));
-      setRoad({ r: ramp({ armFirst: armFirstDays(me.track), today: day, penDays, painDays, heldDays, stopped: c.some((x) => x.day === day && !!x.flag) }), topFb: Math.max(0, ...fb) || null });
+      setRoad({ r: ramp({ today: day, penDays, painDays, heldDays, stopped: c.some((x) => x.day === day && !!x.flag) }), topFb: Math.max(0, ...fb) || null });
     })();
     return () => { live = false; };
-  }, [me.id, me.arm_permission, me.track, day, from]);
+  }, [me.id, me.arm_permission, day, from]);
   const planFeel: Feel | null = me.arm_permission ? (last && !again ? feel : null) : askedFeel;
   // With his check-ins, the last two weeks decide the day; without them, only the word he tapped.
-  const hist: Entry[] | null = me.arm_permission && past ? [...past.filter((x) => x.date !== day), ...(todays ?? []).filter((c) => c.day === day).map((c) => ({ date: c.day, scale: c.arm_scale, flag: c.flag }))] : null;
+  const hist: Entry[] | null = me.arm_permission && past ? [...past.filter((x) => x.date !== day), ...(todays ?? []).filter((c) => c.day === day).map((c) => ({ date: c.day, scale: c.arm_scale, flag: c.flag, areas: c.areas }))] : null;
   const hold = (me.arm_hold as Hold | null | undefined) ?? null;
   const keptNow = useMemo(() => (last ? new Set([...kept, day]) : kept), [kept, last, day]);
   const showPlan = planFeel !== null && (!me.arm_permission || past !== null);
@@ -304,7 +304,7 @@ function Today({ me, sched, onOpenSchedule, onParentOk, onProfile }: { me: Remot
         </section>
       )}
       <LogToday me={me} />
-      {road && !(hist && !throwsToday(armState(hist, hold, day))) && <RampPanel r={road.r} topFb={road.topFb} you />}
+      {road && !(hist && !onRegular(armState(hist, hold, day))) && <RampPanel r={road.r} topFb={road.topFb} you />}
     </>
   );
 }
@@ -457,7 +457,7 @@ export function Cycle({ kept, checkedIn, hist, hold, feel, lastBullpen, gamePlan
             <button key={d.date} role="tab" aria-selected={i === pick} className={`cycle-day ${i === pick ? 'on' : ''} role-${d.role}`} onClick={() => setPick(i)}>
               <span className="cycle-when">{label(d.date, i)}</span>
               <span className="cycle-num">{Number(d.date.slice(8))}</span>
-              <span className="cycle-what">{soreWord(stateOn(d.date), d.role) ?? dayWord(track, d.role, d.date, step?.(d.date) ?? null)}</span>
+              <span className="cycle-what">{soreWord(stateOn(d.date), d.role) ?? dayWord(d.role, d.date, step?.(d.date) ?? null)}</span>
             </button>
           ))}
         </div>
@@ -469,13 +469,13 @@ export function Cycle({ kept, checkedIn, hist, hold, feel, lastBullpen, gamePlan
   );
 }
 
-/** Throwing can go ahead, full or lighter. */
-const throwsToday = (s: ArmState) => s.stage === 'full' || s.stage === 'light';
+/** On the regular plan: the road, with its bullpen counts, only shows then. */
+const onRegular = (s: ArmState) => s.stage === 'full';
 
-/** One day of his plan: the sore-arm plan when his arm comes first, otherwise the day with his focus in it. */
-export function dayPlan(arm: ArmState, track: Pick<Track, 'main' | 'second'> | null | undefined, role: Role, step: Step | null, date: string): { plan: Plan; focus: FocusToday | null } {
+/** One day of his plan: the sore arm plan when his arm comes first, otherwise the regular plan. */
+export function dayPlan(arm: ArmState, track: Pick<Track, 'main'> | null | undefined, role: Role, step: Step | null, date: string): { plan: Plan; focus: FocusToday | null } {
   const first = sorePlan(arm, role);
-  return first ? { plan: first, focus: null } : withTrack(planForRole('good', role), track, role, 'good', step, date);
+  return first ? { plan: first, focus: null } : regularDay(planForRole('good', role), extrasOn(track), role, 'good', step, date);
 }
 
 /** Arm care: by his check-in when there is one, otherwise by asking how the arm feels. */

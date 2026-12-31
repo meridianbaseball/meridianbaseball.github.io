@@ -1,93 +1,67 @@
-// His main focus on the coach's page: what the records point to, one tap to use it, one tap to pick another.
+// Two plans (RJ, Dec 31): the regular plan for everyone, and the sore arm plan his check-in number switches on.
 import { useState } from 'react';
 import { db } from '../db';
-import type { Athlete, TrackId } from '../types';
-import { BASIS, STEPS, TRACKS, WEEK, dayType, saveTrack, secondAllowed, trackLabel, weekCounts, withTrack, type Suggestion, type WeekCounts } from '../lib/track';
-import { FIRST_PRACTICE, planForRole } from '../plan/cycle';
+import type { Athlete } from '../types';
+import { EXTRAS_LINE, WEEK, WEEK_LINE, extrasOn, regularDay, setExtras } from '../lib/track';
+import { planForRole } from '../plan/cycle';
+import { KIND, ShowSources, SourceNote, WEEK_SOURCES } from '../plan/sources';
 import { StepList } from '../plan/StepList';
-import { BANDS } from '../lib/soreness';
+import { BANDS, type ArmState } from '../lib/soreness';
 
-export function TrackPanel({ a, s, today }: { a: Athlete; s: Suggestion | undefined; today: string }) {
-  const [open, setOpen] = useState(false);
-  const t = a.track ?? null;
-  const differs = !!s?.main && s.main !== t?.main;
-  const save = (main: TrackId, second: TrackId | null) => saveTrack(db, a, main, second, today);
+const SORE_LINE: Record<Exclude<ArmState['stage'], 'full'>, string> = {
+  light: 'He checked in at 3. Easy catch today, and a bullpen day turns into arm care.',
+  sore: 'He checked in at 4 or 5. No throwing today, then two easy days.',
+  back: 'Easy throwing days on the way back to the regular plan.',
+  stop: 'Pain today. No throwing until the athletic trainer clears him.',
+  around: 'No throwing until the athletic trainer clears him and a coach records it.',
+};
+
+/** Which of the two plans he is on today, and the one switch a coach has. */
+export function PlanPanel({ a, arm, today }: { a: Athlete; arm: ArmState; today: string }) {
+  const on = extrasOn(a.track);
   return (
-    <section className="panel track" aria-label="Main focus">
-      <div className="ramp-top">
-        <span><span className="track-kicker">Main focus</span><span className="ramp-head">{t ? trackLabel(t.main) : 'Not picked yet'}</span>{t?.second && <span className="track-second">also {trackLabel(t.second).toLowerCase()}</span>}</span>
-        <button className="btn small" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Done' : t ? 'Change' : 'Pick'}</button>
+    <section className="panel track" aria-label="His plan">
+      <span className="track-kicker">His plan</span><span className="ramp-head">{arm.stage === 'full' ? 'Regular plan' : 'Sore arm plan'}</span>
+      <p className="ramp-line">{arm.stage === 'full' ? 'The same as everyone. It changes on its own if he checks in at 3 or higher.' : SORE_LINE[arm.stage]}</p>
+      <div className="extras">
+        <div><strong>Velocity extras</strong><p className="hint">{EXTRAS_LINE}</p></div>
+        <button type="button" role="switch" aria-checked={on} aria-label="Velocity extras" className={`hurt switch ${on ? 'on' : ''}`} onClick={() => void setExtras(db, a, !on, today)}><i aria-hidden="true" /></button>
       </div>
-      {s && (
-        <div className="track-why">
-          <p className="ramp-line">{differs && <strong>{t ? 'His records now point to' : 'Suggested:'} {t ? trackLabel(s.main!).toLowerCase() : trackLabel(s.main!)}. </strong>}{s.why}{s.needsStandard && <> <a href="#/progress">Set it in Stats</a></>}</p>
-          {differs && !open && <button className="btn small primary" onClick={() => void save(s.main!, s.second)}>Use {trackLabel(s.main!).toLowerCase()}</button>}
-        </div>
-      )}
-      {open && (
-        <>
-          <div className="chips" role="group" aria-label="Pick his main focus">
-            {TRACKS.map((x) => <button key={x.id} className={`chip ${t?.main === x.id ? 'on' : ''}`} aria-pressed={t?.main === x.id} onClick={() => void save(x.id, t?.second ?? null)}>{x.label}</button>)}
-          </div>
-          {t && (
-            <>
-              <p className="label">Second focus, if he needs one</p>
-              <div className="chips" role="group" aria-label="Pick a second focus">
-                {TRACKS.filter((x) => x.id !== 'arm' && secondAllowed(t.main, x.id)).map((x) => <button key={x.id} className={`chip ${t.second === x.id ? 'on' : ''}`} aria-pressed={t.second === x.id} onClick={() => void save(t.main, t.second === x.id ? null : x.id)}>{x.label}</button>)}
-              </div>
-            </>
-          )}
-        </>
-      )}
     </section>
   );
 }
 
-const SQUARES: Array<[string, (c: WeekCounts) => number, string]> = [
-  ['Velocity', (c) => c.types.velo, 'velo'], ['Skill', (c) => c.types.skill, 'skill'], ['Recovery', (c) => c.types.recovery, 'recovery'], ['Off', (c) => c.types.off, 'off'],
-  ['Warm-up', (c) => c.armCare, 'body'], ['Arm strength', (c) => c.strength, 'body'],
-];
-
-/** One focus on one screen: its three steps, its week, and what it rests on. */
-export function TrackGuide({ main, second = null }: { main: TrackId; second?: TrackId | null }) {
-  const t = { main, second };
-  const c = weekCounts(t);
+/** The regular week on one screen, and where it all comes from. */
+export function PlanGuide({ extras = false }: { extras?: boolean }) {
   return (
-    <div className="guide">
-      <ol className="guide-steps">{STEPS[main].map(([title, text]) => <li key={title}><strong>{title}</strong><p>{text}</p></li>)}</ol>
-      <h3>His week</h3>
-      <ul className="squares">
-        {SQUARES.map(([label, n, kind], i) => (
-          <li key={label} className={i === 4 ? 'gap' : ''}><span>{label}</span><span className="sq-row" aria-hidden="true">{Array.from({ length: 7 }, (_, k) => <i key={k} className={k < n(c) ? `on ${kind}` : ''} />)}</span><strong>{n(c)}<span className="hint"> a week</span></strong></li>
-        ))}
-      </ul>
-      <p className="hint">Catch six days a week, hard throwing on Wednesday and Saturday, Sunday off.{main !== 'arm' && ` Full effort waits for the ramp: ${main === 'velo' ? 'max long toss at 90% and pulldowns at 95%' : 'max long toss at 90%'}, Saturdays only. Once practice starts, games are his hard days.`}</p>
-      <WeekDays t={t} />
-      <details className="ramp-more">
-        <summary>What it rests on</summary>
-        <p><strong>Studies:</strong> {BASIS[main].evidence}</p>
-        <p><strong>Coaching theory:</strong> {BASIS[main].theory}</p>
-        <p><strong>Drills that fit:</strong> {BASIS[main].drills}</p>
-      </details>
-    </div>
+    <ShowSources.Provider value>
+      <div className="guide">
+        <dl className="week-line">{WEEK_LINE.map(([d, x]) => <div key={d}><dt>{d}</dt><dd>{x}</dd></div>)}</dl>
+        <WeekDays extras={extras} />
+        <details className="ramp-more">
+          <summary>Where the week comes from</summary>
+          <dl className="week-line">{WEEK_SOURCES.map(([d, x]) => <div key={d}><dt>{d}<span className={`src-tag k-${x.kind}`}>{KIND[x.kind].label}</span></dt><dd><SourceNote s={x} /></dd></div>)}</dl>
+          <p><strong>What the labels mean</strong></p>
+          <dl className="week-line">{Object.values(KIND).map((k) => <div key={k.label}><dt>{k.label}</dt><dd className="hint">{k.means}</dd></div>)}</dl>
+        </details>
+      </div>
+    </ShowSources.Provider>
   );
 }
 
-const DAY_WORD = { velo: 'Velocity', skill: 'Skill', recovery: 'Recovery', off: 'Off' } as const;
-
-/** Every warm-up, drill, lift and arm care exercise in one focus's week, a day at a time, exactly as his app shows it at 100%. */
-function WeekDays({ t }: { t: { main: TrackId; second: TrackId | null } }) {
+/** Every exercise in the week, a day at a time, exactly as the app shows it at 100%. */
+function WeekDays({ extras }: { extras: boolean }) {
   const [i, setI] = useState(2);
   const [date, role] = WEEK[i];
-  const { plan, focus } = withTrack(planForRole('good', role), t, role, 'good', { pct: 100, week: 8 }, date);
+  const { plan, focus } = regularDay(planForRole('good', role), extras, role, 'good', { pct: 100, week: 8 }, date);
   const name = (d: string, o: 'short' | 'long') => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: o, timeZone: 'UTC' });
   return (
     <div className="week-days">
-      <h3>Day by day</h3>
+      <h3>What each day looks like</h3>
       <div className="day-tabs" role="group" aria-label="Pick a day">
         {WEEK.map(([d], k) => <button key={d} className={`chip ${k === i ? 'on' : ''}`} aria-pressed={k === i} aria-label={name(d, 'long')} onClick={() => setI(k)}>{name(d, 'short')}</button>)}
       </div>
-      <p><strong>{role === 'bullpen' ? 'Bullpen' : DAY_WORD[dayType(t, role, date)]}</strong>{focus && <span className="hint"> {focus.line}</span>}</p>
+      <p><strong>{role === 'bullpen' ? 'Hard throwing' : role === 'off' ? 'Off' : 'Easy catch'}</strong>{focus && <span className="hint"> {focus.line}</span>}</p>
       <StepList blocks={plan.blocks} />
     </div>
   );
@@ -98,8 +72,10 @@ export function SoreGuide() {
   return (
     <section className="panel" aria-label="Sore arm plan">
       <h2>Sore arm plan</h2>
+      <p className="hint">Starts on its own from his check-in number, and ends the same way.</p>
       <dl className="bands">{BANDS.map((b, i) => <div key={b.range} className={`band b${i}`}><dt>{b.range}<strong>{b.name}</strong></dt><dd><span className="hint">{b.feels}</span>{b.today}</dd></div>)}</dl>
-      <p className="hint">After pain, once the athletic trainer clears him: three easy throwing days, then his next bullpen. A missed bullpen is never made up.</p>
+      <p className="hint">After pain, once the athletic trainer clears him: three easy throwing days, then his next bullpen. A missed bullpen is never made up, and a week with one repeats, so he may open the season with a shorter pitch count.</p>
+      <p className="hint">Sore in the same spot at two check-ins in a row, 3 or higher: athletic trainer. Exercises for a sore spot come only from the athletic trainer&rsquo;s program.</p>
     </section>
   );
 }

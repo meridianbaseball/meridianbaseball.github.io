@@ -40,7 +40,7 @@ describe('arm plan content', () => {
   it('tired never adds dumbbell shoulder work and limits throwing to catch play', () => {
     const lift = planFor('tired', 'lift')!.blocks.flatMap((b) => b.items).map((x) => x.id);
     expect(lift).not.toContain('sideLyingEr');
-    expect(planFor('tired', 'throw')!.headline).toMatch(/Catch play only/);
+    expect(planFor('tired', 'throw')!.headline).toMatch(/Easy catch/);
   });
 
   it('every exercise has a dose, arm strength is 3 x 10 to 15 or one light set, and no em dashes', () => {

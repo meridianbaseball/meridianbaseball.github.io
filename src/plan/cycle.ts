@@ -14,14 +14,6 @@ export const PRACTICE_DAYS = [3, 6];
 /** One word for the week calendar. */
 export const ROLE_SHORT: Record<Role, string> = { bullpen: 'Bullpen', recover: 'Catch', strength: 'Catch', prep: 'Catch', off: 'Off' };
 
-export const ROLE_LABEL: Record<Role, string> = {
-  bullpen: 'Bullpen',
-  recover: 'Recovery',
-  strength: 'Strength',
-  prep: 'Get ready',
-  off: 'Off',
-};
-
 const dt = (d: string) => new Date(`${d}T12:00:00Z`);
 export function addDays(d: string, n: number): string {
   const x = dt(d);

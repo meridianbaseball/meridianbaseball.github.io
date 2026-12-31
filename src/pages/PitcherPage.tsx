@@ -16,6 +16,7 @@ import { clock } from '../lib/schedule';
 import { shortName } from '../lib/sync';
 import { schedule } from '../plan/cycle';
 import { type Feel } from '../plan/plans';
+import { ShowSources } from '../plan/sources';
 import { PlanView, dayPlan, withPen } from '../plan/PlanPage';
 import { armStateOn, coachLine, entriesFrom, feelOf, holdFrom, soreWord } from '../lib/soreness';
 import { shown, shownOr } from '../lib/armScale';
@@ -25,8 +26,8 @@ import { ensureCoach, playerAppOn } from '../lib/playerApp';
 import { logs, type ArmCareLog } from '../lib/logs';
 import { addDays } from '../plan/cycle';
 import { Gauges } from '../components/Gauges';
-import { armFirstDays, dayWord, gaugesFor, suggestAll, trackLabel } from '../lib/track';
-import { TrackPanel, TrackGuide } from '../components/TrackPanel';
+import { dayWord, extrasOn, gaugesFor } from '../lib/track';
+import { PlanGuide, PlanPanel } from '../components/TrackPanel';
 import { penLine, rampFromRecords, rowOn } from '../lib/ramp';
 import { RampPanel } from '../components/RampPanel';
 import { VideoContext, useVideos, type Videos } from '../plan/videos';
@@ -102,7 +103,7 @@ export function PitcherPage({ id }: { id: string }) {
       db.pitches.where('athleteId').equals(id).toArray(),
       db.otherThrows.where('athleteId').equals(id).toArray(),
     ]);
-    const road = rampFromRecords(today, { sessions, other, checkins, concerns, armFirst: armFirstDays(a.track) });
+    const road = rampFromRecords(today, { sessions, other, checkins, concerns });
     const health = armHealth(checkins, concerns, today);
     const topFb = pitches.filter((x) => typeof x.mph === 'number' && FASTBALL.test(x.pitchType ?? '')).reduce((m, x) => Math.max(m, x.mph as number), 0) || null;
     const lastBullpen = sessions.map((s) => s.date).filter((d) => d < today).sort().pop() ?? null;
@@ -111,12 +112,12 @@ export function PitcherPage({ id }: { id: string }) {
     const weighed = tests.filter((t) => t.weightLb).sort((x, y) => y.date.localeCompare(x.date))[0] ?? null;
     const arm = checkins.filter((c) => typeof c.armScale === 'number' || c.flag).sort((x, y) => y.at.localeCompare(x.at));
     const ready = await loadOne(a, today, depth);
-    return { a, lastBullpen, todays, hold, entries: entriesFrom(checkins), holdState: holdFrom(concerns), weighed, arm, ready, health, topFb, road, gauges: a.staff ? [] : await gaugesFor(db, id, today), suggestion: a.staff ? undefined : (await suggestAll(db, today)).get(id) };
+    return { a, lastBullpen, todays, hold, entries: entriesFrom(checkins), holdState: holdFrom(concerns), weighed, arm, ready, health, topFb, road, gauges: a.staff ? [] : await gaugesFor(db, id, today) };
   }, [id, today]);
 
   if (data === undefined) return <p className="hint">Loading.</p>;
   if (data === null) return <p className="empty">Pitcher not found. <a href="#/roster">Back to roster</a></p>;
-  const { a, lastBullpen, todays, hold, entries, holdState, weighed, arm, ready, health, topFb, road, suggestion, gauges } = data;
+  const { a, lastBullpen, todays, hold, entries, holdState, weighed, arm, ready, health, topFb, road, gauges } = data;
   const coach = !playerView;
   const dates = throwDates(events);
   const turns = turnsFor(events, shortName(a));
@@ -151,7 +152,7 @@ export function PitcherPage({ id }: { id: string }) {
         <button className={`seg-b ${coach ? '' : 'on'}`} aria-pressed={!coach} onClick={() => setPlayerView(true)}>What he sees</button>
       </div>
 
-      {coach && !a.staff && <TrackPanel a={a} s={suggestion} today={today} />}
+      {coach && !a.staff && <PlanPanel a={a} arm={stateOn(today)} today={today} />}
       {coach && !a.staff && <Gauges list={gauges} />}
       {!a.staff && <RampPanel r={road} topFb={topFb} />}
 
@@ -161,18 +162,18 @@ export function PitcherPage({ id }: { id: string }) {
             <button key={d.date} role="tab" aria-selected={i === pick} className={`cycle-day ${i === pick ? 'on' : ''} role-${d.role}`} onClick={() => setPick(i)}>
               <span className="cycle-when">{label(d.date, i)}</span>
               <span className="cycle-num">{Number(d.date.slice(8))}</span>
-              <span className="cycle-what">{soreWord(stateOn(d.date), d.role) ?? dayWord(a.track, d.role, d.date, rowOn(road, d.date))}</span>
+              <span className="cycle-what">{soreWord(stateOn(d.date), d.role) ?? dayWord(d.role, d.date, rowOn(road, d.date))}</span>
             </button>
           ))}
         </div>
         {coach && pick === 0 && <p className="today-line"><span className={`arm-dot ${health.status}`} />{hold ? 'Open hold: no throwing until cleared.' : todays ? `Arm ${typeof todays.armScale === 'number' ? `${shownOr(todays.armScale)} of 5` : 'checked in'} today. ${coachLine(armNow) ?? health.todo}` : `No check-in yet today.${coachLine(armNow) ? ` ${coachLine(armNow)}` : ''}`}</p>}
         {turn && dayFeel !== 'pain' && <p className="today-line">Two at a time{turn.start ? ` at ${clock(turn.start)}` : ''}{turn.lead ? ` with ${turn.lead}` : ''}.</p>}
-        <VideoContext.Provider value={videos}><PlanView plan={withPen(plan, penLine(road, sel.date))} feel={dayFeel} day={null} onReset={() => setPick(0)} resetLabel="Back to today" hideReset quiet focus={focus} /></VideoContext.Provider>
+        <ShowSources.Provider value={coach}><VideoContext.Provider value={videos}><PlanView plan={withPen(plan, penLine(road, sel.date))} feel={dayFeel} day={null} onReset={() => setPick(0)} resetLabel="Back to today" hideReset quiet focus={focus} /></VideoContext.Provider></ShowSources.Provider>
       </section>
 
       <div className="folds">
-        {coach && a.track && (
-          <Fold title="His plan" value={trackLabel(a.track.main)}><TrackGuide main={a.track.main} second={a.track.second} /></Fold>
+        {coach && !a.staff && (
+          <Fold title="The regular week" value="Every exercise and where it comes from"><PlanGuide extras={extrasOn(a.track)} /></Fold>
         )}
         {coach && (
           <Fold title="Arm health" value={health.status === 'unknown' ? 'No check-ins' : ARM_WORD[health.status]}>

@@ -1,28 +1,30 @@
 // The coaches' game plan for a sore arm: today and the next few days, from his own 1 to 5 check-ins.
 // The scale (1 to 5, RJ's pick Dec 30; cutoffs draft until the athletic trainer signs off). Numbers in this file are the
 // saved 0 to 10 behind it, see armScale.ts:
-//   1 to 2 full plan, 3 lighter day, 4 to 5 no throwing and a recovery day.
+//   1 to 2 regular plan. 3 easy catch, and a bullpen day turns into an arm care day (RJ, Dec 31). 4 to 5 no throwing and a recovery day.
+//   Sore in the same spot at two check-ins in a row, 3 or higher: athletic trainer. The app never picks exercises from where it hurts;
+//   those come from the athletic trainer's own program.
 //   Pain, numbness, or anything that changes how he throws: stop at any number. The athletic trainer runs the arm;
 //   this only covers what does not use it, and an easy way back into throwing once he is cleared.
 // Plain date rules, no AI. It never clears anyone, and a missed bullpen is never made up.
 import { SCALE_WORDS } from './armScale';
 import type { CheckIn, Concern } from '../types';
-import { EX, PAIN_PLAN, lightWarmup, feelFromCheckIn, mobility, AFTER, type Block, type Feel, type Plan } from '../plan/plans';
+import { CATCH, EX, LIGHT_WARMUP, PAIN_PLAN, armLight, lightWarmup, feelFromCheckIn, mobility, AFTER, type Block, type Exercise, type Feel, type Plan } from '../plan/plans';
 import { addDays, planForRole, type Role } from '../plan/cycle';
 
 export const BANDS: Array<{ range: string; name: string; feels: string; today: string }> = [
-  { range: '1 to 2', name: 'Full plan', feels: SCALE_WORDS[2], today: 'Everything on his plan.' },
-  { range: '3', name: 'Lighter day', feels: SCALE_WORDS[3], today: 'Lightest band and easy catch. No bullpen, no hard throws, no arm strength.' },
-  { range: '4 to 5', name: 'Recovery day', feels: SCALE_WORDS[4], today: 'No throwing and no bands. Easy bike and mobility. Then two easy throwing days before the full plan is back.' },
+  { range: '1 to 2', name: 'Regular plan', feels: SCALE_WORDS[2], today: 'Everything on the regular plan.' },
+  { range: '3', name: 'Easy catch', feels: SCALE_WORDS[3], today: 'He still throws, 20 to 25 easy. If it was a bullpen day it turns into an arm care day: easy catch, one light arm set, stretches, legs and hips. The bullpen is not made up.' },
+  { range: '4 to 5', name: 'Recovery day', feels: SCALE_WORDS[4], today: 'No throwing and no bands. Easy bike and mobility. Then two easy throwing days before the regular plan is back.' },
   { range: 'Pain', name: 'Stop', feels: 'Sharp, numb or tingling, or it changes how he throws.', today: 'Stop at any number and tell a coach. The athletic trainer sees him and runs the arm. We cover the rest of him.' },
 ];
 
-export interface Entry { date: string; scale: number | null; flag: string }
+export interface Entry { date: string; scale: number | null; flag: string; /** Where it is sore. */ areas?: readonly string[] }
 export interface Hold { open: boolean; /** Boise date a coach last recorded that he was cleared. */ cleared: string | null }
 
 /** full/light/sore follow today's number. stop = pain today. around = waiting on the athletic trainer. back = easing into throwing again. */
 export type Stage = 'full' | 'light' | 'sore' | 'stop' | 'around' | 'back';
-export interface ArmState { stage: Stage; /** back only: which easy day this is. */ step: number; of: number; afterPain: boolean; /** 5 or more at two check-in days in a row. */ twice: boolean }
+export interface ArmState { stage: Stage; /** back only: which easy day this is. */ step: number; of: number; afterPain: boolean; /** 5 or more at two check-in days in a row. */ twice: boolean; /** 3 or more in this same place at two check-in days in a row. */ spot?: string }
 
 /** Easy throwing days before the full plan: two after a 5 or more, three after pain once cleared. Coaching judgment, not a tested number. */
 export const BACK_AFTER_SORE = 2;
@@ -46,14 +48,16 @@ export function armState(entries: readonly Entry[], hold: Hold | null | undefine
 
   const n = now?.scale ?? null;
   const sore = (e: Entry | undefined) => (e?.scale ?? 0) >= 5;
-  if (n !== null && n >= 5) return { ...FULL, stage: 'sore', twice: sore(days.at(-2)) };
+  const prev = days.filter((e) => e.date < today).at(-1);
+  const spot = n !== null && n >= 3 && (prev?.scale ?? 0) >= 3 ? now!.areas?.find((x) => prev!.areas?.includes(x)) : undefined;
+  if (n !== null && n >= 5) return { ...FULL, stage: 'sore', twice: sore(prev), ...(spot && { spot }) };
 
   // The last thing that took him off throwing, and the good check-in days since. Sundays are off, so they do not count.
   const lastSore = days.filter(sore).at(-1)?.date ?? null;
   const clearedOn = cleared && cleared <= today && cleared >= addDays(today, -LOOK_BACK) ? cleared : null;
   const afterPain = !!clearedOn && (!lastSore || clearedOn > lastSore);
   const from = afterPain ? clearedOn! : lastSore ? addDays(lastSore, 1) : null;
-  if (n !== null && n >= 3) return { ...FULL, stage: 'light', afterPain };
+  if (n !== null && n >= 3) return { ...FULL, stage: 'light', afterPain, ...(spot && { spot }) };
   if (!from) return FULL;
   const of = afterPain ? BACK_AFTER_PAIN : BACK_AFTER_SORE;
   const good = days.filter((e) => e.date >= from && e.date < today && e.scale !== null && e.scale <= 2 && !e.flag && !sunday(e.date)).length;
@@ -77,7 +81,7 @@ export const stateFromFeel = (f: Feel): ArmState => ({ ...FULL, stage: f === 'pa
 const hurt = (c: CheckIn) => c.flag === 'pain' || c.flag === 'restriction' || c.armFeel === 'pain' || c.restriction === 'yes';
 /** The coach phone's records. Right-after-throwing numbers are left out: only the check-in before a day decides that day. */
 export function entriesFrom(checkins: readonly CheckIn[]): Entry[] {
-  return checkins.filter((c) => c.timing !== 'after').sort((a, b) => a.at.localeCompare(b.at)).map((c) => ({ date: c.date, scale: c.armScale ?? null, flag: hurt(c) ? 'pain' : '' }));
+  return checkins.filter((c) => c.timing !== 'after').sort((a, b) => a.at.localeCompare(b.at)).map((c) => ({ date: c.date, scale: c.armScale ?? null, flag: hurt(c) ? 'pain' : '', areas: c.areas }));
 }
 const boise = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Boise', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
 export function holdFrom(concerns: readonly Concern[]): Hold {
@@ -110,14 +114,27 @@ const BACK_DAYS: Array<{ headline: string; warm: Block; throwing: Block }> = [
   },
 ];
 
+const at = (part: string, items: Exercise[]) => items.map((x) => ({ ...x, part }));
+/** A 3 on a bullpen day. He still throws, and the bullpen's time goes to his arm, legs and hips. The same for everyone, wherever it is sore. */
+const armCareDay = (spot: string | undefined): Plan => ({
+  headline: 'Arm care day. Easy catch, no bullpen.',
+  say: spot ? [seeTrainer(spot)] : [],
+  blocks: [LIGHT_WARMUP, CATCH, {
+    title: 'Arm care',
+    note: `About ${spot ? 12 : 20} minutes. Easy the whole way. Skip anything that makes your arm sorer.`,
+    items: [...(spot ? [] : at('One light set', armLight)), ...at('Loosen up', [EX.sleeperStretch, EX.openBooks]), ...at('Legs and hips', [EX.bodySplitSquat, EX.singleLegBridge])],
+  }],
+});
+const seeTrainer = (spot: string) => `${spot === 'Other' ? 'Sore in the same spot' : `Same spot (${spot.toLowerCase()})`} two check-ins in a row. See the athletic trainer before you throw today.`;
+
 const NEXT_SORE: Plan['next'] = [
-  ['1 or 2', 'Short, easy catch. Then one more easy day, then your full plan.'],
-  ['3', 'A lighter day. Easy catch only.'],
+  ['1 or 2', 'Short, easy catch. Then one more easy day, then your regular plan.'],
+  ['3', 'Easy catch. A bullpen day turns into an arm care day.'],
   ['4 or 5', 'Another recovery day, and the athletic trainer looks at it before you throw.'],
 ];
 const NEXT_LIGHT: Plan['next'] = [
-  ['1 or 2', 'Back to your full plan. A missed bullpen is not made up.'],
-  ['3', 'Another lighter day. Three in a row, talk to your coach.'],
+  ['1 or 2', 'Back to the regular plan. A missed bullpen is not made up.'],
+  ['3', 'Easy catch again. Same spot as today, see the athletic trainer first.'],
   ['4 or 5', 'No throwing. A recovery day.'],
 ];
 
@@ -138,10 +155,10 @@ export function sorePlan(s: ArmState, role: Role): Plan | null {
     say: s.twice ? ['Two days in a row at 4 or 5. See the athletic trainer before you throw again.'] : ['Sleep 8 hours, eat three real meals and drink water. That is most of the work today.'],
     blocks: [BIKE, MOBILITY],
     nextTitle: 'Tomorrow, by your number',
-    next: s.twice ? [['Next', 'Athletic trainer first. Then two easy throwing days, then your full plan.']] : NEXT_SORE,
+    next: s.twice ? [['Next', 'Athletic trainer first. Then two easy throwing days, then your regular plan.']] : NEXT_SORE,
     rest: true,
   };
-  if (s.stage === 'light') return { ...planForRole('tired', role), nextTitle: 'Tomorrow, by your number', next: NEXT_LIGHT };
+  if (s.stage === 'light') return { ...(role === 'bullpen' ? armCareDay(s.spot) : { ...planForRole('tired', role), ...(s.spot && { say: [seeTrainer(s.spot)] }) }), nextTitle: 'Tomorrow, by your number', next: NEXT_LIGHT };
   const d = BACK_DAYS[s.step - 1];
   const after = s.of - s.step;
   return {
@@ -149,19 +166,21 @@ export function sorePlan(s: ArmState, role: Role): Plan | null {
     say: s.afterPain ? ['If the athletic trainer gave you different steps, do those.'] : [],
     blocks: [d.warm, d.throwing, AFTER],
     nextTitle: 'Next',
-    next: [['1 or 2', after > 0 ? 'The next easy day, a little farther.' : 'Your full plan. A missed bullpen is not made up.'], ['3 or more', 'Tell your coach. You go lighter, not farther.']],
+    next: [['1 or 2', after > 0 ? 'The next easy day, a little farther.' : 'The regular plan. A missed bullpen is not made up.'], ['3 or more', 'Tell your coach. You go lighter, not farther.']],
   };
 }
 
 /** One word for the week strip while the arm comes first. Null when his normal word fits. */
 export function soreWord(s: ArmState, role: Role): string | null {
   if (role === 'off' || s.stage === 'full') return null;
-  return { stop: 'Stop', around: 'Legs', sore: 'Rest', light: 'Light', back: 'Catch' }[s.stage];
+  if (s.stage === 'light') return role === 'bullpen' ? 'Care' : 'Catch';
+  return { stop: 'Stop', around: 'Legs', sore: 'Rest', back: 'Catch' }[s.stage];
 }
 
 /** The coach's line for today. */
 export function coachLine(s: ArmState): string | null {
   if (s.stage === 'back') return `Easy throwing day ${s.step} of ${s.of} on the way back${s.afterPain ? ' after pain' : ' from soreness'}. No bullpen today.`;
   if (s.stage === 'around') return 'Waiting on the athletic trainer. His app shows only work that does not use his arm.';
+  if (s.spot) return `Sore in the same spot (${s.spot.toLowerCase()}) two check-ins in a row. Athletic trainer before he throws.`;
   return null;
 }

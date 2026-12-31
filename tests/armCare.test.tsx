@@ -3,7 +3,7 @@ import { EX, PLAIN, armStrength, armWarmup, bandSeries, hasArmStrength } from '.
 import { render } from '@testing-library/react';
 import { ExerciseItems } from '../src/plan/StepList';
 import { planForRole } from '../src/plan/cycle';
-import { withTrack } from '../src/lib/track';
+import { regularDay } from '../src/lib/track';
 import { DEFAULT_VIDEOS, youtubeId } from '../src/plan/videos';
 
 const ids = (p: { blocks: Array<{ items: Array<{ id: string }> }> }) => p.blocks.flatMap((b) => b.items.map((x) => x.id));
@@ -13,7 +13,7 @@ describe('arm care is two jobs', () => {
     for (const r of ['recover', 'strength', 'prep'] as const) expect(planForRole('good', r).blocks[0].items).toEqual(armWarmup);
     expect(planForRole('good', 'bullpen').blocks[0].items).toEqual([...armWarmup, EX.firmFrontLeg]);
     for (const r of ['bullpen', 'prep', 'strength', 'recover'] as const) {
-      const { plan } = withTrack(planForRole('good', r), { main: 'velo', second: null }, r, 'good', { pct: 80, week: 4 } as never, '2027-02-10');
+      const { plan } = regularDay(planForRole('good', r), true, r, 'good', { pct: 80, week: 4 } as never, '2027-02-10');
       const throwing = ids(plan).findIndex((x) => /^(easyCatch|catchPlay|maxLongToss|pulldowns|pen[A-Z])/.test(x));
       expect(ids(plan).indexOf('reverseThrow')).toBeLessThan(throwing);
     }
