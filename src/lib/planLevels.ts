@@ -40,7 +40,7 @@ export function problem(k: LevelKey, l: SavedLevel): string | null {
   if (titles.some((t) => !t)) return 'Give every step a name.';
   if (new Set(titles).size < titles.length) return 'Two steps have the same name. Change one.';
   if (l.steps.some((s) => !s.items.length)) return 'Every step needs at least one exercise. Remove the empty one or add to it.';
-  if (l.steps.some((s) => s.items.some((x) => !x.id && !x.name?.trim()))) return 'Give every exercise a name.';
+  if (l.steps.some((s) => s.items.some((x) => (x.name !== undefined || !x.id || !EX[x.id]) && !x.name?.trim()))) return 'Give every exercise a name.';
   if (!noThrowing(k)) return null;
   const bad = l.steps.flatMap((s) => [...(saysThrowing(s.title) || ordersThrowing(s.note) ? [s.title] : []), ...s.items.filter(itemThrows).map((x) => x.name || EX[x.id!]?.name || '')])[0]
     ?? (ordersThrowing(l.say) ? 'What he reads first' : undefined);

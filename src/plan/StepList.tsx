@@ -1,9 +1,8 @@
 // A day as one short list: a line per step, tap to see its exercises. On his own phone each line ticks off.
-import { Fragment, useContext } from 'react';
+import { Fragment, useContext, createContext } from 'react';
 import { ExerciseFigure } from './figures';
 import { EX, PLAIN, type Block, type Exercise } from './plans';
 import { DRILL_STEP } from '../lib/working';
-import { SourceTag } from './sources';
 import { EditsContext, nameOf } from './moves';
 import { VideoMark, WatchVideo, useHasVideo } from './videos';
 
@@ -45,8 +44,12 @@ export function StepList({ blocks, done, onTick, busy, checkedIn }: { checkedIn?
   );
 }
 
+/** Off on the Exercise videos page: videos only there, no moving drawings (RJ, Dec 31). */
+export const Drawings = createContext(true);
+
 export function ExerciseItems({ items }: { items: Exercise[] }) {
   const hasVideo = useHasVideo();
+  const drawings = useContext(Drawings);
   const edits = useContext(EditsContext);
   // A move a coach added has no steps to read: a plain line, or its video.
   const plain = (x: Exercise) => !hasVideo(x.id) && (PLAIN.has(x.id) || (!x.how && !EX[x.id]));
@@ -55,9 +58,9 @@ export function ExerciseItems({ items }: { items: Exercise[] }) {
       {items.map((x, i) => (
         <Fragment key={x.id}>
         {x.part && x.part !== items[i - 1]?.part && <li className="ex-part">{x.part}</li>}
-        {plain(x) ? <li className="ex-item"><div className="ex-text"><strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}{x.how && <p className="hint">{x.how}</p>}</div><SourceTag id={x.id} /></li> : <li className="ex-item">
+        {plain(x) ? <li className="ex-item"><div className="ex-text"><strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}{x.how && <p className="hint">{x.how}</p>}</div></li> : <li className="ex-item">
           <details className="ex-text">
-            <summary>{hasVideo(x.id) ? <span className="ex-play" aria-hidden="true">&#9654;</span> : <ExerciseFigure id={x.id} size={56} />}<strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}{x.why && <span className="why">{x.why}</span>}<VideoMark id={x.id} label={x.how ? undefined : 'Video'} /></summary>
+            <summary>{hasVideo(x.id) ? <span className="ex-play" aria-hidden="true">&#9654;</span> : drawings && <ExerciseFigure id={x.id} size={56} />}<strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}{x.why && <span className="why">{x.why}</span>}<VideoMark id={x.id} label={x.how ? undefined : 'Video'} /></summary>
             {x.how && <p className="hint">{x.how}</p>}
             <WatchVideo id={x.id} />
             {x.alt && (
@@ -65,11 +68,9 @@ export function ExerciseItems({ items }: { items: Exercise[] }) {
                 <strong>Or: {nameOf(edits, x.alt, EX[x.alt].name)}</strong><span className="dose">{EX[x.alt].dose}</span>
                 <p className="hint">{EX[x.alt].how}</p>
                 <WatchVideo id={x.alt} />
-                <SourceTag id={x.alt} />
               </div>
             )}
           </details>
-          <SourceTag id={x.id} />
         </li>}
         </Fragment>
       ))}

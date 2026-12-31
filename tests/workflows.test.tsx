@@ -160,7 +160,7 @@ describe('practice bullpen', () => {
     expect(screen.getByText('mph for pitch 2 (just saved)')).toBeTruthy();
     await user.type(screen.getByLabelText('Radar mph for this pitch'), '72{Enter}');
     await waitFor(async () => expect((await db.pitches.toArray()).find((p) => p.seq === 2)?.mph).toBe(72));
-    expect(screen.getByText('mph for pitch 3, optional')).toBeTruthy();
+    expect(await screen.findByText('mph for pitch 3, optional')).toBeTruthy();
 
     // Second pitcher, no check-in needed; every card takes radar.
     await user.click(screen.getByRole('button', { name: '+ Pitcher' }));

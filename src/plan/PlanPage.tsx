@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { client, player, type BullpenSummary, type RemoteCheckin, type RemotePlayer } from '../lib/playerApp';
 import { logs } from '../lib/logs';
-import { AFTER, AREAS, DAYS, FEELS, PLAN_STATUS, feelFromCheckIn, planFor, type DayKind, type Feel, type Plan } from './plans';
+import { AFTER, AREAS, DAYS, FEELS, feelFromCheckIn, planFor, type DayKind, type Feel, type Plan } from './plans';
 import { addDays, daysFromGamePlan, planForRole, schedule, type GamePlanDays, type Role } from './cycle';
 import { LogToday, MyProgress, TrainerTick, useTicks } from './PlayerLogs';
 import { VideoContext } from './videos';
@@ -577,7 +577,6 @@ export function PlanView({ checkedIn, ticks, plan, feel, day, onReset, resetLabe
           {ticks?.error && <p className="error" role="alert">{ticks.error}</p>}
         </section>
       )}
-      {PLAN_STATUS === 'draft' && !plan.stop && <p className="hint draft-line">Draft routine, still being reviewed by your coaches.</p>}
       {!hideReset && <button className="btn big" onClick={onReset}>{resetLabel}</button>}
     </section>
   );

@@ -30,7 +30,9 @@ export const WHEN: Partial<Record<Section, Record<string, string>>> = {
 export const newId = () => `own-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const rowFor = (edits: Edit[], s: Edit['section'], id: string) => edits.find((e) => e.section === s && e.exercise_id === id);
 export const isRemoved = (edits: Edit[], s: Section, id: string) => !!rowFor(edits, s, id)?.removed;
-export const nameOf = (edits: Edit[], id: string, fallback: string) => rowFor(edits, 'all', id)?.name ?? fallback;
+export const nameOf = (edits: Edit[], id: string, fallback: string) => rowFor(edits, 'all', id)?.name ?? edits.find((e) => e.exercise_id === id && e.added && e.name)?.name ?? fallback;
+/** One a coach added and has since deleted from every section. It leaves the sore days too. */
+const goneEverywhere = (edits: Edit[], id: string) => { const mine = edits.filter((e) => e.exercise_id === id && e.added); return mine.length > 0 && mine.every((e) => e.removed); };
 
 /** Moves a coach added to this section, oldest first. */
 export function addedTo(edits: Edit[], s: Section): Exercise[] {
@@ -49,7 +51,7 @@ const SECTION_OF: Record<string, Section> = { 'Warm up': 'pre', Throw: 'throw', 
 /** One block with the team's changes. Null when nothing is left in it. */
 export function editBlock<B extends Block>(b: B, edits: Edit[], s: Section | null, opts: { remove?: boolean; add?: boolean } = {}): B | null {
   const { remove = true, add = true } = opts;
-  const kept = b.items.filter((x) => !(s && remove && isRemoved(edits, s, x.id))).map((x) => {
+  const kept = b.items.filter((x) => !(s && remove && isRemoved(edits, s, x.id)) && !goneEverywhere(edits, x.id)).map((x) => {
     const alt = x.alt && s && remove && isRemoved(edits, s, x.alt) ? undefined : x.alt;
     // A step with its own wording, such as the bullpen before a start, keeps it.
     const own = EX[x.id] && x.name !== EX[x.id].name && x.id !== 'wristCurls';
@@ -109,6 +111,11 @@ export async function saveMove(sb: SupabaseClient, edits: Edit[], s: Section, id
   }
   // Blank, or the video the app came with, means no pick of his own.
   await saveVideo(sb, id, url && url !== DEFAULT_VIDEOS[id] ? url : null);
+}
+/** A new name from the plan page: the same name the exercise page would save, wherever this exercise is used. */
+export async function renameEverywhere(sb: SupabaseClient, edits: Edit[], id: string, name: string): Promise<void> {
+  if (EX[id]) await put(sb, { section: 'all', exercise_id: id, name: name === EX[id].name ? null : name, dose: '', added: false, removed: false });
+  else for (const e of edits.filter((x) => x.exercise_id === id && x.added)) await put(sb, { ...e, name });
 }
 /** Deleting keeps the row, so a coach can put it back. */
 export async function setRemoved(sb: SupabaseClient, edits: Edit[], s: Section, id: string, removed: boolean): Promise<void> {

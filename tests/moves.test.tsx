@@ -130,7 +130,7 @@ describe('the coach page', () => {
   it('has four sections and no drawings', async () => {
     const { container } = render(<ExerciseVideos />);
     await screen.findByRole('heading', { name: 'Pre throw' });
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Pre throw', 'Throwing', 'Post throw', 'Pre game, pitchers', 'Post game, pitchers']);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Pre throw', 'Throwing', 'Post throw', 'Pre game, pitchers', 'Post game, pitchers', 'Sore days']);
     expect(container.querySelector('.ex-fig')).toBeNull();
   });
   it('adds, renames, switches a video, deletes and puts back', async () => {

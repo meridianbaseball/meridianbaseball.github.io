@@ -2,10 +2,11 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { SorePlanBoard } from '../src/components/PlanEditor';
+import { PlanBoard } from '../src/components/PlanEditor';
 import { OwnPlan } from '../src/components/OwnPlan';
 import { choices, problem, saveLevel, saysThrowing, toBlocks, type LevelKey, type SavedLevel } from '../src/lib/planLevels';
 import { armState, builtIn, sorePlan, stateFromFeel } from '../src/lib/soreness';
+import { applyEdits } from '../src/plan/moves';
 import { dayPlan } from '../src/plan/PlanPage';
 
 const KEYS: LevelKey[] = ['3', '3pen', '4', '5'];
@@ -75,7 +76,7 @@ const sb = {
     const b: R = {
       select: () => b, order: () => b, maybeSingle: () => { one = true; return b; },
       eq: (k: string, v: unknown) => { const g = f; f = (r) => g(r) && r[k] === v; return b; },
-      upsert: (v: R) => { act = () => { t[name] = [...t[name].filter((r) => r.level !== v.level), v]; return { data: null, error: null }; }; return b; },
+      upsert: (v: R) => { act = () => { t[name] = [...t[name].filter((r) => ['level', 'section', 'exercise_id'].some((c) => r[c] !== v[c])), v]; return { data: null, error: null }; }; return b; },
       update: (v: R) => { act = () => { t[name].filter((r) => f(r)).forEach((r) => Object.assign(r, v)); return { data: null, error: null }; }; return b; },
       delete: () => { act = () => { t[name] = t[name].filter((r) => !f(r)); return { data: null, error: null }; }; return b; },
       then: (res: (x: unknown) => unknown) => Promise.resolve(act()).then(res),
@@ -95,17 +96,17 @@ describe('the page coaches edit', () => {
 
   it('changes a 4 for everyone, refuses throwing, and can go back to the original', async () => {
     const user = userEvent.setup();
-    render(<SorePlanBoard getClient={getClient} />);
+    render(<PlanBoard getClient={getClient} />);
     const four = within(await card('Recovery day'));
     await user.click(four.getByRole('button', { name: 'Edit the 4' }));
     await user.click(four.getByRole('button', { name: 'Remove Easy bike or brisk walk' }));
     await user.selectOptions(four.getAllByLabelText('Add an exercise')[0], 'own');
-    await user.type(four.getByLabelText('Exercise'), 'Easy catch');
+    await user.type(four.getByLabelText('Name'), 'Easy catch');
     await user.click(four.getByRole('button', { name: 'Save for everyone' }));
     expect(four.getByRole('alert').textContent).toMatch(/no-throwing day/);
     expect(t.plan_levels).toHaveLength(0);
-    await user.clear(four.getByLabelText('Exercise'));
-    await user.type(four.getByLabelText('Exercise'), 'Pool walk');
+    await user.clear(four.getByLabelText('Name'));
+    await user.type(four.getByLabelText('Name'), 'Pool walk');
     await user.click(four.getByRole('button', { name: 'Save for everyone' }));
     expect(await four.findByText(/Changed by Coach Pine/)).toBeTruthy();
     expect(four.getByText('Pool walk')).toBeTruthy();
@@ -121,7 +122,7 @@ describe('the page coaches edit', () => {
     const e = (section: string, exercise_id: string, m: R) => ({ section, exercise_id, name: null, dose: '', added: false, removed: false, ...m });
     t.team_exercises = [e('all', 'openBooks', { name: 'Page turners' }), e('post', 'sleeperStretch', { removed: true }), e('post', 'own-x', { name: 'Wall slides', dose: '2 x 10', added: true }), e('throw', 'own-y', { name: 'Towel work', added: true })];
     const user = userEvent.setup();
-    render(<SorePlanBoard getClient={getClient} />);
+    render(<PlanBoard getClient={getClient} />);
     const four = within(await card('Recovery day'));
     expect(await four.findByText('Page turners')).toBeTruthy();
     expect(within(await card('Easy catch')).queryByText('Sleeper stretch')).toBeNull();
@@ -133,6 +134,48 @@ describe('the page coaches edit', () => {
     expect(four.getByText('2 x 10')).toBeTruthy();
   });
 
+  it('a new name and video typed on a 4 go to the shared exercise, and throwing still can\u2019t hide behind a new name', async () => {
+    const user = userEvent.setup();
+    render(<PlanBoard getClient={getClient} />);
+    const four = within(await card('Recovery day'));
+    await user.click(four.getByRole('button', { name: 'Edit the 4' }));
+    await user.click(four.getByRole('button', { name: 'Edit Easy bike or brisk walk' }));
+    await user.clear(four.getByLabelText('Name'));
+    await user.type(four.getByLabelText('Name'), 'Long toss');
+    await user.click(four.getByRole('button', { name: 'Save for everyone' }));
+    expect(four.getByRole('alert').textContent).toMatch(/no-throwing day/);
+    expect(t.team_exercises).toHaveLength(0);
+    await user.clear(four.getByLabelText('Name'));
+    await user.type(four.getByLabelText('Name'), 'Spin bike');
+    await user.type(four.getByLabelText('YouTube link'), 'https://youtu.be/abcdefghijk');
+    await user.click(four.getByRole('button', { name: 'Save for everyone' }));
+    expect(await four.findByText('Spin bike')).toBeTruthy();
+    expect(t.team_exercises).toMatchObject([{ section: 'all', exercise_id: 'easyCardio', name: 'Spin bike' }]);
+    expect(t.exercise_videos).toMatchObject([{ exercise_id: 'easyCardio', url: 'https://youtu.be/abcdefghijk' }]);
+  });
+
+  it('the regular plan shows and changes the same list as the exercise page', async () => {
+    const user = userEvent.setup();
+    render(<PlanBoard getClient={getClient} />);
+    const one = within(await card('Regular plan'));
+    await user.click(await one.findByRole('button', { name: 'After you throw' }));
+    await user.click(one.getByRole('button', { name: 'Delete Sleeper stretch' }));
+    await waitFor(() => expect(t.team_exercises).toMatchObject([{ section: 'post', exercise_id: 'sleeperStretch', removed: true }]));
+    await waitFor(() => expect(within(one.getByRole('list', { name: 'The plan' })).queryByText('Sleeper stretch')).toBeNull());
+    await user.click(one.getByRole('button', { name: 'Add new exercise' }));
+    await user.type(one.getByLabelText('Name'), 'Wall slides');
+    await user.click(one.getByRole('button', { name: 'Save' }));
+    expect(await within(one.getByRole('list', { name: 'The plan' })).findByText('Wall slides')).toBeTruthy();
+  });
+
+  it('an added exercise renamed or deleted on the exercise page follows into a sore day', () => {
+    const lv = { '4': { say: '', steps: [{ title: 'Easy', note: '', items: [{ id: 'own-x', name: 'Wall slides' }, { id: 'openBooks' }] }] } };
+    const row = { section: 'post' as const, exercise_id: 'own-x', name: 'Wall angels', dose: '', added: true, removed: false };
+    const names = (r: typeof row) => applyEdits(sorePlan(at(6), 'prep', lv)!, [r], false).blocks[0].items.map((x) => x.name);
+    expect(names(row)).toEqual(['Wall angels', 'Open books']);
+    expect(names({ ...row, removed: true })).toEqual(['Open books']);
+  });
+
   it('does not write over another coach', async () => {
     t.plan_levels = [{ level: '4', data: builtIn('4'), by_name: 'Coach Reed', updated_at: '2027-01-02' }];
     await expect(saveLevel(sb, '4', builtIn('4'), '2027-01-01')).rejects.toThrow(/Coach Reed changed this/);
@@ -140,7 +183,7 @@ describe('the page coaches edit', () => {
 
   it('gives one pitcher his own plan and ends it only after a second tap', async () => {
     const user = userEvent.setup();
-    render(<SorePlanBoard getClient={getClient} />);
+    render(<PlanBoard getClient={getClient} />);
     const five = within(await card('Athletic trainer'));
     await user.selectOptions(await five.findByLabelText('Give a pitcher his own plan'), 'p1');
     await user.type(five.getByLabelText('What he does'), 'Upper body bike 10 min\nSeated band row 2x12');
@@ -154,7 +197,7 @@ describe('the page coaches edit', () => {
   });
 
   it('without the coach login it shows the plan and nothing to edit', async () => {
-    render(<SorePlanBoard getClient={null} />);
+    render(<PlanBoard getClient={null} />);
     expect(screen.queryByRole('button', { name: /Edit/ })).toBeNull();
     expect(screen.getAllByText('Easy bike or brisk walk').length).toBeGreaterThan(0);
   });
