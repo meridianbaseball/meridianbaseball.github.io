@@ -6,6 +6,8 @@ import { drillProgress, logs, shift, throwLabel, throwingDays, type ArmCareLog, 
 import { DrillCard } from '../plan/PlayerLogs';
 import { boiseDay } from '../plan/PlanPage';
 import { Brand } from '../components/Brand';
+import { FirstGame } from '../components/FirstGame';
+import { firstGame } from '../lib/schedule';
 import { CoachStaff } from '../components/CoachStaff';
 import { CoachNoteBox } from '../components/CoachNote';
 import { useTopOn } from '../components/common';
@@ -151,6 +153,7 @@ function CoachHome({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
       {!team && !error && <p className="hint">Loading&hellip;</p>}
       {team && !player && tab === 'team' && <TeamTable team={team} today={today} onOpen={setOpen} />}
       {team && player && <PlayerDetail p={player} team={team} today={today} onChange={load} />}
+      {!player && tab === 'schedule' && <FirstGame game={firstGame(sched.events)} today={today} />}
       {!player && tab === 'schedule' && <SchedulePlanner store={sched} today={today} getClient={staffClient} />}
       {!player && tab === 'staff' && <Staff me={me} />}
       {!player && (

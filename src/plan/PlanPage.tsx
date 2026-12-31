@@ -22,7 +22,8 @@ import { Brand } from '../components/Brand';
 import { useTopOn } from '../components/common';
 import { shrinkPhoto } from './photo';
 import { NextUp, TeamSchedule, useTeamSchedule } from '../components/ScheduleList';
-import type { SharedSchedule } from '../lib/schedule';
+import { FirstGame } from '../components/FirstGame';
+import { firstGame, type SharedSchedule } from '../lib/schedule';
 
 /** Today's date in Boise, the same calendar the coach's phone uses. */
 export function boiseDay(d: Date = new Date()): string {
@@ -239,10 +240,15 @@ function Today({ me, sched, onOpenSchedule, onParentOk, onProfile }: { me: Remot
   const keptNow = useMemo(() => (last ? new Set([...kept, day]) : kept), [kept, last, day]);
   const showPlan = planFeel !== null && (!me.arm_permission || past !== null);
 
+  // No countdown on a day his arm comes first, so it never pushes him to hurry back. Waits for his check-ins to load.
+  const countdown = !hold?.open && !me.trainer_program.length && planFeel !== 'pain'
+    && (me.arm_permission ? !!hist && todays !== null && onRegular(armState(hist, hold, day)) : askedFeel === null || askedFeel === 'good');
+
   const penDays = useMemo(() => throwingDates(sched), [sched]);
 
   return (
     <>
+      {countdown && <FirstGame game={firstGame(sched?.events ?? [])} today={day} />}
       <NextUp data={sched} today={day} onOpen={onOpenSchedule} />
       {me.coach_note && (
         <section className="panel coach-note">
