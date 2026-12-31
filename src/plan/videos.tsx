@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export type Videos = Record<string, string>;
+/** 'shorts/' marks an upright clip, so the player opens upright too. */
 const CLIP_IDS: Record<string, string> = {
   openBooks: 'rDviWORCWEw',
   hip9090: 'HUZimFZJZWU',
@@ -11,29 +12,31 @@ const CLIP_IDS: Record<string, string> = {
   balanceReach: 'UoMSMdMKfBY',
   jog: 'Gcq4Iz1lYUE',
   swoops: '04TVhNwg_ZY',
-  karaoke: 'jU2K0TE5D7s',
-  skaters: 'gS4F_YrwZVs',
-  hipTurns: 'yHmaqBjFOoo',
-  firmFrontLeg: 'u_J3TrZf2MI',
+  karaoke: 'shorts/aD0g6eN4rMM',
+  skaters: 'WM4ex0Hm5Yw',
+  hipTurns: 'b9pI1Y_RXWQ',
+  firmFrontLeg: 'shorts/u_J3TrZf2MI',
   buildUps: 'duFAlBczopY',
-  squeezeCarry: 'JgiEIPi7g7Y',
-  rowRotate: 'dxCewM-qD5E',
+  squeezeCarry: 'km5_2EiiaLU',
+  bandITY: 'kWWbywloBOQ',
+  bandChestFly: 'shorts/DEkY9nXzs00',
+  reverseThrowBall: 'vQhRkZ1iAVQ',
   reverseThrow: 'LCQa3l7_3P0',
   forwardThrow: '13qR8K7sKh4',
-  bandPunch: 'ph3tbbjhpLk',
   hammerTurns: 'sK8iCs9kIfA',
-  wristCurls: '04u4uGk3Ia8',
-  sleeperStretch: 'Xt0ZHKPsipc',
+  turnOverCurls: 'S7W55YN6J1g',
+  wristCurls: 'shorts/rlDrkmZt7lU',
+  sleeperStretch: 'ZqCu5qnlc1E',
   catchPlay: 'T5bQXpGpjYs',
-  maxLongToss: 'T5bQXpGpjYs',
-  easyCatch: 'QlRgO2tIJTo',
-  pulldowns: 'FK_zhKOdB_s',
+  maxLongToss: 'shorts/ER-BL8IlUww',
+  easyCatch: 'shorts/Mb5UUghPT9o',
+  pulldowns: 'P0XrQSlnu1A',
   rocker: 'mM_QjE7sp9g',
-  walkingWindup: '6nspEsTRcLU',
+  walkingWindup: 'shorts/x0AJaedcHqU',
   pivotPickoff: 'T_NyRNM2t2U',
-  changeupCatch: '9CzbPIQfXmM',
+  changeupCatch: 'shorts/BbaxqwS7cKo',
   sideLyingEr: 'A1_3p0U96Kk',
-  proneYT: 'DC5pFL8WRT8',
+  proneYT: 'p5M9EINFTDI',
   singleLegBridge: 'kZwLhgwfkwc',
   medballRotation: 'Ag6_mULNObk',
   bodySplitSquat: 'REflwhg0jNs',
@@ -42,13 +45,13 @@ const CLIP_IDS: Record<string, string> = {
   penCommand: 'h8aHWkbofAY',
   penArsenal: 'h8aHWkbofAY',
   penArm: 'h8aHWkbofAY',
-  squat: 'bEv6CCg2BC8',
-  hexBar: 'rwJNvvosInU',
-  bench: 'vcBig73ojpE',
+  squat: 'shorts/iZTxa8NJH2g',
+  hexBar: 'Vu4oXIRzx7w',
+  bench: 'shorts/0cXAp6WhSj4',
   startRoutine: 'MeNseDHe5gc',
 };
 /** Built-in clips, until a coach saves his own pick for that exercise. Picked by Claude from titles and still pictures; RJ watches them. */
-export const DEFAULT_VIDEOS: Videos = Object.fromEntries(Object.entries(CLIP_IDS).map(([id, v]) => [id, `https://www.youtube.com/watch?v=${v}`]));
+export const DEFAULT_VIDEOS: Videos = Object.fromEntries(Object.entries(CLIP_IDS).map(([id, v]) => [id, v.startsWith('shorts/') ? `https://www.youtube.com/${v}` : `https://www.youtube.com/watch?v=${v}`]));
 export const VideoContext = createContext<Videos>({});
 
 export function youtubeId(url: string): string | null {
@@ -93,6 +96,12 @@ export function useVideos(getClient: (() => Promise<SupabaseClient>) | null): Vi
   return v;
 }
 
+/** One picture per move: with a video there is no moving drawing. */
+export function useHasVideo(): (id: string) => boolean {
+  const own = useContext(VideoContext);
+  return (id) => !!youtubeId(own[id] ?? DEFAULT_VIDEOS[id] ?? '');
+}
+
 /** A small mark on the exercise line, so he can see there is a clip before opening it. */
 export function VideoMark({ id }: { id: string }) {
   const url = useContext(VideoContext)[id] ?? DEFAULT_VIDEOS[id];
@@ -105,7 +114,7 @@ export function WatchVideo({ id, label = 'Watch video' }: { id: string; label?: 
   const vid = url ? youtubeId(url) : null;
   if (!vid) return null;
   return (
-    <div className="ex-video">
+    <div className={`ex-video ${/\/shorts\//.test(url!) ? 'tall' : ''}`}>
       {open
         ? <iframe src={`https://www.youtube-nocookie.com/embed/${vid}?rel=0&playsinline=1`} title="Exercise video" allow="encrypted-media; picture-in-picture" allowFullScreen loading="lazy" />
         : <button type="button" className="btn watch" onClick={() => setOpen(true)}>&#9654; {label}</button>}

@@ -23,7 +23,7 @@ export const DAYS: Array<{ id: DayKind; label: string; hint: string }> = [
   { id: 'off', label: 'Off day', hint: 'No throwing' },
 ];
 
-export interface Exercise { id: string; name: string; how: string; /** What it does for him, one line. */ why: string; dose?: string; /** Small heading inside a longer list. */ part?: string; band?: boolean; /** A throwing drill: only on a Good day. */ drill?: boolean }
+export interface Exercise { id: string; name: string; how: string; /** What it does for him, one line. */ why: string; dose?: string; /** Small heading inside a longer list. */ part?: string; band?: boolean; /** A throwing drill: only on a Good day. */ drill?: boolean; /** Another move he may do instead, by id. */ alt?: string }
 
 export const EX: Record<string, Exercise> = {
   openBooks: { id: 'openBooks', dose: '10 each side', name: 'Open books', why: 'Loosens your upper back so your arm does not have to do all the turning.', how: 'Lie on your side, knees bent, and rotate your top arm open. Both sides.' },
@@ -39,18 +39,25 @@ export const EX: Record<string, Exercise> = {
   buildUps: { id: 'buildUps', part: 'Get moving', dose: '2 x 30 yards', name: 'Build-up sprints', why: 'Tells your body it is about to move fast.', how: 'Start easy and get faster the whole way. Finish the first one at about 80%, the second at about 90%. Never all-out. Slow down gradually and walk back.' },
   // Hard days only, when RJ is there to watch. Bent at landing, then firm: in 52 pitchers around 15, the knee's angle at landing did not go with ball
   // speed, but a knee that was straighter from late cocking to release did (van Trigt 2018). An association, not proof the drill adds speed.
-  firmFrontLeg: { id: 'firmFrontLeg', part: 'Get your arm ready', dose: '5 throws', name: 'Firm front leg med ball throw', why: 'Teaches your front leg to stop you, so your speed goes into the ball.', how: 'Med ball, 4 to 6 lb, both hands over your head. Stride at a wall or partner like a pitch. Land with your front knee bent, then push the ground away as you throw so the leg gets firm and your chest goes over it. Never snap the knee straight.' },
+  firmFrontLeg: { id: 'firmFrontLeg', part: 'Get your arm ready', dose: '5 throws', name: 'Lead leg block med ball throw', why: 'Teaches your front leg to stop you, so your speed goes into the ball.', how: 'Med ball, 4 to 6 lb, both hands over your head. Stride at a wall or partner like a pitch. Land with your front knee bent, then push the ground away as you throw so the leg gets firm and your chest goes over it. Never snap the knee straight.' },
   squeezeCarry: { id: 'squeezeCarry', part: 'Get your arm ready', dose: '30 seconds, once', name: 'Squeeze carry', why: 'Turns on your grip and forearm, the muscles that help support your elbow.', how: 'A 20 lb kettlebell in each hand. Squeeze until your knuckles go white, stand tall and walk. Only one? Do 30 seconds each hand. No kettlebell at home? Use anything heavy with a handle. One time only, so your grip is fresh to throw.' },
   // Arm care is two jobs (RJ, Dec 30): a light band warm-up that wakes the arm up, and a short strength set with weights.
-  rowRotate: { id: 'rowRotate', dose: '1 x 10, light', name: 'Band row, then rotate up', why: 'Wakes up the back of your shoulder, the part that slows your arm down.', how: 'Band at shoulder height. Pull your elbow back at shoulder height, then turn your hand up to the ceiling. Reverse it slowly.', band: true },
-  reverseThrow: { id: 'reverseThrow', dose: '1 x 10, light', name: 'Band reverse throw', why: 'Practices slowing your arm down, before you ask it to at full speed.', how: 'Face the band. Go from your follow-through back up to your throwing position. Take 3 seconds on the way down, that is the part that slows your arm.', band: true },
-  forwardThrow: { id: 'forwardThrow', dose: '1 x 10, light', name: 'Band forward throw', why: 'Takes your arm through your throwing path with no stress on it.', how: 'Back to the band. Slow throwing motion in your own arm slot, all the way to your follow-through. Do not snap it.', band: true },
-  bandPunch: { id: 'bandPunch', dose: '1 x 10, light', name: 'Band punch', why: 'Wakes up the muscle that holds your shoulder blade in place.', how: 'Back to the band, arm straight out at shoulder height. Keep the elbow straight and reach a little farther, then let it back slowly.', band: true },
-  // The four arm strength moves. Mostly the muscles that slow the arm down, plus the forearm for the elbow.
+  bandITY: { id: 'bandITY', dose: '6 of each, light', name: 'J-band I-T-Y’s', why: 'Wakes up the back of your shoulders and the muscles that hold your shoulder blades.', how: 'Face the fence with a band on each wrist, arms straight and thumbs up. Raise both arms straight overhead for the I, straight out to your sides for the T, and in between for the Y. Slow on the way back, and do not shrug.', band: true },
+  // Both arms, and a reach at the end: the reach keeps the shoulder blade work the old band punch did.
+  bandChestFly: { id: 'bandChestFly', dose: '1 x 10, light', name: 'J-band chest flys', why: 'Warms up your chest and the front of your shoulders.', how: 'Back to the fence with a band on each wrist, arms out to your sides just below shoulder height, elbows a little bent. Bring your hands together in front of you and reach a little farther. Go back slowly, and stop when your hands are even with your chest.', band: true },
+  reverseThrow: { id: 'reverseThrow', dose: '1 x 10, light', name: 'J-band reverse throws', why: 'Practices slowing your arm down, before you ask it to at full speed.', how: 'Face the band. Go from your follow-through back up to your throwing position. Take 3 seconds on the way down, that is the part that slows your arm.', band: true },
+  // RJ, Dec 30: a player may swap the band for a ball if it feels better. Instead of the band, never on top of it, and only on a normal arm.
+  reverseThrowBall: { id: 'reverseThrowBall', dose: '8 to 10 easy throws', name: 'Reverse throws with a ball', why: 'Same job as the band, slowing your arm down. Pick whichever feels better.', how: 'Do these instead of the band, not both. Lightest weighted ball, 2 lb or less. Kneel with your back to a wall or net, throwing-side knee down. Turn your chest and toss the ball behind you, thumb up, letting it go above your throwing shoulder. Easy effort, never hard.' },
+  forwardThrow: { id: 'forwardThrow', dose: '1 x 10, light', name: 'J-band forward throws', why: 'Takes your arm through your throwing path with no stress on it.', how: 'Back to the band. Slow throwing motion in your own arm slot, all the way to your follow-through. Do not snap it.', band: true },
+  // The five arm strength moves. Mostly the muscles that slow the arm down, plus the elbow. Elbow map (Werner 1993, 7 adult pitchers): biceps works
+  // while lengthening to stop the elbow after release, wrist extensors slow the wrist, forearm flexors and pronator hold the inside. Triceps gets its work from bench.
   sideLyingEr: { id: 'sideLyingEr', dose: '3 x 10 to 15', name: 'Side-lying rotate out', why: 'Strengthens the small muscles that slow your arm after you let go.', how: 'Lie on your other side, elbow tucked at your side, lightest weighted ball in your hand. Turn your hand up to the ceiling, then take 3 seconds down. Work up to 5 lb. After that, go slower, not heavier.' },
   proneYT: { id: 'proneYT', dose: '3 x 10 to 15 each', name: 'Face-down Y and T raises', why: 'Strengthens the muscles that hold your shoulder blade steady when you throw.', how: 'Face down on a bench or the floor. Raise your arms into a Y, thumbs up, 3 seconds down. Then into a T. Start with empty hands, then the lightest weighted ball. 5 lb is the most. After that, pause 2 seconds at the top.' },
-  hammerTurns: { id: 'hammerTurns', dose: '3 x 10 to 15 each way', name: 'Bat turns, both ways', why: 'Strengthens the forearm muscles that help support your elbow.', how: 'Sit with your forearm on your leg and hold a bat near the middle. Turn it slowly palm down, then palm up. Hold closer to the handle to make it harder.' },
-  wristCurls: { id: 'wristCurls', dose: '3 x 10 to 15 each way', name: 'Wrist curls, both ways', why: 'Builds forearm and grip strength to back up your elbow.', how: 'Forearm on your leg with a 5 lb weight, palm up. Curl your wrist up, 3 seconds down. Then palm down and lift the back of your hand. Move up to 10 lb when it gets easy.' },
+  turnOverCurls: { id: 'turnOverCurls', dose: '3 x 10 to 15', name: 'Turn-over curls', why: 'Trains the muscles that stop your elbow from snapping straight after you let go.', how: 'Stand with a 5 lb weight in each hand, palms up. Curl up, turn your palms down at the top, then take 4 seconds to lower. The slow way down is the part that counts. Keep your wrists straight. Move up to 10 lb when it gets easy.' },
+  hammerTurns: { id: 'hammerTurns', dose: '3 x 10 to 15 each way', name: 'Bat turns, both ways', why: 'Strengthens the forearm muscles that help support your elbow.', how: 'Sit with your forearm on your leg and hold a bat near the middle. Turn it slowly palm down, then palm up. Palm down is the one that helps your elbow most. Hold closer to the handle to make it harder.' },
+  // Fingers on purpose (RJ, Dec 30). Tightening the index or middle finger muscle held the inside of the elbow closer together than the ring finger did
+  // (PMC7110663: 17 healthy men, not pitchers, one test and no training), so the squeeze uses the two fingers on top of the ball.
+  wristCurls: { id: 'wristCurls', dose: '3 x 10 to 15, then 5 squeezes', name: 'Fingertip curls and squeeze', why: 'Builds the finger and forearm muscles that back up your elbow.', how: 'Forearm on your leg with a 5 lb weight, palm up. Let the weight roll down to your fingertips, close your hand, then curl your wrist up. 3 seconds down. After your last set, hold a baseball with just your first two fingertips on top and your thumb under it. Squeeze hard for 5 seconds, 5 times. Move up to 10 lb when the curls get easy.' },
   sleeperStretch: { id: 'sleeperStretch', dose: '5 x 1 minute', name: 'Sleeper stretch', why: 'Throwing tightens the back of your shoulder. This keeps it loose.', how: 'Lie on your throwing side, elbow in front of you and bent 90 degrees. Use your other hand to ease your forearm toward the floor. Gentle, never painful. If it pinches, pull your arm across your chest instead.' },
   rocker: { id: 'rocker', dose: "10 throws", name: 'Rocker throws', why: 'Teaches you to move your weight into the throw.', how: 'Feet apart facing your partner, rock your weight back and forward, then throw. Regular baseball, catch-play effort.', drill: true },
   pivotPickoff: { id: 'pivotPickoff', dose: '5 throws', name: 'Pivot pickoffs', why: 'Teaches your hips to start the throw, not your arm.', how: 'Back foot planted, chest facing away from your partner. Turn your hips and shoulders to him and throw. Feet stay put until the ball is gone. Regular baseball, catch-play effort.', drill: true },
@@ -81,21 +88,21 @@ export const EX: Record<string, Exercise> = {
 
 
 export const mobility = [EX.openBooks, EX.hip9090, EX.shoulderStretch, EX.balanceReach];
-/** The four light band moves, in order: back and front of the shoulder and the shoulder blade. */
-export const bandSeries = [EX.rowRotate, EX.reverseThrow, EX.forwardThrow, EX.bandPunch];
+/** The four light J-band moves, in RJ's order. */
+export const bandSeries = [EX.bandITY, EX.bandChestFly, EX.forwardThrow, EX.reverseThrow];
 const ARM_PART = 'Get your arm ready';
 /** Jog, then loosen up, then run. */
 export const moveWarmup = [EX.jog, EX.swoops, EX.karaoke, EX.skaters, EX.hipTurns, EX.buildUps];
 /** A tired arm, or one just back from being sore, skips the hard squeeze. */
 export const lightWarmup = [...moveWarmup, ...bandSeries.map((x) => ({ ...x, part: ARM_PART }))];
-/** The whole warm-up, before every throwing day. */
-export const armWarmup = [...lightWarmup, EX.squeezeCarry];
+/** The whole warm-up, before every throwing day. Only a normal arm gets the ball option. */
+export const armWarmup = [...lightWarmup.map((x) => (x.id === 'reverseThrow' ? { ...x, alt: 'reverseThrowBall' } : x)), EX.squeezeCarry];
 export const WARMUP: Block = { title: 'Warm up', note: 'About 12 minutes. Light bands, one set. You should feel warm, not tired.', items: armWarmup };
 /** After every throwing day: one stretch. */
 export const AFTER: Block = { title: 'After you throw', note: 'About 5 minutes.', items: [EX.sleeperStretch] };
 /** Twice a week, never the day of or the day before hard throwing, the arm strength moves come before the stretch. */
-export const armStrength = [EX.sideLyingEr, EX.proneYT, EX.hammerTurns, EX.wristCurls];
-export const AFTER_STRONG: Block = { title: AFTER.title, note: 'About 17 minutes. Arm strength, then stretch. When all 3 sets reach 15 clean reps, go up a little. 2 sets once games start. Hold the ball, never throw it.', items: [...armStrength, EX.sleeperStretch] };
+export const armStrength = [EX.sideLyingEr, EX.proneYT, EX.turnOverCurls, EX.hammerTurns, EX.wristCurls];
+export const AFTER_STRONG: Block = { title: AFTER.title, note: 'About 18 minutes. Arm strength, then stretch. When all 3 sets reach 15 clean reps, go up a little. 2 sets once games start. Hold the ball for these, never throw it.', items: [...armStrength, EX.sleeperStretch] };
 export const hasArmStrength = (b: Block) => b.items.some((x) => x.id === armStrength[0].id);
 
 export interface Block { title: string; note?: string; items: Exercise[] }

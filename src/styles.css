@@ -811,3 +811,7 @@ details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pil
 .lift-bar i { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--card); }
 .lift-log { margin: 8px 0; }
 .lift-log summary { cursor: pointer; min-height: 32px; }
+
+.ex-video.tall iframe { aspect-ratio: 9 / 16; max-width: 270px; height: auto; }
+.ex-alt { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.ex-alt .dose { display: block; }

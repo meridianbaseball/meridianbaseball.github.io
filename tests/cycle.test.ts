@@ -59,7 +59,7 @@ describe('bullpen to bullpen', () => {
     expect(at('catchPlay')).toBeLessThan(at('penCommand'));
   });
 
-  // The lightest weighted ball is allowed only as a hand weight for shoulder raises, never in a throw.
+  // A weighted ball is a hand weight for shoulder raises, or the optional easy reverse throw (tested in armCare). Never a forward throw.
   it('never prescribes weighted or plyo balls, pulldowns, run-and-guns or max-distance throws', () => {
     for (const f of ['good', 'tired', 'sore'] as const) for (const r of ['bullpen', 'recover', 'strength', 'prep'] as const) {
       const text = JSON.stringify(planForRole(f, r)).toLowerCase().replace('no max-distance', '').replaceAll('lightest weighted ball', '');
@@ -116,7 +116,7 @@ describe('arm strength days', () => {
     const week = schedule('2027-01-17', '2027-01-16').map((d) => [d.date, planForRole('good', d.role)] as const);
     const strong = week.filter(([, p]) => p.blocks.some((b) => b.items.some((x) => x.id === 'sideLyingEr')));
     expect(strong.map(([d]) => d)).toEqual(['2027-01-18', '2027-01-21']);
-    expect(strong[0][1].blocks[2].items.map((x) => x.id)).toEqual(['sideLyingEr', 'proneYT', 'hammerTurns', 'wristCurls', 'sleeperStretch']);
+    expect(strong[0][1].blocks[2].items.map((x) => x.id)).toEqual(['sideLyingEr', 'proneYT', 'turnOverCurls', 'hammerTurns', 'wristCurls', 'sleeperStretch']);
     expect(JSON.stringify(week)).not.toMatch(/squat|hex bar|bench press/i);
   });
 });
