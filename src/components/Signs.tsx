@@ -1,7 +1,9 @@
 // The player's side of team signs: study cards, daily practice from memory, and a test. A coach can run the same quiz to try it.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { answered, canTest, choicesFor, current, dueSigns, linksFor, loadPractice, loadSigns, savePractice, score, shuffle, type Practice, type Sign } from '../lib/signs';
+import type { Working } from '../types';
+import { WorkingLines } from './WorkingOn';
+import { answered, canTest, choicesFor, current, dueSigns, linksFor, loadBoard, loadPractice, loadSigns, savePractice, saveRound, score, shuffle, type Board, type Practice, type Sign } from '../lib/signs';
 
 export type Links = Record<string, string>;
 
@@ -31,7 +33,7 @@ export function StudyCard({ s, links }: { s: Sign; links: Links }) {
  * Practice: he answers in his head, then checks himself; missed ones come around again before he finishes.
  * Test: he picks the meaning and the app marks it. Either way the first answer is the one that counts.
  */
-export function Quiz({ signs, all, links, test, onAnswer, onDone }: { signs: Sign[]; all: Sign[]; links: Links; test: boolean; onAnswer: (s: Sign, ok: boolean) => Promise<void>; onDone: () => void }) {
+export function Quiz({ signs, all, links, test, onAnswer, onFinish, onDone }: { signs: Sign[]; all: Sign[]; links: Links; test: boolean; onAnswer: (s: Sign, ok: boolean) => Promise<void>; onFinish?: (right: number, total: number) => Promise<void>; onDone: () => void }) {
   const [queue, setQueue] = useState(() => shuffle(signs));
   const [at, setAt] = useState(0);
   const [first, setFirst] = useState<Record<string, boolean>>({});
@@ -48,6 +50,7 @@ export function Quiz({ signs, all, links, test, onAnswer, onDone }: { signs: Sig
   }
   function next(ok: boolean) {
     if (!test && !ok) setQueue((q) => [...q, s]);
+    else if (at === queue.length - 1) onFinish?.(signs.filter((x) => (x.id === s.id && !(x.id in first) ? ok : first[x.id])).length, signs.length).catch(() => setFailed(true));
     setShown(false);
     setPicked(null);
     setAt(at + 1);
@@ -112,16 +115,52 @@ export function useMySigns(getClient: () => Promise<SupabaseClient>, playerId: s
   return { signs, rows, reload, setRows };
 }
 
-/** On Today, once there are signs to learn. */
-export function SignsButton({ mine, onOpen }: { mine: MySigns; onOpen: () => void }) {
+export type SignsStart = 'practice' | 'test' | 'list';
+/** Mental on Today, once there are signs to learn: what his coach set there, then signs practice and the test. */
+export function MentalPanel({ mine, working, onOpen }: { mine: MySigns; working?: Working | null; onOpen: (start: SignsStart) => void }) {
   if (!mine.signs.length) return null;
   const due = dueSigns(mine.signs, mine.rows, new Date()).length;
-  return <button className="panel next-up" onClick={onOpen}><span className="hint">Signs</span><strong>{due ? `${due} to practice` : 'All caught up'}</strong></button>;
+  const last = score(mine.signs, mine.rows);
+  return (
+    <section className="panel working" aria-label="Mental">
+      {working?.what ? <WorkingLines title="Mental" what={working.what} cue={working.cue} /> : <h2>Mental</h2>}
+      <p><strong>Signs:</strong> {due ? `${due} to practice` : 'all caught up'}{last.tested > 0 && `, ${last.right} of ${last.tested} right on your last test`}</p>
+      <div className="sign-choices two-up">
+        <button className={`btn ${due ? 'primary' : ''}`} onClick={() => onOpen('practice')}>Practice</button>
+        {canTest(mine.signs) && <button className="btn" onClick={() => onOpen('test')}>Take the test</button>}
+      </div>
+      <button className="btn ghost" onClick={() => onOpen('list')}>See all the signs</button>
+    </section>
+  );
 }
 
-export function PlayerSigns({ mine, playerId, getClient, onBack }: { mine: MySigns; playerId: string; getClient: () => Promise<SupabaseClient>; onBack: () => void }) {
+/** The week's practice leaders. It ranks days, which anyone can win and cramming can't, and it stops at the top. */
+function TeamBoard({ getClient }: { getClient: () => Promise<SupabaseClient> }) {
+  const [b, setB] = useState<Board | null>(null);
+  useEffect(() => {
+    let live = true;
+    getClient().then(loadBoard).then((x) => { if (live) setB(x); }, () => undefined);
+    return () => { live = false; };
+  }, [getClient]);
+  if (!b) return null;
+  const days = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
+  return (
+    <section className="panel" aria-label="Practice leaders">
+      <h2>Practice leaders</h2>
+      {b.top.length > 0 ? <ul className="log-list">{b.top.map((x, i) => <li key={i}><span>{x.me ? <strong>{x.name} (you)</strong> : x.name}</span><span>{days(x.days)}</span></li>)}</ul> : <p>Nobody yet. Be the first.</p>}
+      <p className="hint">Days practiced in the last 7.{!b.top.some((x) => x.me) && ` You: ${days(b.days)}.`}</p>
+      {!!b.answers && <p><strong>Team score:</strong> {Math.round((100 * (b.right ?? 0)) / b.answers)}% right</p>}
+    </section>
+  );
+}
+
+export function PlayerSigns({ mine, playerId, getClient, onBack, start = 'list' }: { start?: SignsStart; mine: MySigns; playerId: string; getClient: () => Promise<SupabaseClient>; onBack: () => void }) {
   const { signs, rows } = mine;
-  const [run, setRun] = useState<{ list: Sign[]; test: boolean } | null>(null);
+  const [run, setRun] = useState<{ list: Sign[]; test: boolean } | null>(() => {
+    if (start === 'list' || !signs.length) return null;
+    const due = dueSigns(signs, rows, new Date());
+    return start === 'test' ? { list: signs, test: true } : { list: due.length ? due : signs, test: false };
+  });
   const [links, setLinks] = useState<Links>({});
   useEffect(() => {
     let live = true;
@@ -131,7 +170,7 @@ export function PlayerSigns({ mine, playerId, getClient, onBack }: { mine: MySig
     return () => { live = false; clearInterval(t); };
   }, [getClient, signs]);
   if (run) {
-    return <Quiz signs={run.list} all={signs} links={links} test={run.test} onDone={() => setRun(null)} onAnswer={async (s, ok) => {
+    return <Quiz signs={run.list} all={signs} links={links} test={run.test} onDone={() => setRun(null)} onFinish={async (right, total) => saveRound(await getClient(), playerId, run.test, right, total)} onAnswer={async (s, ok) => {
       const p = answered(s, playerId, current(s, rows), ok, run.test, new Date());
       mine.setRows((r) => [...r.filter((x) => x.sign_id !== s.id), p]);
       await savePractice(await getClient(), p);
@@ -148,6 +187,7 @@ export function PlayerSigns({ mine, playerId, getClient, onBack }: { mine: MySig
         {last.tested > 0 && <p className="hint">Your last answers: {last.right} of {last.tested} right. Your coaches see this.</p>}
         <p className="hint">Keep these inside the team. No screenshots.</p>
       </section>
+      <TeamBoard getClient={getClient} />
       <h2>All the signs</h2>
       {signs.map((s) => <StudyCard key={s.id} s={s} links={links} />)}
     </div>

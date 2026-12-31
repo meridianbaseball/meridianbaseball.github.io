@@ -22,8 +22,8 @@ export function PartPanel({ part, value, today, onSave }: { part: PartId; value:
 }
 
 /** In his own app: only the parts a coach has filled in. */
-export function MyParts({ parts, empty }: { parts: Parts | null | undefined; empty?: boolean }) {
-  const set = PARTS.filter((p) => parts?.[p.id]?.what);
+export function MyParts({ parts, empty, skip }: { parts: Parts | null | undefined; empty?: boolean; skip?: PartId | false }) {
+  const set = PARTS.filter((p) => p.id !== skip && parts?.[p.id]?.what);
   if (!set.length) return empty ? <p className="empty hint">What your coaches want you to work on shows up here.</p> : null;
   return <>{set.map((p) => <section key={p.id} className="panel working" aria-label={p.label}><WorkingLines title={p.label} what={parts![p.id]!.what} cue={parts![p.id]!.cue} /></section>)}</>;
 }

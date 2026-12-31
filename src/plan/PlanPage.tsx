@@ -26,7 +26,7 @@ import { shrinkPhoto } from './photo';
 import { NextUp, TeamSchedule, useTeamSchedule } from '../components/ScheduleList';
 import { FirstGame } from '../components/FirstGame';
 import { isPitcher } from '../lib/positions';
-import { PlayerSigns, SignsButton, useMySigns } from '../components/Signs';
+import { MentalPanel, PlayerSigns, useMySigns, type SignsStart } from '../components/Signs';
 import { MyParts } from '../components/PartPanel';
 import { firstGame, forPlayer, withoutPitching, type SharedSchedule } from '../lib/schedule';
 import { WorkingLines } from '../components/WorkingOn';
@@ -191,6 +191,8 @@ function SignIn({ onDone }: { onDone: () => Promise<void> }) {
 function PlayerHome({ me, levels, onSignOut, onParentOk, onProfile }: { me: RemotePlayer; levels: Levels; onSignOut: () => void; onParentOk: () => void; onProfile: () => void }) {
   const [tab, setTab] = useState<'today' | 'schedule' | 'drills' | 'pitches' | 'bullpens' | 'signs'>('today');
   const signs = useMySigns(playerClient, me.id);
+  const [start, setStart] = useState<SignsStart>('list');
+  const openSigns = (s: SignsStart) => { setStart(s); setTab('signs'); };
   const [arsenal, setArsenal] = useState<Arsenal | null>(me.arsenal ?? null);
   const all = useTeamSchedule('player');
   const sched = useMemo(() => ({ ...all, data: forPlayer(all.data, me.local_id) }), [all.data, all.loading, me.local_id]);
@@ -201,7 +203,7 @@ function PlayerHome({ me, levels, onSignOut, onParentOk, onProfile }: { me: Remo
         <h1>{tab === 'today' ? 'Today' : tab === 'schedule' ? 'Schedule' : tab === 'drills' ? 'Progress' : tab === 'pitches' ? 'Pitches' : tab === 'signs' ? 'Signs' : 'My bullpens'}</h1>
         <button className="btn ghost" onClick={onSignOut}>Sign out</button>
       </header>
-      {tab === 'signs' ? <PlayerSigns mine={signs} playerId={me.id} getClient={playerClient} onBack={() => setTab('today')} /> : tab === 'today' ? <Today signs={<SignsButton mine={signs} onOpen={() => setTab('signs')} />} me={me} levels={levels} sched={sched.data} onOpenSchedule={() => setTab('schedule')} onParentOk={onParentOk} onProfile={onProfile} /> : tab === 'schedule' ? <TeamSchedule {...sched} today={boiseDay()} /> : tab === 'drills' ? <MyProgress me={me} /> : tab === 'pitches' ? <Pitches value={arsenal} onChange={setArsenal} /> : <Bullpens me={me} />}
+      {tab === 'signs' ? <PlayerSigns start={start} mine={signs} playerId={me.id} getClient={playerClient} onBack={() => setTab('today')} /> : tab === 'today' ? <Today signs={signs.signs.length > 0 && <MentalPanel mine={signs} working={me.parts?.mind} onOpen={openSigns} />} me={me} levels={levels} sched={sched.data} onOpenSchedule={() => setTab('schedule')} onParentOk={onParentOk} onProfile={onProfile} /> : tab === 'schedule' ? <TeamSchedule {...sched} today={boiseDay()} /> : tab === 'drills' ? <MyProgress me={me} /> : tab === 'pitches' ? <Pitches value={arsenal} onChange={setArsenal} /> : <Bullpens me={me} />}
       <nav className="tabs" aria-label="Sections">
         <a href="#today" className={tab === 'today' ? 'on' : ''} aria-current={tab === 'today' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('today'); }}>Today</a>
         <a href="#schedule" className={tab === 'schedule' ? 'on' : ''} aria-current={tab === 'schedule' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('schedule'); }}>Schedule</a>
@@ -223,6 +225,8 @@ function Pitches({ value, onChange }: { value: Arsenal | null; onChange: (a: Ars
 function FieldHome({ me, onSignOut }: { me: RemotePlayer; onSignOut: () => void }) {
   const [tab, setTab] = useState<'today' | 'schedule' | 'signs'>('today');
   const signs = useMySigns(playerClient, me.id);
+  const [start, setStart] = useState<SignsStart>('list');
+  const openSigns = (s: SignsStart) => { setStart(s); setTab('signs'); };
   const all = useTeamSchedule('player');
   const data = useMemo(() => withoutPitching(forPlayer(all.data, me.local_id)), [all.data, me.local_id]);
   useTopOn(tab);
@@ -230,13 +234,13 @@ function FieldHome({ me, onSignOut }: { me: RemotePlayer; onSignOut: () => void 
   return (
     <>
       <header className="page-head"><h1>{tab === 'today' ? 'Today' : tab === 'signs' ? 'Signs' : 'Schedule'}</h1><button className="btn ghost" onClick={onSignOut}>Sign out</button></header>
-      {tab === 'signs' ? <PlayerSigns mine={signs} playerId={me.id} getClient={playerClient} onBack={() => setTab('today')} /> : tab === 'schedule' ? <TeamSchedule data={data} loading={all.loading} today={boiseDay()} /> : (
+      {tab === 'signs' ? <PlayerSigns start={start} mine={signs} playerId={me.id} getClient={playerClient} onBack={() => setTab('today')} /> : tab === 'schedule' ? <TeamSchedule data={data} loading={all.loading} today={boiseDay()} /> : (
         <>
           <FirstGame game={firstGame(data?.events ?? [])} today={boiseDay()} />
           <NextUp data={data} today={boiseDay()} onOpen={() => setTab('schedule')} />
-          <SignsButton mine={signs} onOpen={() => setTab('signs')} />
           <FromCoach me={me} />
-          <MyParts parts={me.parts} empty />
+          <MentalPanel mine={signs} working={me.parts?.mind} onOpen={openSigns} />
+          <MyParts parts={me.parts} empty={!signs.signs.length} skip={signs.signs.length > 0 && 'mind'} />
         </>
       )}
       <nav className="tabs" aria-label="Sections">{link('today', 'Today')}{link('schedule', 'Schedule')}</nav>
@@ -359,7 +363,7 @@ function Today({ signs, me, levels, sched, onOpenSchedule, onParentOk, onProfile
           {me.focus.length === 1 ? <p className="big-line">{me.focus[0]}</p> : <ol className="big-list">{me.focus.map((f) => <li key={f}>{f}</li>)}</ol>}
         </section>
       )}
-      {planFeel !== 'pain' && <MyParts parts={me.parts} />}
+      {planFeel !== 'pain' && <MyParts parts={me.parts} skip={!!signs && 'mind'} />}
       <LogToday me={me} />
       {road && !me.trainer_program.length && !(hist && !onRegular(armState(hist, hold, day))) && <RampPanel r={road} today={day} you />}
     </>

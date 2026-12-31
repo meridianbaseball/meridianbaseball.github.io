@@ -1,10 +1,11 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { answered, canTest, choicesFor, current, dueSigns, score, type Practice, type Sign } from '../src/lib/signs';
-import { Quiz, PlayerSigns, SignsButton, useMySigns } from '../src/components/Signs';
-import { SignsCoach } from '../src/components/SignsCoach';
+import { answered, canTest, choicesFor, current, dueSigns, loadPractice, score, teamScore, type Board, type Practice, type Sign } from '../src/lib/signs';
+import { MentalPanel, Quiz, PlayerSigns, useMySigns, type SignsStart } from '../src/components/Signs';
+import { SignsCoach, SignsForPlayer } from '../src/components/SignsCoach';
 
 vi.mock('../src/plan/photo', () => ({ shrinkPhoto: async () => 'data:image/jpeg;base64,AAAA', PHOTO_MAX: 480 }));
 
@@ -14,14 +15,17 @@ const now = new Date('2027-01-05T18:00:00Z');
 
 /** Just enough of the server for these screens. */
 function server(signs: Sign[]) {
-  const t: Record<string, Array<Record<string, unknown>>> = { team_signs: signs as never, sign_practice: [], players: [{ id: 'p1', first_name: 'Avery', last_name: 'Stone', staff: false, active: true }, { id: 'p2', first_name: 'Riley', last_name: 'Vale', staff: false, active: true }] };
+  const t: Record<string, Array<Record<string, unknown>>> = { team_signs: signs as never, sign_practice: [], sign_rounds: [], sign_round_totals: [], players: [{ id: 'p1', first_name: 'Avery', last_name: 'Stone', staff: false, active: true }, { id: 'p2', first_name: 'Riley', last_name: 'Vale', staff: false, active: true }] };
   const files: string[] = [];
   const fail = { insert: false };
+  const board = { now: null as Board | null };
   const from = (name: string) => {
     const f: Array<(r: Record<string, unknown>) => boolean> = [];
     let op: () => unknown = () => t[name].filter((r) => f.every((x) => x(r)));
     const q: Record<string, unknown> = {
       select: () => q, order: () => q,
+      range: (a: number, b: number) => { const all = op; op = () => (all() as unknown[]).slice(a, b + 1); return q; },
+      maybeSingle: () => { const all = op; op = () => (all() as unknown[])[0] ?? null; return q; },
       eq: (k: string, v: unknown) => { f.push((r) => k === 'team_id' || r[k] === v); return q; },
       insert: (v: Record<string, unknown>) => { op = () => { if (fail.insert) throw new Error('no'); t[name].push({ id: `n${t[name].length}`, v: 1, created_at: `z${t[name].length}`, ...v }); }; return q; },
       update: (v: object) => { op = () => { t[name].filter((r) => f.every((x) => x(r))).forEach((r) => Object.assign(r, v)); }; return q; },
@@ -32,14 +36,14 @@ function server(signs: Sign[]) {
     return q;
   };
   const sb = {
-    from, rpc: async () => ({ data: 'team', error: null }),
+    from, rpc: async (f: string) => ({ data: f === 'sign_board' ? board.now : 'team', error: null }),
     storage: { from: () => ({
       upload: async (p: string) => { files.push(p); return { error: null }; },
       remove: async (ps: string[]) => { for (const p of ps) files.splice(files.indexOf(p), 1); return { error: null }; },
       createSignedUrls: async (ps: string[]) => ({ data: ps.map((path) => ({ path, signedUrl: `https://files.test/${path}` })), error: null }),
     }) },
   } as unknown as SupabaseClient;
-  return { t, files, fail, get: async () => sb };
+  return { t, files, fail, board, get: async () => sb };
 }
 
 beforeEach(() => { URL.createObjectURL = () => 'blob:x'; URL.revokeObjectURL = () => undefined; localStorage.clear(); });
@@ -83,7 +87,8 @@ describe('what comes up next', () => {
 
 function Player({ get }: { get: () => Promise<SupabaseClient> }) {
   const mine = useMySigns(get, 'p1');
-  return <><SignsButton mine={mine} onOpen={() => undefined} /><PlayerSigns mine={mine} playerId="p1" getClient={get} onBack={() => undefined} /></>;
+  const [start, setStart] = useState<SignsStart | null>(null);
+  return start ? <PlayerSigns mine={mine} start={start} playerId="p1" getClient={get} onBack={() => setStart(null)} /> : <MentalPanel mine={mine} working={{ what: 'Test focus', cue: '', at: '2027-01-01' } as never} onOpen={setStart} />;
 }
 
 describe('a player', () => {
@@ -91,20 +96,25 @@ describe('a player', () => {
     const s = server([mk(1, { aid: 'Test aid' })]);
     const user = userEvent.setup();
     render(<Player get={s.get} />);
-    expect(await screen.findByText('1 to practice')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Practice 1' }));
+    const panel = await screen.findByRole('region', { name: 'Mental' });
+    expect(panel.textContent).toContain('Test focus');
+    expect(panel.textContent).toContain('1 to practice');
+    await user.click(screen.getByRole('button', { name: 'Practice' }));
     expect(screen.queryByText('Meaning 1')).toBeNull();
     expect(screen.queryByText('Test aid')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Show the answer' }));
     expect(screen.getByText('Meaning 1')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Missed it' }));
+    expect(s.t.sign_rounds).toHaveLength(0);
     await user.click(await screen.findByRole('button', { name: 'Show the answer' }));
     await user.click(screen.getByRole('button', { name: 'Got it' }));
     expect(await screen.findByText('0 of 1 right the first time')).toBeTruthy();
     expect(s.t.sign_practice).toHaveLength(1);
+    expect(s.t.sign_rounds).toMatchObject([{ player_id: 'p1', test: false, correct: 0, total: 1 }]);
     expect((s.t.sign_practice[0] as unknown as Practice).test_ok).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Done' }));
-    expect(await screen.findByText('All caught up')).toBeTruthy();
+    await user.click(await screen.findByRole('button', { name: 'Back to Today' }));
+    expect((await screen.findByRole('region', { name: 'Mental' })).textContent).toContain('all caught up');
     expect(JSON.stringify({ ...localStorage })).not.toMatch(/Meaning/);
   });
   it('takes the test and the coach sees the result', async () => {
@@ -119,16 +129,38 @@ describe('a player', () => {
       await user.click(await screen.findByRole('button', { name: 'Next' }));
     }
     expect(await screen.findByText('1 of 2 right')).toBeTruthy();
+    expect(s.t.sign_rounds).toMatchObject([{ test: true, correct: 1, total: 2 }]);
     cleanup();
     render(<SignsCoach getClient={s.get} />);
     const box = await screen.findByRole('region', { name: 'Who knows them' });
     expect(box.textContent).toContain('1 of 2 right');
+    expect(box.textContent).toContain('50% right');
+    expect(box.textContent).toContain('1 of 2 players tested');
     expect(box.textContent).toContain('Not tested yet');
     expect(box.textContent).toContain('Missed most: Meaning 2 (1 of 1)');
   });
+  it('sees the practice leaders and his own days, and a team score only when the server sends one', async () => {
+    const s = server([mk(1), mk(2)]);
+    s.board.now = { right: null, answers: null, days: 1, top: [{ name: 'Riley V.', days: 4, me: false }] };
+    const user = userEvent.setup();
+    render(<Player get={s.get} />);
+    await user.click(await screen.findByRole('button', { name: 'See all the signs' }));
+    let box = await screen.findByRole('region', { name: 'Practice leaders' });
+    expect(box.textContent).toContain('Riley V.4 days');
+    expect(box.textContent).toContain('You: 1 day.');
+    expect(box.textContent).not.toContain('Team score');
+    cleanup();
+    s.board.now = { right: 15, answers: 20, days: 4, top: [{ name: 'Avery S.', days: 4, me: true }] };
+    render(<Player get={s.get} />);
+    await user.click(await screen.findByRole('button', { name: 'See all the signs' }));
+    box = await screen.findByRole('region', { name: 'Practice leaders' });
+    expect(box.textContent).toContain('Avery S. (you)');
+    expect(box.textContent).not.toContain('You:');
+    expect(box.textContent).toContain('Team score: 75% right');
+  });
   it('sees nothing about signs until there are some', async () => {
     const s = server([]);
-    function Only() { return <SignsButton mine={useMySigns(s.get, 'p1')} onOpen={() => undefined} />; }
+    function Only() { return <MentalPanel mine={useMySigns(s.get, 'p1')} onOpen={() => undefined} />; }
     const { container } = render(<Only />);
     await waitFor(() => expect(container.innerHTML).toBe(''));
   });
@@ -191,5 +223,55 @@ describe('a coach', () => {
     await waitFor(() => expect(screen.getAllByRole('alert').length).toBeGreaterThan(0));
     expect(s.files).toHaveLength(0);
     expect((screen.getByLabelText('What it means') as HTMLInputElement).value).toBe('Test meaning');
+  });
+});
+
+describe('scores and practice', () => {
+  const tot = (player_id: string, practices: number, practices_week: number, last_practice: string | null = null) => ({ player_id, practices, practices_week, days: practices, days_week: practices_week, tests: 0, last_practice });
+  const order = () => within(screen.getByRole('list', { name: 'Each player' })).getAllByRole('listitem').map((x) => x.textContent!.split(' ')[0]);
+  it('counts only signs that were tested, and only a full set as all right', () => {
+    const all = [mk(1), mk(2)];
+    const rows = [answered(all[0], 'a', null, true, true, now), answered(all[1], 'a', null, true, true, now), answered(all[0], 'b', null, false, true, now), answered(all[0], 'c', null, true, false, now)];
+    expect(teamScore(all, rows, ['a', 'b', 'c'])).toEqual({ right: 2, answers: 3, tested: 2, perfect: 1 });
+    expect(teamScore(all, [], ['a'])).toEqual({ right: 0, answers: 0, tested: 0, perfect: 0 });
+  });
+  it('shows who practices most and least, for the week and for all time', async () => {
+    const s = server([mk(1), mk(2)]);
+    s.t.sign_round_totals = [tot('p1', 2, 2, '2027-01-05T18:00:00Z'), tot('p2', 5, 0, '2026-12-20T18:00:00Z')];
+    const user = userEvent.setup();
+    render(<SignsCoach getClient={s.get} />);
+    expect(await screen.findByText('Most: Avery Stone (2)')).toBeTruthy();
+    expect(screen.getByText('Least: Riley Vale (0)')).toBeTruthy();
+    expect(screen.getByText('Nobody has taken the test yet.')).toBeTruthy();
+    expect(order()).toEqual(['Avery', 'Riley']);
+    expect(screen.getByText(/Last practiced Dec 20/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'All time' }));
+    expect(screen.getByText('Most: Riley Vale (5)')).toBeTruthy();
+    expect(order()).toEqual(['Riley', 'Avery']);
+    await user.click(screen.getByRole('button', { name: 'Least practice' }));
+    expect(order()).toEqual(['Avery', 'Riley']);
+  });
+  it('puts his score, misses and practice on his card, found by either id, and nothing while signs are hidden', async () => {
+    const s = server([mk(1), mk(2)]);
+    s.t.players[0].local_id = 'L1';
+    s.t.sign_practice = [answered(mk(1), 'p1', null, false, true, now), answered(mk(2), 'p1', null, true, true, now)] as never;
+    s.t.sign_round_totals = [{ ...tot('p1', 3, 1, '2027-01-05T18:00:00Z'), tests: 1 }];
+    for (const who of [{ playerId: 'p1' }, { localId: 'L1' }]) {
+      render(<SignsForPlayer getClient={s.get} {...who} />);
+      const box = await screen.findByRole('region', { name: 'Signs' });
+      expect(box.textContent).toContain('1 of 2 right');
+      expect(box.textContent).toContain('Missed: Meaning 1');
+      expect(box.textContent).toContain('Practiced 3 times on 3 days, 1 in the last 7 days. Last on Jan 5. Took the test 1 time.');
+      cleanup();
+    }
+    s.t.team_signs.forEach((x) => { x.shared = false; });
+    const { container } = render(<SignsForPlayer getClient={s.get} playerId="p1" />);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(container.innerHTML).toBe('');
+  });
+  it('reads past the server\u2019s 1,000 row limit', async () => {
+    const s = server([]);
+    s.t.sign_practice = Array.from({ length: 1500 }, (_, i) => ({ player_id: `p${i}`, sign_id: 's' }));
+    expect(await loadPractice(await s.get())).toHaveLength(1500);
   });
 });
