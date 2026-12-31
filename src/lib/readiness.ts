@@ -8,6 +8,7 @@
 // can be changed in one place.
 
 import { shownOr } from './armScale';
+import { ROWS, bigDay, weekStart } from './ramp';
 import type { CheckIn, Concern, IntakeRecord, OtherThrows, PitchRecord, PitchSession } from '../types';
 import { intakeHold, stopsToday } from './bullpen';
 
@@ -27,22 +28,10 @@ export function fullLength(team: GameTeam): number {
 }
 
 /**
- * Most pitches in one outing for a pitcher on schedule, by calendar week (the Group A row of the ramp doc).
- * After the opener the calendar no longer caps; the step size and the legal limit do.
+ * Most pitches in one outing for a pitcher on schedule, by calendar week: the biggest day on Road to the season.
+ * After the opening week the calendar no longer caps; the step size and the legal limit do.
  */
-const CALENDAR: Array<[string, number]> = [
-  ['2026-12-01', 20],
-  ['2027-01-11', 25],
-  ['2027-01-18', 30],
-  ['2027-01-25', 25], // two shorter bullpens that week
-  ['2027-02-01', 25], // lighter week
-  ['2027-02-08', 30],
-  ['2027-02-15', 35],
-  ['2027-02-22', 40], // practice starts Thu Feb 26: bullpen, then first live hitters
-  ['2027-03-01', 45], // live and simulated games
-  ['2027-03-08', 55], // opening week
-  ['2027-03-15', 999],
-];
+const CALENDAR: Array<[string, number]> = [...ROWS.map((r): [string, number] => [weekStart(r.week), bigDay(r)]), [weekStart(ROWS.length), 999]];
 
 export function calendarCap(date: string): number {
   let cap = 20;
