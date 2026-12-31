@@ -2,7 +2,7 @@
 import { Fragment } from 'react';
 import { ExerciseFigure } from './figures';
 import type { Block, Exercise } from './plans';
-import { VideoMark, WatchVideo } from './videos';
+import { VideoMark, WatchVideo, useHasVideo } from './videos';
 
 /** "About 20 minutes" from the step's note, or how many exercises it has. */
 export function stepHint(b: Block): string {
@@ -42,13 +42,14 @@ export function StepList({ blocks, done, onTick, busy, checkedIn }: { checkedIn?
 }
 
 export function ExerciseItems({ items }: { items: Exercise[] }) {
+  const hasVideo = useHasVideo();
   return (
     <ol className="ex-list">
       {items.map((x, i) => (
         <Fragment key={x.id}>
         {x.part && x.part !== items[i - 1]?.part && <li className="ex-part">{x.part}</li>}
         <li className="ex-item">
-          <ExerciseFigure id={x.id} size={56} />
+          {!hasVideo(x.id) && <ExerciseFigure id={x.id} size={56} />}
           <details className="ex-text">
             <summary><strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}<span className="why">{x.why}</span><VideoMark id={x.id} /></summary>
             <p className="hint">{x.how}</p>

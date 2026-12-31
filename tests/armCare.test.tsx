@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EX, armStrength, armWarmup, bandSeries } from '../src/plan/plans';
+import { render } from '@testing-library/react';
+import { ExerciseItems } from '../src/plan/StepList';
 import { planForRole } from '../src/plan/cycle';
 import { withTrack } from '../src/lib/track';
 import { DEFAULT_VIDEOS, youtubeId } from '../src/plan/videos';
@@ -36,6 +38,11 @@ describe('arm care is two jobs', () => {
     const none = Object.keys(EX).filter((id) => !youtubeId(DEFAULT_VIDEOS[id] ?? ''));
     expect(none.sort()).toEqual(['easyCardio']);
     for (const id of Object.keys(DEFAULT_VIDEOS)) expect(id === 'startRoutine' || !!EX[id], id).toBe(true);
+  });
+  it('one picture per move: a move with a video shows no drawing', () => {
+    const { container } = render(<ExerciseItems items={[EX.swoops, EX.easyCardio]} />);
+    expect(container.querySelectorAll('.ex-fig')).toHaveLength(1);
+    expect(container.querySelectorAll('.vid-mark')).toHaveLength(1);
   });
   it('every exercise says why it matters in one short line, with no promise about injuries or speed', () => {
     for (const x of Object.values(EX)) {
