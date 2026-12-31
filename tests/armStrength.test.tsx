@@ -81,14 +81,24 @@ describe('arm strength screen', () => {
     expect(await db.armTests.count()).toBe(1);
   });
 
-  it('adds a raise to a test saved before the raise existed', async () => {
+  it('adds two-finger grip to an older test, has no raise boxes, and keeps the raise already saved', async () => {
     await db.athletes.add(athlete('a1', 'Avery'));
-    const { raise: _r, otherRaise: _o, ...old } = blankArmTest('a1', boiseDate());
-    await db.armTests.add({ ...old, back: [24, null, null] });
+    const { twoFinger: _t, otherTwoFinger: _o, ...old } = blankArmTest('a1', boiseDate());
+    await db.armTests.add({ ...old, raise: [18, null, null], otherRaise: [17, null, null] });
     render(<ArmStrengthPage />);
     fireEvent.click(await screen.findByRole('button', { name: /Avery Test/ }));
-    type('Raise, throwing arm, pull 2', '18');
-    await waitFor(async () => expect(await db.armTests.get(`a1:${boiseDate()}`)).toMatchObject({ back: [24, null, null], raise: [null, 18, null] }));
+    expect(screen.getByText('Not tested yet')).toBeTruthy();
+    expect(screen.queryByLabelText(/^Raise/)).toBeNull();
+    type('Two-finger grip, throwing arm, pull 2', '41'); type('Two-finger grip, other arm, pull 1', '39');
+    await waitFor(async () => expect(await db.armTests.get(`a1:${boiseDate()}`)).toMatchObject({ raise: [18, null, null], otherRaise: [17, null, null], twoFinger: [null, 41, null], otherTwoFinger: [39, null, null] }));
+    expect(await screen.findByText('two-finger grip 41 lb')).toBeTruthy();
+    const json = await exportAll(db);
+    await importAll(db, json);
+    expect((await db.armTests.get(`a1:${boiseDate()}`))?.raise).toEqual([18, null, null]);
+    cleanup();
+    render(<ArmStrengthHistory athleteId="a1" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Raise' }));
+    expect(await screen.findByText('18 lb')).toBeTruthy();
   });
 
   it('pain during the test puts him on hold and closes the test', async () => {
