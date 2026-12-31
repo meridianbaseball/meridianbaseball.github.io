@@ -27,6 +27,12 @@ export const FIGURES: Record<string, Fig> = {
   swoops: { label: 'Heel out, toes up, swoop your hands past your toes', a: p(side, { Lk: [70, 85], Lf: [80, 105] }), b: p(side, { H: [84, 50], N: [78, 58], Ls: [77, 60], Rs: [77, 60], Le: [82, 76], Lh: [88, 94], Re: [83, 76], Rh: [90, 93], Pv: [54, 66], Lk: [68, 86], Lf: [82, 105], Rk: [58, 88], Rf: [52, 107] }) },
   karaoke: { label: 'Move sideways, cross one leg in front, then behind', a: p(front, { Le: [34, 38], Lh: [20, 36], Re: [86, 38], Rh: [100, 36], Lk: [50, 86], Lf: [42, 107], Rk: [70, 86], Rf: [78, 107] }), b: p(front, { Le: [34, 38], Lh: [20, 36], Re: [86, 38], Rh: [100, 36], Lk: [66, 84], Lf: [76, 105], Rk: [58, 86], Rf: [54, 107] }) },
   skaters: { label: 'Push off one leg, land soft on the other', a: p(front, { H: [36, 28], N: [38, 39], Ls: [29, 42], Rs: [47, 42], Le: [26, 58], Lh: [38, 66], Re: [58, 54], Rh: [68, 62], Pv: [38, 70], Lk: [32, 88], Lf: [34, 107], Rk: [54, 86], Rf: [64, 98] }), b: p(front, { H: [84, 28], N: [82, 39], Ls: [73, 42], Rs: [91, 42], Le: [62, 54], Lh: [52, 62], Re: [94, 58], Rh: [82, 66], Pv: [82, 70], Lk: [66, 86], Lf: [56, 98], Rk: [88, 88], Rf: [86, 107] }) },
+  hipTurns: { label: 'Seated, knees at 90, turn your chest and open up', dur: 3,
+    a: { H: [46, 56], N: [50, 66], Ls: [47, 68], Rs: [53, 68], Le: [38, 80], Lh: [30, 92], Re: [42, 80], Rh: [34, 90], Pv: [60, 96], Lk: [38, 90], Lf: [40, 106], Rk: [80, 100], Rf: [92, 92] },
+    b: { H: [64, 50], N: [62, 61], Ls: [56, 63], Rs: [68, 63], Le: [50, 78], Lh: [46, 96], Re: [84, 56], Rh: [98, 46], Pv: [60, 96], Lk: [38, 90], Lf: [40, 106], Rk: [80, 100], Rf: [92, 92] } },
+  firmFrontLeg: { label: 'Stride, land bent, firm up the front leg and throw with both hands', props: ['medball'], dur: 1.8,
+    a: p(side, { H: [54, 26], N: [55, 37], Ls: [55, 39], Rs: [55, 39], Le: [50, 22], Lh: [44, 10], Re: [51, 22], Rh: [45, 10], Pv: [58, 70], Lk: [80, 84], Lf: [84, 107], Rk: [46, 90], Rf: [34, 105] }),
+    b: p(side, { H: [84, 34], N: [78, 42], Ls: [77, 44], Rs: [77, 44], Le: [92, 44], Lh: [106, 46], Re: [93, 44], Rh: [107, 46], Pv: [66, 66], Lk: [76, 86], Lf: [84, 107], Rk: [54, 86], Rf: [42, 102] }) },
   openBooks: { label: 'Lie on your side, open the top arm back', a: sideLying, b: p(sideLying, { Re: [28, 74], Rh: [16, 72] }) },
   hip9090: {
     label: 'Seated, both knees at 90, rotate side to side',

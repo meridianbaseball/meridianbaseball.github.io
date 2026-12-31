@@ -35,7 +35,11 @@ export const EX: Record<string, Exercise> = {
   swoops: { id: 'swoops', part: 'Get moving', dose: '20 yards', name: 'Swoops', why: 'Loosens your hamstrings and calves for your stride.', how: 'Step out with one heel, toes up, leg almost straight. Push your hips back and swoop both hands down past your toes, then stand and step to the other leg. Keep your back flat.' },
   karaoke: { id: 'karaoke', part: 'Get moving', dose: '20 yards each way', name: 'Karaoke', why: 'Gets your hips turning while your shoulders stay quiet, like your delivery.', how: 'Move sideways, crossing your back leg in front, then behind. Turn your hips and keep your chest facing the same way. Face the same way coming back.' },
   skaters: { id: 'skaters', part: 'Get moving', dose: '5 each side, easy', name: 'Side skaters', why: 'Wakes up your groin and the hip you push off with.', how: 'Push off one leg sideways and land softly on the other, knee bent. Hold it for a second, then push back. Smooth, not as far as you can.' },
+  hipTurns: { id: 'hipTurns', part: 'Get moving', dose: '5 turns each side', name: '90/90 hips with a turn', why: 'Loosens your hips and upper back, so your arm does not have to do all the turning.', how: 'Sit with both knees bent at 90 degrees, one leg in front and one to the side. Turn your chest over your front leg, then open up and turn the other way, eyes following your hand. Turn from your upper back, not your lower back. After 5, switch your knees to the other side.' },
   buildUps: { id: 'buildUps', part: 'Get moving', dose: '2 x 30 yards', name: 'Build-up sprints', why: 'Tells your body it is about to move fast.', how: 'Start easy and get faster the whole way. Finish the first one at about 80%, the second at about 90%. Never all-out. Slow down gradually and walk back.' },
+  // Hard days only, when RJ is there to watch. Bent at landing, then firm: in 52 pitchers around 15, the knee's angle at landing did not go with ball
+  // speed, but a knee that was straighter from late cocking to release did (van Trigt 2018). An association, not proof the drill adds speed.
+  firmFrontLeg: { id: 'firmFrontLeg', part: 'Get your arm ready', dose: '5 throws', name: 'Firm front leg med ball throw', why: 'Teaches your front leg to stop you, so your speed goes into the ball.', how: 'Med ball, 4 to 6 lb, both hands over your head. Stride at a wall or partner like a pitch. Land with your front knee bent, then push the ground away as you throw so the leg gets firm and your chest goes over it. Never snap the knee straight.' },
   squeezeCarry: { id: 'squeezeCarry', part: 'Get your arm ready', dose: '30 seconds, once', name: 'Squeeze carry', why: 'Turns on your grip and forearm, the muscles that help support your elbow.', how: 'A 20 lb kettlebell in each hand. Squeeze until your knuckles go white, stand tall and walk. Only one? Do 30 seconds each hand. No kettlebell at home? Use anything heavy with a handle. One time only, so your grip is fresh to throw.' },
   // Arm care is two jobs (RJ, Dec 30): a light band warm-up that wakes the arm up, and a short strength set with weights.
   rowRotate: { id: 'rowRotate', dose: '1 x 10, light', name: 'Band row, then rotate up', why: 'Wakes up the back of your shoulder, the part that slows your arm down.', how: 'Band at shoulder height. Pull your elbow back at shoulder height, then turn your hand up to the ceiling. Reverse it slowly.', band: true },
@@ -81,7 +85,7 @@ export const mobility = [EX.openBooks, EX.hip9090, EX.shoulderStretch, EX.balanc
 export const bandSeries = [EX.rowRotate, EX.reverseThrow, EX.forwardThrow, EX.bandPunch];
 const ARM_PART = 'Get your arm ready';
 /** Jog, then loosen up, then run. */
-export const moveWarmup = [EX.jog, EX.swoops, EX.karaoke, EX.skaters, { ...EX.hip9090, part: EX.jog.part }, EX.buildUps];
+export const moveWarmup = [EX.jog, EX.swoops, EX.karaoke, EX.skaters, EX.hipTurns, EX.buildUps];
 /** A tired arm, or one just back from being sore, skips the hard squeeze. */
 export const lightWarmup = [...moveWarmup, ...bandSeries.map((x) => ({ ...x, part: ARM_PART }))];
 /** The whole warm-up, before every throwing day. */
@@ -127,6 +131,8 @@ export const PAIN_PLAN: Plan = {
 
 const REST: Block = { title: 'Loosen up', note: 'About 6 minutes. No bands.', items: mobility };
 const CATCH: Block = { title: 'Throw', note: 'About 10 minutes, easy.', items: [EX.easyCatch] };
+/** Wednesday and Saturday: one front leg drill, last thing before he throws. */
+export const HARD_WARMUP: Block = { ...WARMUP, note: WARMUP.note!.replace('12', '13'), items: [...armWarmup, EX.firmFrontLeg] };
 const LIGHT_WARMUP: Block = { ...WARMUP, note: 'About 11 minutes. Lightest band today.', items: lightWarmup };
 const TIRED: Plan = { headline: 'Catch play only today.', say: ['No bullpen and no hard throws unless your coach says otherwise.', tellCoach], blocks: [LIGHT_WARMUP, CATCH, AFTER] };
 const SORE: Plan = { headline: 'No hard throwing today.', say: ['Tell your coach before practice. Your coach decides whether you play light catch.', soreTwice], blocks: [REST] };
@@ -135,7 +141,7 @@ const OFF: Plan = { headline: 'Day off. No throwing.', say: [], blocks: [] };
 /** The whole program: warm up, throw, after you throw. Six days a week, nothing on Sunday. */
 export const PLANS_BY_FEEL: Record<Exclude<Feel, 'pain'>, Record<DayKind, Plan>> = {
   good: {
-    throw: { headline: 'Hard throwing day.', say: [], blocks: [WARMUP, { title: 'Throw', note: 'Throw what your coach planned for today.', items: [EX.catchPlay, EX.penCommand] }, AFTER] },
+    throw: { headline: 'Hard throwing day.', say: [], blocks: [HARD_WARMUP, { title: 'Throw', note: 'Throw what your coach planned for today.', items: [EX.catchPlay, EX.penCommand] }, AFTER] },
     lift: { headline: 'Catch day, plus arm strength.', say: [], blocks: [WARMUP, CATCH, AFTER_STRONG] },
     off: OFF,
   },

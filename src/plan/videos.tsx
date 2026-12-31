@@ -13,6 +13,8 @@ const CLIP_IDS: Record<string, string> = {
   swoops: '04TVhNwg_ZY',
   karaoke: 'jU2K0TE5D7s',
   skaters: 'gS4F_YrwZVs',
+  hipTurns: 'yHmaqBjFOoo',
+  firmFrontLeg: 'u_J3TrZf2MI',
   buildUps: 'duFAlBczopY',
   squeezeCarry: 'JgiEIPi7g7Y',
   rowRotate: 'dxCewM-qD5E',
