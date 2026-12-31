@@ -843,3 +843,8 @@ label.check input { width: 22px; min-height: 22px; margin: 0; }
 .edit-items details { margin: 6px 0; } .edit-items summary { cursor: pointer; min-height: 28px; }
 .own-plans { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 4px; }
 .own-plan > summary { cursor: pointer; min-height: 40px; }
+
+/* Settings: sign-in first, then the quieter first-time option; button rows never touch */
+.turn-on { margin-top: 14px; }
+#cloud .row + .row { margin-top: 8px; }
+.table td .linklike + .linklike { margin-left: 8px; }

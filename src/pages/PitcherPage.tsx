@@ -4,6 +4,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { db, displayName } from '../db';
 import { Photo, navigate } from '../components/common';
+import { Holds } from '../components/Holds';
+import { CheckInForm } from '../components/practice';
 import { BullpenHistory } from '../components/BullpenHistory';
 import { PlayerAppPanel } from '../components/PlayerApp';
 import { TestHistory } from './TestDay';
@@ -110,6 +112,7 @@ export function PitcherPage({ id }: { id: string }) {
   const { levels } = usePlanLevels(playerAppOn() ? ensureCoach : null);
   const own = useOwnPlan(id);
   const [pick, setPick] = useState(0);
+  const [checkIn, setCheckIn] = useState(false);
   const [playerView, setPlayerView] = useState(false);
   const data = useLiveQuery(async () => {
     const a = await db.athletes.get(id);
@@ -166,6 +169,7 @@ export function PitcherPage({ id }: { id: string }) {
         <button className={`seg-b ${coach ? '' : 'on'}`} aria-pressed={!coach} onClick={() => setPlayerView(true)}>What he sees</button>
       </div>
 
+      {coach && <Holds athleteId={id} />}
       {coach && !a.staff && ask && <section className="panel" aria-label="Where he starts"><StartPicker track={a.track} onSave={(t) => void saveTrack(db, a.id, t)} r={road} recent={recent} ask={ask} today={today} /></section>}
       {coach && !a.staff && <PlanPanel arm={stateOn(today)} />}
       {coach && !a.staff && <WorkingOn key={a.id} value={a.working} today={today} onSave={(w) => saveWorking(db, a.id, w)} history />}
@@ -185,6 +189,9 @@ export function PitcherPage({ id }: { id: string }) {
           ))}
         </div>
         {coach && pick === 0 && <p className="today-line"><span className={`arm-dot ${health.status}`} />{hold ? 'Open hold: no throwing until cleared.' : todays ? `Arm ${typeof todays.armScale === 'number' ? `${shownOr(todays.armScale)} of 5` : 'checked in'} today. ${coachLine(armNow) ?? health.todo}` : `No check-in yet today.${coachLine(armNow) ? ` ${coachLine(armNow)}` : ''}`}</p>}
+        {coach && pick === 0 && (checkIn
+          ? <CheckInForm athleteId={id} date={today} lastScale={arm.find((c) => c.date < today && typeof c.armScale === 'number')?.armScale ?? null} onDone={() => setCheckIn(false)} />
+          : <p><button className="btn small" onClick={() => setCheckIn(true)}>Arm check-in</button></p>)}
         {turn && dayFeel !== 'pain' && <p className="today-line">Two at a time{turn.start ? ` at ${clock(turn.start)}` : ''}{turn.lead ? ` with ${turn.lead}` : ''}.</p>}
         {own && dayFeel !== 'pain' ? <OwnPlan lines={own.lines} note={own.note} sore={pick === 0 && dayFeel === 'sore'} /> : <ShowSources.Provider value={coach}><VideoContext.Provider value={videos}><PlanView plan={withDrill(withPen(plan, penLine(road, sel.date)), armNow, sel.role, a.working?.drill)} feel={dayFeel} day={null} onReset={() => setPick(0)} resetLabel="Back to today" hideReset quiet focus={focus} /></VideoContext.Provider></ShowSources.Provider>}
       </section>

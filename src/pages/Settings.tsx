@@ -1,107 +1,59 @@
-import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { db } from '../db';
-import { clearAll, importAll } from '../lib/backup';
-import { CloudPanel, RebuildPanel, backupNow } from '../components/Safekeeping';
-import { cloudOn } from '../lib/cloud';
-import { removeFictional, seedFictional } from '../lib/seed';
-import { PlayerAppSettings } from '../components/PlayerApp';
+import { importAll } from '../lib/backup';
+import { CloudPanel, backupNow } from '../components/Safekeeping';
+import { cloudOn, onCloudChange } from '../lib/cloud';
 
+/** The server holds everything, so this page is: is it saved, your login, and one optional copy you keep yourself. */
 export function Settings() {
-  const count = useLiveQuery(() => db.athletes.count(), []);
-  const fictional = useLiveQuery(() => db.athletes.filter((a) => a.fictional).count(), []);
-  const [persisted, setPersisted] = useState<boolean | null>(null);
+  const [, bump] = useState(0);
+  useEffect(() => onCloudChange(() => bump((n) => n + 1)), []);
   const [message, setMessage] = useState('');
-  const [confirmText, setConfirmText] = useState('');
   const [restoreFile, setRestoreFile] = useState<File | null>(null);
 
-  useEffect(() => {
-    void navigator.storage?.persisted?.().then(setPersisted);
-  }, []);
-
   async function backup() {
-    if (!(await backupNow())) {
-      setMessage('No backup saved yet.');
-      return;
-    }
-    setMessage('Backup saved. Pick Save to Files (iCloud Drive) or email it to yourself so it is off this phone.');
+    setMessage((await backupNow()) ? 'Copy saved.' : 'No copy saved yet.');
   }
 
   async function restore() {
     if (!restoreFile) return;
     try {
       const r = await importAll(db, await restoreFile.text());
-      setMessage(`Restored ${r.athletes} athletes.`);
+      setMessage(`Restored ${r.athletes} players.`);
       setRestoreFile(null);
     } catch (e) {
       setMessage((e as Error).message);
     }
   }
 
-  const lastBackup = localStorage.getItem('lastBackup');
+  const on = cloudOn();
+  const last = localStorage.getItem('lastBackup');
 
   return (
     <div>
       <header className="page-head"><h1>Settings</h1></header>
 
-      <section className="panel">
-        <h2>Where your data lives</h2>
-        {cloudOn()
-          ? <p>Everything on this phone also saves to the server by itself. If the app icon is ever deleted, add it again and sign in below.</p>
-          : <p>Your roster, photos and bullpens live on this phone. <strong>Deleting the app icon from your home screen erases them.</strong> Turn on automatic saving below, or save a backup every week.</p>}
-        <p className="hint">
-          {persisted === true && 'This device has agreed to keep the data.'}
-          {persisted === false && 'This device may clear the data if storage runs low or the app goes unused. Add the app to your Home Screen and make regular backups.'}
-        </p>
-        {persisted === false && navigator.storage?.persist && (
-          <button className="btn" onClick={async () => setPersisted(await navigator.storage.persist())}>Ask to keep data</button>
-        )}
-      </section>
-
       <CloudPanel />
 
-      <RebuildPanel />
-
-      <PlayerAppSettings />
-
-      <section className="panel">
-        <h2>Backup</h2>
-        <p className="hint">{lastBackup ? `Last backup ${new Date(lastBackup).toLocaleString()}.` : 'No backup yet.'} A backup includes photos, health answers and your coach login, so store it carefully.</p>
-        <div className="row">
-          <button className="btn primary" onClick={backup}>Save a backup file</button>
-          <label className="btn">Choose a backup to restore<input type="file" accept="application/json,.json" hidden onChange={(e) => setRestoreFile(e.target.files?.[0] ?? null)} /></label>
-        </div>
-        {restoreFile && (
+      <details className="panel fold">
+        <summary><span className="fold-title">Keep your own copy</span><span className="fold-value">{last ? new Date(last).toLocaleDateString() : 'Optional'}</span></summary>
+        <div className="fold-body">
+          <p className="hint">{on ? 'The server saves deletions too, so a copy from before is how you undo a big mistake. ' : ''}It includes photos, arm check-ins and your coach login, so keep it private.</p>
           <div className="row">
-            <span>Replace everything on this device with {restoreFile.name}?</span>
-            <button className="btn danger" onClick={restore}>Replace</button>
-            <button className="btn ghost" onClick={() => setRestoreFile(null)}>Cancel</button>
+            <button className="btn" onClick={backup}>Save a copy</button>
+            <label className="btn ghost">Restore from a copy<input type="file" accept="application/json,.json" hidden onChange={(e) => setRestoreFile(e.target.files?.[0] ?? null)} /></label>
           </div>
-        )}
-      </section>
-
-      <section className="panel">
-        <h2>Fictional practice roster</h2>
-        <p className="hint">Twelve invented athletes with illustrated faces, for trying the app. {fictional ? `${fictional} loaded.` : ''}</p>
-        <div className="row">
-          <button className="btn" onClick={async () => setMessage(`Added ${await seedFictional(db)} fictional athletes.`)}>Load fictional athletes</button>
-          {!!fictional && <button className="btn ghost" onClick={async () => setMessage(`Removed ${await removeFictional(db)} fictional athletes.`)}>Remove fictional athletes</button>}
+          {restoreFile && (
+            <div className="row">
+              <span>Replace everything on this phone{on ? ' and on the server' : ''} with {restoreFile.name}?</span>
+              <button className="btn danger" onClick={restore}>Replace</button>
+              <button className="btn ghost" onClick={() => setRestoreFile(null)}>Cancel</button>
+            </div>
+          )}
         </div>
-      </section>
+      </details>
 
-      <section className="panel">
-        <h2>App version</h2>
-        <p className="hint">Version {typeof __BUILD__ === 'string' ? __BUILD__ : 'development'} (UTC). Once loaded online, the app opens with no signal.</p>
-      </section>
-
-      <section className="panel danger-zone">
-        <h2>Delete everything</h2>
-        <p className="hint">Removes all {count ?? 0} athletes, photos, memory progress and throwing histories from this device. Type DELETE to confirm.</p>
-        <div className="row">
-          <input value={confirmText} onChange={(e) => setConfirmText(e.target.value)} aria-label="Type DELETE to confirm" autoCapitalize="characters" />
-          <button className="btn danger" disabled={confirmText !== 'DELETE'} onClick={async () => { await clearAll(db); setConfirmText(''); setMessage('All data deleted from this device.'); }}>Delete everything</button>
-        </div>
-      </section>
+      <p className="hint">App version {typeof __BUILD__ === 'string' ? __BUILD__ : 'development'} (UTC)</p>
 
       {message && <p className="toast" role="status">{message}</p>}
     </div>

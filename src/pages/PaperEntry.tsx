@@ -150,7 +150,7 @@ export function PaperEntry({ sessionId }: { sessionId: string | null }) {
           {err && <p className="error" role="alert">{err}</p>}
           <div className="row">
             <button className="btn primary" onClick={review}>Review before saving</button>
-            <button className="btn ghost" onClick={() => navigate('/practice')}>Cancel</button>
+            <button className="btn ghost" onClick={() => navigate('/chart')}>Cancel</button>
           </div>
         </>
       )}

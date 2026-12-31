@@ -1,10 +1,9 @@
 # Meridian Baseball
 
 Roster, photos (camera, library or a frame from a video), name pronunciation, a name-and-face trainer
-with spaced review and mix-up tracking, throwing-history CSV import with proposed starting stages, backup and delete.
+with spaced review and mix-up tracking, an optional backup file. Questionnaires imported earlier still show on his edit page.
 
-- Everything is stored on the device (IndexedDB). No server, no uploads, no face analysis.
-- Fictional practice roster: Settings, Load fictional athletes.
+- The phone keeps a working copy (IndexedDB) and saves it to the server once a coach signs in. No face analysis.
 - Developer commands (in app/): npm install, npm test (26 tests), npm run build (output in dist/).
 
 ## Decisions
@@ -18,7 +17,7 @@ with spaced review and mix-up tracking, throwing-history CSV import with propose
 Every push to main runs the tests, builds the app and publishes it to GitHub Pages (.github/workflows/pages.yml).
 
 ## Practice: 20-pitch bullpen (database version 2)
-- Practice tab: private check-in, coach-approved plan (pitch ceiling, usual pitches, setup), groups of up to three lanes, one radar lane.
+- Chart tab: the practice-wide pitch limit and effort (under + Pitcher), missing arm-feel reminders, the helper link and paper cards. Holds and follow-ups sit on the Roster and his page; past cards open from his Bullpen history.
 - One tap on T, Z, O or ? saves a pitch on the device immediately. Undo, edit by number, finish at any count, Stop & report.
 - Live entry is off unless: no open hold, no questionnaire hold, nothing in today's check-in that stops throwing, an approved ceiling, and a complete check-in (or coach review of open items). Rules in src/lib/bullpen.ts, checked again inside the database write.
 - Paper: three cut-apart cards per US Letter page (codes only), paper entry with merge preview by pitch number.
