@@ -20,7 +20,7 @@ import { ExerciseVideos } from '../src/pages/ExerciseVideos';
 import { SECTIONS, applyEdits, EditsContext, type Edit } from '../src/plan/moves';
 import { VideoContext } from '../src/plan/videos';
 import { StepList } from '../src/plan/StepList';
-import { StartDay } from '../src/plan/StartDay';
+import { POST_GAME, StartDay } from '../src/plan/StartDay';
 import { planForRole } from '../src/plan/cycle';
 import { regularDay } from '../src/lib/track';
 import { sorePlan, stateFromFeel } from '../src/lib/soreness';
@@ -38,12 +38,18 @@ describe('the lists', () => {
   it('hold exactly what the regular plan gives players', () => {
     const steps = [{ pct: 80, week: 4 }, { pct: 100, week: 8 }];
     const used = new Set(roles.flatMap((r) => steps.flatMap((s) => ['2027-02-10', '2027-02-20'].flatMap((d) => regularDay(planForRole('good', r), r, 'good', s as never, d).plan.blocks.flatMap((b) => b.items.flatMap((x) => (x.alt ? [x.id, x.alt] : [x.id])))))));
-    const listed = SECTIONS.filter((s) => s.id !== 'game').flatMap((s) => s.base.map((x) => x.id));
+    const listed = SECTIONS.filter((s) => !s.id.includes('game')).flatMap((s) => s.base.map((x) => x.id));
     expect([...listed].sort()).toEqual([...used].sort());
   });
   it('pre game starts as the same list as pre throw', () => {
     const [pre, game] = ['pre', 'game'].map((id) => SECTIONS.find((s) => s.id === id)!.base.map((x) => x.id));
     expect(game.filter((x) => x !== 'startRoutine')).toEqual(pre);
+  });
+  it('post game starts as the same list as post throw, one light set', () => {
+    const [post, after] = ['post', 'postgame'].map((id) => SECTIONS.find((s) => s.id === id)!.base.map((x) => x.id));
+    expect(after).toEqual(post);
+    expect(POST_GAME.items.map((x) => x.id)).toEqual(post);
+    expect(POST_GAME.items.some((x) => /^3 x/.test(x.dose ?? ''))).toBe(false);
   });
 });
 
@@ -94,26 +100,52 @@ describe('changes reach the day', () => {
   });
 });
 
+describe('post game', () => {
+  const game = { id: 'g', kind: 'game', date: '2027-03-25', start: '18:30', level: 'Varsity', title: 'x' } as never;
+  const show = (edits: Edit[], armOk = true) => render(<EditsContext.Provider value={edits}><StartDay day="2027-03-25" armOk={armOk} events={[game]} /></EditsContext.Provider>);
+  it('follows its own section, not post throw', () => {
+    show([edit({ section: 'postgame', exercise_id: 'own-1', name: 'Easy bike', added: true }), edit({ section: 'postgame', exercise_id: 'hammerTurns', removed: true }), edit({ section: 'post', exercise_id: 'sleeperStretch', removed: true })]);
+    expect(screen.getByText('Pitched today?')).toBeTruthy();
+    expect(screen.getByText('Easy bike')).toBeTruthy();
+    expect(screen.queryByText('Bat turns')).toBeNull();
+    expect(screen.getByText('Sleeper stretch')).toBeTruthy();
+  });
+  it('is not there when his arm is not at its normal', () => {
+    show([], false);
+    expect(screen.queryByText('Pitched today?')).toBeNull();
+  });
+});
+
 describe('the coach page', () => {
+  it('renames an added move in every section it is in', async () => {
+    srv.rows.team_exercises = ['pre', 'game'].map((section, i) => ({ ...edit({ exercise_id: 'own-1', name: 'Wall slides', added: true }), section, dose: `${i}`, created_at: `${i}` }));
+    const user = userEvent.setup();
+    render(<ExerciseVideos />);
+    await user.click(await screen.findByRole('heading', { name: 'Pre throw' }).then(() => panel('Pre throw').getByRole('button', { name: 'Edit Wall slides' })));
+    fireEvent.change(panel('Pre throw').getByLabelText('Name'), { target: { value: 'Slides' } });
+    await user.click(panel('Pre throw').getByRole('button', { name: 'Save' }));
+    expect(await panel('Pre game, pitchers').findByText('Slides')).toBeTruthy();
+    expect(srv.rows.team_exercises.map((r) => r.dose)).toEqual(['0', '1']);
+  });
   it('has four sections and no drawings', async () => {
     const { container } = render(<ExerciseVideos />);
     await screen.findByRole('heading', { name: 'Pre throw' });
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Pre throw', 'Throwing', 'Post throw', 'Pre game']);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Pre throw', 'Throwing', 'Post throw', 'Pre game, pitchers', 'Post game, pitchers']);
     expect(container.querySelector('.ex-fig')).toBeNull();
   });
   it('adds, renames, switches a video, deletes and puts back', async () => {
     const user = userEvent.setup();
     render(<ExerciseVideos />);
-    await screen.findByRole('heading', { name: 'Pre game' });
-    await user.click(panel('Pre game').getByRole('button', { name: 'Add new exercise' }));
-    fireEvent.change(panel('Pre game').getByLabelText('Name'), { target: { value: 'Wall slides' } });
-    fireEvent.change(panel('Pre game').getByLabelText('YouTube link'), { target: { value: 'https://example.com/x' } });
-    await user.click(panel('Pre game').getByRole('button', { name: 'Save' }));
-    expect(await panel('Pre game').findByText(/Paste a link from youtube/)).toBeTruthy();
+    await screen.findByRole('heading', { name: 'Pre game, pitchers' });
+    await user.click(panel('Pre game, pitchers').getByRole('button', { name: 'Add new exercise' }));
+    fireEvent.change(panel('Pre game, pitchers').getByLabelText('Name'), { target: { value: 'Wall slides' } });
+    fireEvent.change(panel('Pre game, pitchers').getByLabelText('YouTube link'), { target: { value: 'https://example.com/x' } });
+    await user.click(panel('Pre game, pitchers').getByRole('button', { name: 'Save' }));
+    expect(await panel('Pre game, pitchers').findByText(/Paste a link from youtube/)).toBeTruthy();
     expect(srv.rows.team_exercises).toHaveLength(0);
-    fireEvent.change(panel('Pre game').getByLabelText('YouTube link'), { target: { value: 'https://youtu.be/abcdefghijk' } });
-    await user.click(panel('Pre game').getByRole('button', { name: 'Save' }));
-    expect(await panel('Pre game').findByText('Wall slides')).toBeTruthy();
+    fireEvent.change(panel('Pre game, pitchers').getByLabelText('YouTube link'), { target: { value: 'https://youtu.be/abcdefghijk' } });
+    await user.click(panel('Pre game, pitchers').getByRole('button', { name: 'Save' }));
+    expect(await panel('Pre game, pitchers').findByText('Wall slides')).toBeTruthy();
     expect(panel('Pre throw').queryByText('Wall slides')).toBeNull();
     expect(srv.rows.exercise_videos[0].url).toBe('https://youtu.be/abcdefghijk');
 
@@ -122,16 +154,16 @@ describe('the coach page', () => {
     fireEvent.change(panel('Pre throw').getByLabelText('YouTube link'), { target: { value: 'https://youtube.com/shorts/zzzzzzzzzzz' } });
     await user.click(panel('Pre throw').getByRole('button', { name: 'Save' }));
     expect(await panel('Pre throw').findByText('Scoops')).toBeTruthy();
-    expect(panel('Pre game').getByText('Scoops')).toBeTruthy();
+    expect(panel('Pre game, pitchers').getByText('Scoops')).toBeTruthy();
     expect(srv.rows.exercise_videos.find((x) => x.exercise_id === 'swoops').url).toMatch(/zzz/);
 
     await user.click(panel('Pre throw').getByRole('button', { name: 'Delete Karaoke' }));
     await panel('Pre throw').findByRole('button', { name: 'Put back Karaoke' });
-    expect(panel('Pre game').getByRole('button', { name: 'Delete Karaoke' })).toBeTruthy();
+    expect(panel('Pre game, pitchers').getByRole('button', { name: 'Delete Karaoke' })).toBeTruthy();
     fireEvent.click(panel('Pre throw').getByRole('button', { name: 'Put back Karaoke' }));
     await waitFor(() => expect(panel('Pre throw').getByRole('button', { name: 'Delete Karaoke' })).toBeTruthy());
-    await user.click(panel('Pre game').getByRole('button', { name: 'Delete Wall slides' }));
-    expect(await panel('Pre game').findByRole('button', { name: 'Put back Wall slides' })).toBeTruthy();
+    await user.click(panel('Pre game, pitchers').getByRole('button', { name: 'Delete Wall slides' }));
+    expect(await panel('Pre game, pitchers').findByRole('button', { name: 'Put back Wall slides' })).toBeTruthy();
   });
   it('will not edit a list that did not load', async () => {
     srv.fail = true;

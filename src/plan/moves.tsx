@@ -1,4 +1,4 @@
-// The exercise list the coaches edit: pre throw, throwing, post throw and pre game. The app starts from the lists in plans.ts
+// The exercise list the coaches edit: pre throw, throwing, post throw, and pre and post game for pitchers. The app starts from the lists in plans.ts
 // and lays the team's changes over them, so a rename, a new video, an added move or a deleted one reaches every player.
 // Names and videos belong to the exercise, so they follow it into every section. Adding and deleting is per section.
 import { createContext, useCallback, useEffect, useState } from 'react';
@@ -6,17 +6,19 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { EX, armStrength, armWarmup, type Block, type Exercise, type Plan } from './plans';
 import { DEFAULT_VIDEOS, loadVideos, saveVideo, youtubeId, type Videos } from './videos';
 
-export type Section = 'pre' | 'throw' | 'post' | 'game';
+export type Section = 'pre' | 'throw' | 'post' | 'game' | 'postgame';
 export interface Edit { section: Section | 'all'; exercise_id: string; name: string | null; dose: string; added: boolean; removed: boolean; created_at?: string }
 
 const PRE = [...armWarmup.flatMap((x) => (x.alt ? [x, EX[x.alt]] : [x])), EX.firmFrontLeg];
+const POST = [...armStrength, EX.sleeperStretch];
 /** A whole routine to watch on game day, not a step of its own. */
 export const ROUTINE: Exercise = { id: 'startRoutine', name: 'Trevor Bauer\u2019s routine', why: '', how: '' };
 export const SECTIONS: Array<{ id: Section; title: string; hint: string; base: Exercise[] }> = [
   { id: 'pre', title: 'Pre throw', hint: 'Every day he throws.', base: PRE },
   { id: 'throw', title: 'Throwing', hint: 'Counts and effort come from the throwing program. Deleting one takes those throws out of every player\u2019s day.', base: [EX.easyCatch, EX.catchPlay, EX.pen, EX.maxLongToss, EX.penArm] },
-  { id: 'post', title: 'Post throw', hint: 'After he throws, every throwing day.', base: [...armStrength, EX.sleeperStretch] },
-  { id: 'game', title: 'Pre game', hint: 'For the starting pitcher. Players see it on game days under Starting today.', base: [ROUTINE, ...PRE] },
+  { id: 'post', title: 'Post throw', hint: 'After he throws, every throwing day.', base: POST },
+  { id: 'game', title: 'Pre game, pitchers', hint: 'Players see it on game days, under Starting today.', base: [ROUTINE, ...PRE] },
+  { id: 'postgame', title: 'Post game, pitchers', hint: 'Players see it on game days, under Pitched today. One light set of the arm moves.', base: POST },
 ];
 /** When a move only comes up on some days. */
 export const WHEN: Partial<Record<Section, Record<string, string>>> = {
@@ -100,7 +102,11 @@ export async function saveMove(sb: SupabaseClient, edits: Edit[], s: Section, id
   if (!name) throw new Error('Give it a name.');
   if (original !== undefined) {
     if (name !== nameOf(edits, id, original)) await put(sb, { section: 'all', exercise_id: id, name: name === original ? null : name, dose: '', added: false, removed: false });
-  } else await put(sb, { section: s, exercise_id: id, name, dose: d.dose.trim(), added: true, removed: false });
+  } else {
+    await put(sb, { section: s, exercise_id: id, name, dose: d.dose.trim(), added: true, removed: false });
+    // The same added move can sit in more than one section: its name follows, its reps stay per section.
+    for (const e of edits) if (e.added && e.exercise_id === id && e.section !== s && e.name !== name) await put(sb, { ...e, name });
+  }
   // Blank, or the video the app came with, means no pick of his own.
   await saveVideo(sb, id, url && url !== DEFAULT_VIDEOS[id] ? url : null);
 }
