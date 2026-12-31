@@ -13,6 +13,7 @@ import { PlanBoard } from '../components/PlanEditor';
 import { OwnPlanEditor } from '../components/OwnPlan';
 import { useTopOn } from '../components/common';
 import { SchedulePlanner } from '../components/SchedulePlanner';
+import { CoachGameday } from '../components/Gameday';
 import { useScheduleStore } from '../lib/scheduleStore';
 import { coachInvite, readInvite } from '../lib/coachInvite';
 import { shownOr } from '../lib/armScale';
@@ -138,7 +139,7 @@ function CoachHome({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   const [team, setTeam] = useState<Team | null>(null);
   const [error, setError] = useState('');
   const [open, setOpen] = useState<string | null>(null);
-  const [tab, setTab] = useState<'team' | 'schedule' | 'plan' | 'staff'>('schedule');
+  const [tab, setTab] = useState<'team' | 'schedule' | 'gameday' | 'plan' | 'staff'>('schedule');
   const [side, setSide] = useState<'pitch' | 'field'>('pitch');
   const sched = useScheduleStore(staffClient);
   useTopOn(tab, open, side);
@@ -151,7 +152,7 @@ function CoachHome({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   return (
     <>
       <header className="page-head">
-        <h1>{player ? `${player.first_name} ${player.last_name}` : tab === 'schedule' ? 'Schedule' : tab === 'staff' ? 'Coaches' : tab === 'plan' ? 'The plan' : 'Players'}</h1>
+        <h1>{player ? `${player.first_name} ${player.last_name}` : tab === 'schedule' ? 'Schedule' : tab === 'staff' ? 'Coaches' : tab === 'gameday' ? 'Gameday' : tab === 'plan' ? 'The plan' : 'Players'}</h1>
         {player ? <button className="btn ghost" onClick={() => setOpen(null)}>All players</button> : <button className="btn ghost" onClick={onSignOut}>Sign out</button>}
       </header>
       {error && <p className="error">{error}</p>}
@@ -168,12 +169,14 @@ function CoachHome({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
       {team && player && <PlayerCard key={player.id} first={side} p={player} team={team} today={today} onChange={load} />}
       {!player && tab === 'schedule' && <FirstGame game={firstGame(sched.events)} today={today} />}
       {!player && tab === 'schedule' && <SchedulePlanner store={sched} today={today} getClient={staffClient} />}
+      {!player && tab === 'gameday' && <CoachGameday events={sched.events} today={today} getClient={staffClient} />}
       {!player && tab === 'plan' && <PlanBoard getClient={staffClient} />}
       {!player && tab === 'staff' && <Staff me={me} />}
       {!player && (
         <nav className="tabs" aria-label="Sections">
           <a href="#schedule" className={tab === 'schedule' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('schedule'); }}>Schedule</a>
           <a href="#team" className={tab === 'team' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('team'); }}>Players</a>
+          <a href="#gameday" className={tab === 'gameday' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('gameday'); }}>Gameday</a>
           <a href="#plan" className={tab === 'plan' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('plan'); }}>Plan</a>
           <a href="#staff" className={tab === 'staff' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('staff'); }}>Coaches</a>
         </nav>

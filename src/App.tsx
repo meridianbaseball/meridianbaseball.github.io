@@ -10,6 +10,7 @@ import { useHashRoute, useTopOn } from './components/common';
 import { Brand } from './components/Brand';
 import { More } from './pages/More';
 import { CoachesPage } from './pages/Coaches';
+import { GamedayPage } from './pages/Gameday';
 import { DepthChart } from './pages/DepthChart';
 import { PlayerPage } from './pages/PlayerPage';
 import { AddList } from './pages/AddList';
@@ -35,6 +36,7 @@ const TABS: Array<[string, string, string]> = [
   ['/chart', 'Chart', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-5a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0-3a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z'],
   ['/progress', 'Stats', 'M5 20V11m7 9V5m7 15v-6'],
   ['/depth', 'Depth', 'M4 6h16M4 12h16M4 18h10'],
+  ['/gameday', 'Gameday', 'M12 3 21 12 12 21 3 12ZM12 10.5v3M10.5 12h3'],
   ['/more', 'More', 'M5 12h.01M12 12h.01M19 12h.01'],
 ];
 const MORE_PATHS = ['/more', '/coaches', '/focus', '/videos', '/slow-mo', '/program', '/tests', '/lifts', '/arm-strength', '/schedule', '/train', '/settings'];
@@ -56,6 +58,7 @@ export function App() {
   else if (path === '/program' || path.startsWith('/readiness')) page = <Program key={query} pick={param('p')} />;
   else if (path === '/chart') page = <Chart key={query} pick={param('p')} />;
   else if (path === '/depth') page = <DepthChart />;
+  else if (path === '/gameday') page = <GamedayPage />;
   else if (path === '/roster/list') page = <AddList />;
   else if (path === '/schedule') page = <SchedulePage />;
   else if (path === '/more') page = <More />;

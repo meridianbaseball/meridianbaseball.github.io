@@ -1,6 +1,7 @@
 // Player app server: player logins, their own arm check-ins, focus points and bullpen summaries.
 // Same Supabase project as helper sync. Row-level security decides who sees what:
 // the pitching coach sees his team; a player sees only himself.
+import { GAME_REMOTE } from './gameday';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { LabDB } from '../db';
 import { saveTrack } from './track';
@@ -270,7 +271,9 @@ export async function syncPlayers(db: LabDB): Promise<SyncResult> {
     const seen = await db.otherThrows.where('athleteId').equals(p.local_id).filter((o) => o.remoteId === t.id).count();
     if (seen) continue;
     const charted = await db.pitches.where('athleteId').equals(p.local_id).filter((x) => x.date === t.day).count();
-    const outing = (t.kind === 'bullpen' || t.kind === 'game') && !!t.throws && !charted;
+    // A game a coach counted on Gameday is already in his records.
+    const counted = t.kind === 'game' && await db.otherThrows.where('athleteId').equals(p.local_id).filter((o) => o.date === t.day && !!o.remoteId?.startsWith(GAME_REMOTE)).count();
+    const outing = (t.kind === 'bullpen' || t.kind === 'game') && !!t.throws && !charted && !counted;
     await db.otherThrows.add({
       athleteId: p.local_id, date: t.day, kind: outing ? 'outing' : t.kind === 'other' ? 'other' : 'catch', count: outing ? t.throws! : (t.throws ?? 0),
       note: `From his phone: ${throwLabel(t.kind)}${t.minutes ? `, ${t.minutes} min` : ''}${t.effort ? `, ${t.effort}%` : ''}`, at: t.created_at, remoteId: t.id,
@@ -279,7 +282,7 @@ export async function syncPlayers(db: LabDB): Promise<SyncResult> {
   }
   // A log he removed on his phone comes off here too.
   const live = new Set(logged.map((t) => t.id));
-  const gone = await db.otherThrows.where('date').aboveOrEqual(shiftDays(today, -14)).filter((o) => !!o.remoteId && !live.has(o.remoteId)).primaryKeys();
+  const gone = await db.otherThrows.where('date').aboveOrEqual(shiftDays(today, -14)).filter((o) => !!o.remoteId && !o.remoteId.startsWith(GAME_REMOTE) && !live.has(o.remoteId)).primaryKeys();
   if (gone.length) { await db.otherThrows.bulkDelete(gone); out.throws += gone.length; }
 
   // Bullpens from the last 60 days, one summary per pitcher per day pooled across every card (live, helper, paper),

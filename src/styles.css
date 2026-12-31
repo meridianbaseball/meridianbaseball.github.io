@@ -877,3 +877,40 @@ label.check input { width: 22px; min-height: 22px; margin: 0; }
 .part-tabs button { flex: 1; font: inherit; font-weight: 700; font-size: 15px; padding: 10px 2px; min-height: 44px; border: 0; border-bottom: 3px solid transparent; margin-bottom: -2px; background: none; color: var(--fg); cursor: pointer; }
 .part-tabs button.on { border-bottom-color: var(--accent); }
 .panel.coach-note { margin: 0 0 14px; padding: 16px; border: 1px solid var(--line); font-size: inherit; color: var(--fg); }
+
+/* Gameday */
+.gd-game select { font-weight: 700; }
+.gd-row { display: flex; align-items: center; gap: 14px; width: 100%; font: inherit; color: var(--fg); background: none; border: 0; padding: 4px 0; text-align: left; cursor: pointer; }
+.gd-left { flex: none; width: 62px; text-align: center; font-size: 32px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.gd-left.ready { color: var(--ok); }
+.gd-left.no { color: var(--muted); font-size: 24px; }
+.gd-left.ask { color: var(--warn); }
+.gd-row .pname .hint { white-space: normal; font-size: 13.5px; }
+.gd-more { padding: 10px 0 4px; }
+.gd-more .hint { margin: 4px 0; }
+.gd-count { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+.gd-count > span { flex: 1; font-size: 14px; font-weight: 600; line-height: 1.2; }
+.gd-count .btn { min-width: 48px; min-height: 48px; padding: 8px; font-size: 18px; }
+.gd-count input { width: 64px; min-height: 48px; padding: 6px; text-align: center; font-size: 20px; font-weight: 800; }
+.gd-lines { margin: 0 0 6px; }
+.gd-lines div { display: flex; justify-content: space-between; gap: 12px; margin: 3px 0; }
+.gd-lines dt { font-size: 15px; color: var(--fg); }
+.gd-lines dd { font-weight: 700; text-align: right; }
+.gd-lines .sub dt, .gd-lines .sub dd { font-size: 13.5px; font-weight: 400; color: var(--muted); }
+.gd-field { position: relative; height: 430px; margin: 8px 0; }
+.gd-field svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gd-grass { fill: rgba(31, 122, 74, .16); }
+.gd-dirt { fill: rgba(176, 125, 66, .22); }
+.gd-spot { position: absolute; transform: translate(-50%, -50%); width: 27%; max-width: 130px; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; font: inherit; color: var(--fg); background: var(--card); border: 2px dashed var(--line); border-radius: 12px; padding: 4px; cursor: pointer; }
+.gd-spot span, .gd-dh span { font-size: 13px; font-weight: 800; color: var(--muted); }
+.gd-spot strong { font-size: 14px; line-height: 1.15; max-width: 100%; overflow-wrap: anywhere; text-align: center; }
+.gd-spot.on, .gd-dh.on { border: 2px solid var(--navy); }
+.at-LF { left: 16%; top: 24%; } .at-CF { left: 50%; top: 9%; } .at-RF { left: 84%; top: 24%; }
+.at-SS { left: 34%; top: 41%; } .at-2B { left: 66%; top: 41%; } .at-3B { left: 16%; top: 61%; } .at-1B { left: 84%; top: 61%; }
+.at-P { left: 50%; top: 63%; } .at-C { left: 50%; top: 91%; }
+.gd-dh { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; font: inherit; color: var(--fg); background: var(--card); border: 2px dashed var(--line); border-radius: 12px; cursor: pointer; }
+.gd-arms { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.gd-arm { display: flex; flex-direction: column; align-items: center; gap: 4px; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 6px; cursor: pointer; }
+.gd-pen { display: flex; align-items: center; gap: 8px; }
+.gd-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; width: 100%; min-height: 44px; font: inherit; color: var(--fg); background: none; border: 0; padding: 4px 0; text-align: left; cursor: pointer; }
+.gd-pick .hint { flex: 1 1 100%; }
