@@ -95,6 +95,14 @@ export function plusDays(d: string, n: number): string {
   x.setUTCDate(x.getUTCDate() + n);
   return x.toISOString().slice(0, 10);
 }
+export const daysUntil = (from: string, to: string) => Math.round((at(to).getTime() - at(from).getTime()) / 86400000);
+const versus = (opp: string, home: boolean) => `${home ? 'vs' : 'at'} ${opp}`;
+export interface Opener { date: string; title: string }
+/** The first game on the shared schedule, or the posted opener when there is no schedule to read. */
+export function firstGame(events: Array<Pick<SchedEvent, 'kind' | 'date' | 'title'>>): Opener {
+  const g = events.filter((e) => e.kind === 'game').sort((a, b) => a.date.localeCompare(b.date))[0];
+  return g ? { date: g.date, title: g.title } : { date: FIRST_GAME, title: versus(GAMES[0][2], GAMES[0][3]) };
+}
 /** The Sunday that starts this day's week, the way Rule 8-12-2 counts weeks. */
 export const weekOf = (d: string) => plusDays(d, -weekday(d));
 

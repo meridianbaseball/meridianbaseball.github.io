@@ -2,6 +2,7 @@
 // server, so two coaches changing different things never overwrite each other. Phones check for changes every few seconds.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { keepFirstGame } from '../components/FirstGame';
 import { must } from './playerApp';
 import { DEFAULTS, forSharing, type Away, type BuildSettings, type SchedEvent } from './schedule';
 
@@ -101,6 +102,8 @@ export function useScheduleStore(getClient: () => Promise<SupabaseClient>): Sche
   const events = of<SchedEvent>('event');
   const away = of<Away>('away').sort((a, b) => a.from.localeCompare(b.from));
   const settings = { ...DEFAULTS, ...of<Partial<BuildSettings>>('settings')[0] };
+
+  useEffect(() => { if (ready) keepFirstGame(events); }, [ready, items]);
 
   // Players' copy: whichever coach's phone sees a change sends it, so it always ends up matching.
   const shared = ready && settings.live && events.length ? JSON.stringify(forSharing(events, away)) : '';

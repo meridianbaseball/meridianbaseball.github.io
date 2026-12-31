@@ -243,6 +243,19 @@ describe('trainer program', () => {
     expect(document.querySelector('.focus-line')).toBeNull();
   });
 
+  it('counts down to the first game, except on a day his arm comes first', async () => {
+    server.session = { user: { id: 'u1' }, access_token: 't' };
+    const upcoming = today <= '2027-03-10';
+    render(<PlanPage />);
+    await screen.findByText('How sore is your arm?');
+    await waitFor(() => expect(!!screen.queryByText(/until first game|First game today/)).toBe(upcoming));
+    cleanup();
+    server.tables.player_checkins.push({ id: 'k0', player_id: 'p1', day: today, arm_scale: 6, areas: [], flag: '', created_at: new Date().toISOString() });
+    render(<PlanPage />);
+    expect(await screen.findByText('Recovery day. No throwing.')).toBeTruthy();
+    expect(screen.queryByText(/until first game|First game today/)).toBeNull();
+  });
+
   it('replaces the regular plan with the trainer\u2019s exercises, but pain still stops everything', async () => {
     server.tables.players[0].trainer_program = ['Side-lying ER 3x15', 'Wrist flexion 3x15'];
     server.tables.players[0].trainer_note = 'Every day until I see you Wednesday';

@@ -2,6 +2,8 @@ import { BackupNudge } from '../components/Safekeeping';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, useState } from 'react';
 import { db } from '../db';
+import { boiseDate } from '../lib/bullpen';
+import { FirstGame, keptFirstGame } from '../components/FirstGame';
 import { Photo, navigate } from '../components/common';
 import { normalize } from '../lib/names';
 import type { Hand } from '../types';
@@ -51,6 +53,7 @@ export function Roster() {
         <h1>Roster</h1>
         <button className="btn primary" onClick={() => navigate('/athlete/new')}>Add player</button>
       </header>
+      <FirstGame game={keptFirstGame()} today={boiseDate()} />
       <input className="search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or number" aria-label="Search roster" />
       <div className="chips">
         <button className={`chip ${order === 'best' ? 'on' : ''}`} onClick={() => pickOrder('best')}>Best first</button>
