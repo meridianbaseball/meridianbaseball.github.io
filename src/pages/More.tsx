@@ -10,7 +10,7 @@ const ITEMS: Array<[string, string, string]> = [
   ['/slow-mo', 'Slow-mo check', 'See if a slow-mo clip from your iPhone comes through at full speed'],
   ['/tests', 'Test day', 'Broad jump, med ball speed, height and weight every 6 to 8 weeks, with how to measure'],
   ['/lifts', 'Lifts', 'Squat, hex bar and bench: where each pitcher is and his goal'],
-  ['/arm-strength', 'Arm strength', 'Two rotations, a raise and grip every 2 to 4 weeks, each pitcher against himself'],
+  ['/arm-strength', 'Arm strength', 'Two rotations, grip and two-finger grip every 2 to 4 weeks, each pitcher against himself'],
   ['/train', 'Names', 'Learn faces and names'],
   ['/settings', 'Settings', 'Saving to the server, your coach login, an extra copy'],
 ];

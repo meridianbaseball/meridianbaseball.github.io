@@ -7,7 +7,7 @@ import { Spark } from '../components/Spark';
 import { addConcern, boiseDate, prettyDate } from '../lib/bullpen';
 import { ATTEMPTS, best, blankTest, whyNoTest } from '../lib/testDay';
 import {
-  MOVES, MOVE_LABEL, OTHER, THEORY_MIN_CHECKINS, THEORY_MIN_EFFORT, THEORY_MIN_PITCHERS, blankArmTest, hasPull, jerky, pctOf, soreDays, theory, theoryRow, topFastball, vsUsual, weightOn,
+  MOVES, MOVE_LABEL, OTHER, THEORY_MIN_CHECKINS, THEORY_MIN_EFFORT, THEORY_MIN_PITCHERS, blankArmTest, hasPull, jerky, pctOf, soreDays, theory, theoryRow, topFastball, vsUsual, weightOn, hasOldRaise,
   type Move, type PullKey, type TheoryRow,
 } from '../lib/armStrength';
 import { addDays } from '../plan/cycle';
@@ -25,21 +25,20 @@ const STEPS: Record<Move, string[]> = {
     'Strap level behind him and already snug, hand straight up and never pulled behind that.',
     'He pushes his palm forward, away from the post. The elbow stays put and he does not lean.',
   ],
-  raise: [
-    'Standing tall, elbow straight, thumb up. Arm at shoulder height, halfway between straight ahead and straight out to the side.',
-    'Same wrist strap. Run it straight down to the scale, with the bottom strap held under a coach\u2019s foot, already snug.',
-    'He pushes his arm up toward the ceiling without leaning or shrugging.',
-  ],
   grip: [
     'Standing, elbow at his side and bent 90 degrees, wrist straight.',
     'Same handle setting for him every time.',
     'Squeeze as hard as he can.',
   ],
+  twoFinger: [
+    'Same stance and same handle setting as grip.',
+    'Only the index and middle fingers on the handle, thumb in its normal spot. Ring finger and pinky stay off.',
+    'Build up smoothly, then squeeze as hard as he can.',
+  ],
 };
 
 /** Side view: which way he faces and where the strap runs. */
-function Setup({ move }: { move: 'back' | 'forward' | 'raise' }) {
-  if (move === 'raise') return <RaiseSetup />;
+function Setup({ move }: { move: 'back' | 'forward' }) {
   const face = move === 'back' ? 1 : -1; // toward the post on the right, or away from it
   return (
     <svg className="arm-setup" viewBox="0 0 240 130" role="img" aria-label={move === 'back' ? 'Facing the post, strap in front, hand pushes away from the post' : 'Back to the post, strap behind, hand pushes away from the post'}>
@@ -63,24 +62,6 @@ function Setup({ move }: { move: 'back' | 'forward' | 'raise' }) {
   );
 }
 
-function RaiseSetup() {
-  return (
-    <svg className="arm-setup" viewBox="0 0 240 130" role="img" aria-label="Arm out at shoulder height, strap straight down to the floor, hand pushes up">
-      <g fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M10 124H232" strokeWidth="2" opacity=".4" />
-        <path d="M80 44V88L70 122M80 88L92 122" />
-        <g opacity=".45"><circle cx="80" cy="24" r="14" /></g>
-      </g>
-      <g className="arm-setup-arm" fill="none" strokeWidth="6" strokeLinecap="round"><path d="M82 50H150" /></g>
-      <path d="M146 54V72M146 92V122" stroke="currentColor" strokeWidth="2" strokeDasharray="5 3" />
-      <rect x="130" y="72" width="32" height="20" rx="5" fill="none" stroke="currentColor" strokeWidth="2" />
-      <text x="146" y="86" textAnchor="middle" fontSize="10" fill="currentColor">scale</text>
-      <path className="arm-setup-push" d="M146 42V14M138 23L146 14L154 23" fill="none" strokeWidth="3" strokeLinecap="round" />
-      <text x="162" y="26" fontSize="11" fill="currentColor">pushes up</text>
-    </svg>
-  );
-}
-
 function HowTo() {
   return (
     <details className="panel fold">
@@ -97,7 +78,7 @@ function HowTo() {
         {MOVES.map((m) => (
           <div key={m}>
             <h3>{MOVE_LABEL[m]}</h3>
-            {m !== 'grip' && <Setup move={m} />}
+            {(m === 'back' || m === 'forward') && <Setup move={m} />}
             <ol>{STEPS[m].map((s) => <li key={s}>{s}</li>)}</ol>
           </div>
         ))}
@@ -233,7 +214,7 @@ function Entry({ athlete, date, record, all, tests, threw }: { athlete: Athlete;
   );
 }
 
-function Line({ all, t, k, weight }: { all: ArmTest[]; t: ArmTest; k: PullKey; weight: number | null }) {
+function Line({ all, t, k, weight }: { all: ArmTest[]; t: ArmTest; k: PullKey | 'raise'; weight: number | null }) {
   const v = vsUsual(all, t, k);
   if (!v) return null;
   const bw = pctOf(v.now, weight);
@@ -290,17 +271,19 @@ function Staff({ data }: { data: Data }) {
 
 /** On his page: his trend for the throwing arm. Coaches only. */
 export function ArmStrengthHistory({ athleteId }: { athleteId: string }) {
-  const [move, setMove] = useState<Move>('back');
+  const [move, setMove] = useState<Move | 'raise'>('back');
   const data = useLiveQuery(async () => ({ all: await db.armTests.where('athleteId').equals(athleteId).toArray(), tests: await db.tests.where('athleteId').equals(athleteId).toArray() }), [athleteId]);
   if (!data) return null;
   const list = data.all.filter((t) => best(t[move]) !== null).sort((a, b) => a.date.localeCompare(b.date));
   const last = list.at(-1);
+  const oldRaise = data.all.some(hasOldRaise);
+  const shown: Array<Move | 'raise'> = oldRaise ? [...MOVES, 'raise'] : MOVES;
   return (
     <>
-      {data.all.some(hasPull) ? (
+      {oldRaise || data.all.some(hasPull) ? (
         <>
           <div className="chips" role="group" aria-label="Measurement">
-            {MOVES.map((m) => <button key={m} className={`chip ${m === move ? 'on' : ''}`} aria-pressed={m === move} onClick={() => setMove(m)}>{MOVE_LABEL[m]}</button>)}
+            {shown.map((m) => <button key={m} className={`chip ${m === move ? 'on' : ''}`} aria-pressed={m === move} onClick={() => setMove(m)}>{MOVE_LABEL[m]}</button>)}
           </div>
           {last ? <>
             <Spark key={move} x={list.map((t) => t.date)} series={[{ name: MOVE_LABEL[move], values: list.map((t) => best(t[move])) }]} notes={list.map((t) => `${best(t[move])} lb`)} unit="" label={`${MOVE_LABEL[move]}, pounds, by test date`} />

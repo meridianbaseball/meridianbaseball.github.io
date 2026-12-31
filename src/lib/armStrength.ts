@@ -5,12 +5,16 @@ import { best, round1 } from './testDay';
 import { validMph } from './bullpen';
 import { isFastball } from './progress';
 
-export type Move = 'back' | 'forward' | 'raise' | 'grip';
-export const MOVES: Move[] = ['back', 'forward', 'raise', 'grip'];
-export const MOVE_LABEL: Record<Move, string> = { back: 'Rotate back', forward: 'Rotate forward', raise: 'Raise', grip: 'Grip' };
-export const OTHER = { back: 'otherBack', forward: 'otherForward', raise: 'otherRaise', grip: 'otherGrip' } as const;
+// Two-finger grip is RJ's own measure (Dec 31 2026): no study links this exact test to injury or velocity. Closest support: middle finger
+// strength alone fell 21% over a simulated 4-inning game against 5% for full grip (Mullaney 2025, 18 pitchers around age 17).
+export type Move = 'back' | 'forward' | 'grip' | 'twoFinger';
+export const MOVES: Move[] = ['back', 'forward', 'grip', 'twoFinger'];
+export const MOVE_LABEL: Record<Move | 'raise', string> = { back: 'Rotate back', forward: 'Rotate forward', grip: 'Grip', twoFinger: 'Two-finger grip', raise: 'Raise' };
+export const OTHER = { back: 'otherBack', forward: 'otherForward', grip: 'otherGrip', twoFinger: 'otherTwoFinger' } as const;
 export type PullKey = Move | (typeof OTHER)[Move];
 export const PULL_KEYS: PullKey[] = [...MOVES, ...MOVES.map((m) => OTHER[m])];
+/** The arm raise is no longer tested. Results already saved stay stored and show on his page, but it has no boxes. */
+export const hasOldRaise = (t: ArmTest) => best(t.raise) !== null;
 
 export const BASELINE_TESTS = 3;
 /** Smaller than this is called about the same. From a hanging scale study of rotate back (PMC9297343, 10 adult men):
@@ -19,7 +23,7 @@ export const NOISE_PCT = 15;
 
 const three = () => [null, null, null] as Array<number | null>;
 export function blankArmTest(athleteId: string, date: string): ArmTest {
-  return { id: `${athleteId}:${date}`, athleteId, date, back: three(), forward: three(), raise: three(), grip: three(), otherBack: three(), otherForward: three(), otherRaise: three(), otherGrip: three(), note: '', updatedAt: new Date().toISOString() };
+  return { id: `${athleteId}:${date}`, athleteId, date, back: three(), forward: three(), grip: three(), twoFinger: three(), otherBack: three(), otherForward: three(), otherGrip: three(), otherTwoFinger: three(), note: '', updatedAt: new Date().toISOString() };
 }
 export const hasPull = (t: ArmTest) => PULL_KEYS.some((k) => best(t[k]) !== null);
 
@@ -31,7 +35,7 @@ export function jerky(xs: ReadonlyArray<number | null> = []): boolean {
 
 export interface VsUsual { now: number; usual: number | null; tests: number; pct: number | null; word: 'first' | 'same' | 'up' | 'down' }
 /** His best today against the average of his last three earlier tests (fewer until he has three). */
-export function vsUsual(all: readonly ArmTest[], t: ArmTest, k: PullKey): VsUsual | null {
+export function vsUsual(all: readonly ArmTest[], t: ArmTest, k: PullKey | 'raise'): VsUsual | null {
   const now = best(t[k]);
   if (now === null) return null;
   const earlier = all.filter((x) => x.athleteId === t.athleteId && x.date < t.date && best(x[k]) !== null)
