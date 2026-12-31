@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { DRILL_PRESETS, presetHow } from '../src/lib/drillPresets';
+import { DRILL_PRESETS } from '../src/lib/drillPresets';
 
 describe('drill list', () => {
   it('has the approved drills and none of the skipped ones', () => {
@@ -9,11 +9,10 @@ describe('drill list', () => {
     expect(DRILL_PRESETS.find((d) => d.id === 'reverseThrow')?.optional).toBe(true);
   });
 
-  it('every drill says what it is for and whether reps count as throws', () => {
+  it('every drill says what it is for, with no dashes', () => {
     for (const d of DRILL_PRESETS) {
       expect(d.purpose.length).toBeGreaterThan(3);
-      expect(presetHow(d)).toMatch(d.throws ? /counts in your throwing/ : /Not a throw/);
-      expect(presetHow(d)).not.toMatch(/\u2014/);
+      expect(d.how + d.purpose).not.toMatch(/\u2014/);
     }
   });
 });

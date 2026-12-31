@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { CallButtons, EFFORT, EffortSwitch, EndPanel, MotionSwitch, RubberPicker, MphField, PitchGrid, ScoringKey, firstMotion } from '../components/practice';
 import { BOX_LIMIT, CALL_LABEL, PITCH_TYPES, boiseDate, validMph } from '../lib/bullpen';
 import { encodeCard, loadCards, saveCards, type HelperCard } from '../lib/helper';
-import { helperRoster, helperTeam, pullRoster, pushPending, readHelperLink } from '../lib/sync';
+import { helperRoster, helperTeam, pullRoster, pushPending, readHelperLink, type HelperName } from '../lib/sync';
+import { WorkingLines } from '../components/WorkingOn';
 import { newId } from '../db';
 import type { Call, PitchRecord } from '../types';
 
@@ -100,7 +101,7 @@ export function Helper({ query = '' }: { query?: string }) {
         />
       )}
 
-      {!adding && card && !isDone(card) && <Charting key={card.id} card={card} name={nameFor(card.code)} onChange={update} />}
+      {!adding && card && !isDone(card) && <Charting key={card.id} card={card} name={nameFor(card.code)} working={roster.find(([c]) => c === card.code)} onChange={update} />}
       {!adding && card && isDone(card) && !card.stopped && (
         <section className="panel">
           <p>{nameFor(card.code)} is finished at {card.pitches.length}.</p>
@@ -155,7 +156,7 @@ function NewCard({ onPick, onCancel, last }: { onPick: (code: string, effort: st
   );
 }
 
-function Charting({ card, name, onChange }: { card: HelperCard; name: string; onChange: (c: HelperCard) => void }) {
+function Charting({ card, name, working, onChange }: { card: HelperCard; name: string; working?: HelperName; onChange: (c: HelperCard) => void }) {
   const lastType = card.pitches[card.pitches.length - 1]?.type;
   const [type, setType] = useState(lastType ?? 'Fastball');
   const [motion, setMotion] = useState(() => firstMotion(card.start, card.pitches[card.pitches.length - 1]?.start));
@@ -213,6 +214,7 @@ function Charting({ card, name, onChange }: { card: HelperCard; name: string; on
           <h1 className="lane-name">{name}</h1>
         </div>
       </div>
+      {working?.[2] && <section className="panel working"><WorkingLines what={working[2]} cue={working[3] ?? ''} /></section>}
       {stopping && (
         <div className="panel stop">
           <p><strong>Stop him now</strong> and tell the pitching coach right away. Saved pitches are kept.</p>

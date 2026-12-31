@@ -10,6 +10,20 @@ export interface Track { main: TrackId; second: TrackId | null; log: Array<{ mai
 export type StartId = 'pens' | 'catch' | 'some' | 'none';
 export interface Start { level: StartId; from: string; /** Bullpens only: about how many pitches in one lately. */ pitches?: number }
 
+/** The one thing he is working on, the cue any coach can give him, and one drill in his day. Set by a coach; the newest change wins. */
+export interface Working {
+  what: string; // '' when nothing is set
+  cue: string;
+  drill: DayDrill | null;
+  /** The day this one started. */
+  from: string;
+  at: string;
+  /** What he worked on before, newest first. */
+  log: Array<{ what: string; from: string; to: string }>;
+}
+/** throws: every rep is a throw, so it comes out of that day's throws and is left off days he doesn't throw. */
+export interface DayDrill { id: string; name: string; how: string; dose: string; throws: boolean }
+
 export interface Athlete {
   id: string;
   firstName: string;
@@ -32,6 +46,7 @@ export interface Athlete {
   focus?: string[];
   /** His main development focus. Unset until a coach picks it. */
   track?: Track | null;
+  working?: Working | null;
   fictional: boolean;
   /** A coach's own pitcher profile: for testing the player app and his own throwing. Kept out of the roster, rankings, depth chart and name trainer. */
   /** His parent's OK is on file (given in the player app or recorded by the coach). Until then his photo stays off the server. */

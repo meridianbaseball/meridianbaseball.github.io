@@ -1,9 +1,8 @@
 // Coach view: every coach signs in with his own login and sees the whole team's player logs, arm check-ins,
-// bullpens and drills from the server. The pitching coach's phone stays the place for charting and the roster.
+// bullpens and what each pitcher is working on, from the server. The pitching coach's phone stays the place for charting and the roster.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { callAccounts, client, must, parentOkLine, setCoachNote, setPlayerTrack, usernameToEmail, type BullpenSummary, type RemoteCheckin, type RemotePlayer } from '../lib/playerApp';
-import { drillProgress, logs, shift, throwLabel, throwingDays, type ArmCareLog, type Drill, type DrillLog, type ThrowLog } from '../lib/logs';
-import { DrillCard } from '../plan/PlayerLogs';
+import { logs, shift, throwLabel, throwingDays, type ArmCareLog, type ThrowLog } from '../lib/logs';
 import { boiseDay } from '../plan/PlanPage';
 import { Brand } from '../components/Brand';
 import { FirstGame } from '../components/FirstGame';
@@ -18,7 +17,8 @@ import { shownOr } from '../lib/armScale';
 import { StartBox } from '../components/StartPicker';
 import { thisWeek } from '../components/RampPanel';
 import { programFromServer } from '../lib/program';
-import { DAILY_GUIDE, DRILL_CUES, DRILL_PRESETS, presetHow } from '../lib/drillPresets';
+import { WorkingOn } from '../components/WorkingOn';
+import { setPlayerWorking } from '../lib/working';
 
 const sb = () => client('staff');
 const staffClient = async () => sb();
@@ -31,8 +31,6 @@ interface Team {
   throws: ThrowLog[];
   care: ArmCareLog[];
   pens: Array<{ player_id: string; day: string; summary: BullpenSummary }>;
-  drills: Drill[];
-  drillLogs: DrillLog[];
 }
 
 export function CoachPage() {
@@ -93,19 +91,17 @@ function CoachSignIn({ onDone }: { onDone: () => Promise<void> }) {
 }
 
 async function loadTeam(today: string): Promise<Team> {
-  const players = (must(await sb().from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_name, parent_ok_at, parent_ok_by, profile_at, coach_note, coach_note_at, focus, track, arm_hold, trainer_program, trainer_note, game_plan, staff, active').eq('active', true).order('first_name')) as RemotePlayer[])
+  const players = (must(await sb().from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_name, parent_ok_at, parent_ok_by, profile_at, coach_note, coach_note_at, focus, track, working_on, arm_hold, trainer_program, trainer_note, game_plan, staff, active').eq('active', true).order('first_name')) as RemotePlayer[])
     .map((p) => ({ ...p, focus: p.focus ?? [], trainer_program: p.trainer_program ?? [], trainer_note: p.trainer_note ?? '' }));
   const ids = players.map((p) => p.id);
   const from = shift(today, -42);
-  const [checkins, throws, care, pens, drills, drillLogs] = await Promise.all([
+  const [checkins, throws, care, pens] = await Promise.all([
     ids.length ? must(await sb().from('player_checkins').select('*').in('player_id', ids).gte('day', from).order('created_at')) as RemoteCheckin[] : [],
     api().throws(ids, from),
     api().armCare(ids, from),
     ids.length ? must(await sb().from('player_bullpens').select('player_id, day, summary').in('player_id', ids).gte('day', from).order('day', { ascending: false })) as Team['pens'] : [],
-    api().drills(ids),
-    api().drillLogs(ids),
   ]);
-  return { players, checkins, throws, care, pens, drills, drillLogs };
+  return { players, checkins, throws, care, pens };
 }
 
 const placeIn = (p: RemotePlayer, t: Team, today: string) => programFromServer(p, { pens: t.pens.filter((x) => x.player_id === p.id), throws: t.throws.filter((x) => x.player_id === p.id), checkins: t.checkins.filter((x) => x.player_id === p.id) }, today);
@@ -177,9 +173,8 @@ function TeamTable({ team, today, onOpen }: { team: Team; today: string; onOpen:
     const t = team.throws.filter((x) => x.player_id === p.id);
     const care = team.care.filter((c) => c.player_id === p.id && c.day >= shift(today, -6) && c.done !== 'none');
     const pen = team.pens.find((x) => x.player_id === p.id);
-    const drills = team.drills.filter((d) => d.player_id === p.id && d.active);
     const order = flags.some((f) => f.kind === 'stop') ? 0 : flags.length ? 1 : 2;
-    return { p, flags, last, throwDays: throwingDays(t, today), care: care.length, pen, drills: drills.length, order };
+    return { p, flags, last, throwDays: throwingDays(t, today), care: care.length, pen, order };
   }).sort((a, b) => a.order - b.order || a.p.first_name.localeCompare(b.p.first_name)), [team, today]);
 
   const coaches = team.players.filter((p) => p.staff);
@@ -195,16 +190,16 @@ function TeamTable({ team, today, onOpen }: { team: Team; today: string; onOpen:
     <>
       <p className="hint">Last 7 days. Tap a pitcher for everything he logged.</p>
       <table className="staff-table">
-        <thead><tr><th>Pitcher</th><th>Arm soreness</th><th>Throwing days</th><th>Arm care days</th><th>Last bullpen</th><th>Drills</th></tr></thead>
+        <thead><tr><th>Pitcher</th><th>Working on</th><th>Arm soreness</th><th>Throwing days</th><th>Arm care days</th><th>Last bullpen</th></tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.p.id} className="go" onClick={() => onOpen(r.p.id)}>
               <td><a href={`#p-${r.p.id}`} onClick={(e) => { e.preventDefault(); onOpen(r.p.id); }}><strong>{r.p.first_name} {r.p.last_name}</strong></a><div>{r.flags.map((f) => <span key={f.text} className={`flag ${f.kind}`}>{f.text}</span>)}</div></td>
+              <td>{r.p.working_on?.what || <span className="hint">Not set</span>}</td>
               <td>{!r.p.arm_permission ? <span className="hint">Locked</span> : r.last ? <>{r.last.flag ? (r.last.flag === 'pain' ? 'Pain' : 'Restriction') : shownOr(r.last.arm_scale)} <span className="hint">{r.last.day.slice(5)}</span></> : <span className="hint">None</span>}</td>
               <td>{r.throwDays} of 7</td>
               <td>{r.care} of 7</td>
               <td>{r.pen ? <>{r.pen.summary.thrown} <span className="hint">{r.pen.day.slice(5)}</span></> : <span className="hint">None</span>}</td>
-              <td>{r.drills}</td>
             </tr>
           ))}
         </tbody>
@@ -221,7 +216,6 @@ function PlayerDetail({ p, team, today, onChange }: { p: RemotePlayer; team: Tea
   const throws = team.throws.filter((t) => t.player_id === p.id);
   const care = team.care.filter((c) => c.player_id === p.id);
   const pens = team.pens.filter((x) => x.player_id === p.id).slice(0, 6);
-  const drills = team.drills.filter((d) => d.player_id === p.id);
   const flags = flagsFor(p, team, today);
   const place = placeIn(p, team, today);
   const [saveError, setSaveError] = useState('');
@@ -234,6 +228,7 @@ function PlayerDetail({ p, team, today, onChange }: { p: RemotePlayer; team: Tea
     <>
       {photo && <img className="my-photo staff-photo" src={photo} alt={`${p.first_name} ${p.last_name}`} />}
       {flags.length > 0 && <p>{flags.map((f) => <span key={f.text} className={`flag ${f.kind}`}>{f.text}</span>)}</p>}
+      {!p.staff && <WorkingOn key={p.id} value={p.working_on} today={today} onSave={async (w) => { await setPlayerWorking(sb(), p.id, w); await onChange(); }} history />}
       {!p.staff && (
         <section className="panel" aria-label="Where he starts">
           {!place.ask && <><h2>Throwing program</h2><p>{place.road.state === 'stopped' ? place.road.headline : thisWeek(place.road, today)}</p></>}
@@ -241,7 +236,7 @@ function PlayerDetail({ p, team, today, onChange }: { p: RemotePlayer; team: Tea
           {saveError && <p className="error" role="alert">{saveError}</p>}
         </section>
       )}
-      {p.focus.length > 0 && <p><strong>Focus:</strong> {p.focus.join('; ')}</p>}
+      {!p.working_on && p.focus.length > 0 && <p><strong>Focus:</strong> {p.focus.join('; ')}</p>}
       {!p.staff && <section className="panel"><h2>Note to him</h2><CoachNoteBox key={p.id + (p.coach_note_at ?? '')} note={p.coach_note ?? ''} at={p.coach_note_at} onSave={async (t) => { await setCoachNote(sb(), p.id, t); await onChange(); }} /></section>}
       {p.trainer_program.length > 0 && <div className="panel trainer"><h2>Athletic trainer&rsquo;s program</h2>{p.trainer_note && <p>{p.trainer_note}</p>}<ol>{p.trainer_program.map((x, i) => <li key={i}>{x}</li>)}</ol></div>}
 
@@ -280,72 +275,7 @@ function PlayerDetail({ p, team, today, onChange }: { p: RemotePlayer; team: Tea
           </tbody></table>
         )}
       </section>
-
-      <section>
-        <h2>Drills</h2>
-        {drills.filter((d) => d.active).map((d) => (
-          <DrillCard key={d.id} d={d} all={team.drillLogs}>
-            <p className="hint">{drillProgress(d, team.drillLogs).entries} entries. </p>
-            <button className="btn ghost small" onClick={async () => { await api().setDrillActive(d.id, false); await onChange(); }}>Take off his list</button>
-          </DrillCard>
-        ))}
-        <AddDrill playerId={p.id} onDone={onChange} />
-        {drills.some((d) => !d.active) && <p className="hint">Off his list: {drills.filter((d) => !d.active).map((d) => d.name).join(', ')}</p>}
-      </section>
     </>
-  );
-}
-
-function AddDrill({ playerId, onDone }: { playerId: string; onDone: () => Promise<void> }) {
-  const [name, setName] = useState('');
-  const [how, setHow] = useState('');
-  const [measure, setMeasure] = useState('');
-  const [unit, setUnit] = useState('');
-  const [higher, setHigher] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  return (
-    <form className="panel stack" onSubmit={async (e) => {
-      e.preventDefault();
-      setBusy(true);
-      setError('');
-      try {
-        await api().addDrill({ player_id: playerId, name: name.trim(), how: how.trim(), measure: measure.trim(), unit: unit.trim(), higher_better: higher });
-        setName(''); setHow(''); setMeasure(''); setUnit(''); setHigher(true);
-        await onDone();
-      } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
-    }}>
-      <h3>Add a drill for him</h3>
-      <label>From the drill list
-        <select value="" aria-label="Pick from the drill list" onChange={(e) => {
-          const d = DRILL_PRESETS.find((x) => x.id === e.target.value);
-          if (!d) return;
-          setName(d.name); setHow(presetHow(d)); setMeasure(''); setUnit(''); setHigher(true);
-        }}>
-          <option value="">Pick a drill, or type your own below</option>
-          {(['Every plan', 'Delivery drills', 'Power', 'Mobility'] as const).map((g) => (
-            <optgroup key={g} label={g}>
-              {DRILL_PRESETS.filter((d) => d.group === g).map((d) => <option key={d.id} value={d.id}>{d.name}{d.optional ? ' (optional)' : ''}{d.throws ? ' · throws' : ''}</option>)}
-            </optgroup>
-          ))}
-        </select>
-      </label>
-      <p className="hint">{DAILY_GUIDE} Cue to check on video, not a drill: {DRILL_CUES.map((c) => c.name.toLowerCase()).join(', ')}.</p>
-      <label>Drill<input value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} /></label>
-      <label>How to do it<textarea value={how} onChange={(e) => setHow(e.target.value)} maxLength={600} rows={3} /></label>
-      <div className="row2">
-        <label>What he records (leave blank for done or not)<input value={measure} onChange={(e) => setMeasure(e.target.value)} maxLength={80} /></label>
-        <label>Unit<input value={unit} onChange={(e) => setUnit(e.target.value)} maxLength={20} /></label>
-      </div>
-      {measure.trim() && (
-        <div className="chips">
-          <button type="button" className={`chip ${higher ? 'on' : ''}`} aria-pressed={higher} onClick={() => setHigher(true)}>Higher is better</button>
-          <button type="button" className={`chip ${!higher ? 'on' : ''}`} aria-pressed={!higher} onClick={() => setHigher(false)}>Lower is better</button>
-        </div>
-      )}
-      {error && <p className="error" role="alert">{error}</p>}
-      <button className="btn primary" disabled={busy}>Add drill</button>
-    </form>
   );
 }
 

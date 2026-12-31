@@ -92,7 +92,7 @@ import { summarizeDay, syncPlayers } from '../src/lib/playerApp';
 import { PlanPage } from '../src/plan/PlanPage';
 import { addDays, planForRole, schedule } from '../src/plan/cycle';
 import { CoachPage, flagsFor } from '../src/coach/CoachPage';
-import { drillProgress } from '../src/lib/logs';
+import { nextWorking, saveWorking } from '../src/lib/working';
 
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Boise' }).format(new Date());
 const P1: Record<string, unknown> = { id: 'p1', user_id: 'u1', local_id: 'L1', first_name: 'Avery', last_name: 'Stone', username: 'averys', arm_permission: true, focus: ['Stay tall'], trainer_program: [] as string[], trainer_note: '', profile_at: '2026-12-01T00:00:00Z', active: true };
@@ -319,6 +319,21 @@ describe('coach phone sync', () => {
     expect(server.tables.players[0].track).toEqual(mine);
   });
 
+  it('what he is working on goes both ways between the phone and the coach view, newest first', async () => {
+    await seedFictional(db);
+    const a = (await db.athletes.toArray())[0];
+    server.tables.players[0].local_id = a.id;
+    const mine = nextWorking(null, { what: 'Tempo', cue: '', drill: null }, today);
+    await saveWorking(db, a.id, mine);
+    await syncPlayers(db);
+    expect(server.tables.players[0].working_on).toEqual(mine);
+    const theirs = { ...mine, what: 'Landing', at: '2999-01-01T00:00:00Z' };
+    server.tables.players[0].working_on = theirs;
+    await syncPlayers(db);
+    expect((await db.athletes.get(a.id))!.working).toEqual(theirs);
+    expect(server.tables.players[0].working_on).toEqual(theirs);
+  });
+
   it('sends his test day bests and body weight for lift goals, never height, and takes a deleted test day off', async () => {
     await seedFictional(db);
     const a = (await db.athletes.toArray())[0];
@@ -444,24 +459,20 @@ describe('player logs and drills', () => {
     expect(screen.queryByText('My tests')).toBeNull();
   });
 
-  it('shows his drills, records a number and shows his own progress, no score', async () => {
+  it('shows what he is working on with its cue, and his drill as a step he ticks off', async () => {
     const user = userEvent.setup();
-    server.tables.drills.push({ id: 'd1', player_id: 'p1', name: 'Front-leg hold', how: 'Hold your finish 2 seconds', measure: 'Strikes out of 10', unit: 'strikes', higher_better: true, active: true, created_at: '1' });
-    server.tables.drill_logs.push({ id: 'l1', drill_id: 'd1', player_id: 'p1', day: addDays(today, -3), value: 4, note: '', created_at: '1' });
+    server.tables.players[0].working_on = nextWorking(null, { what: 'Front side stays closed', cue: 'Show him your back pocket', drill: { id: '', name: 'Wall holds', how: 'Hold for a second.', dose: '2 x 5', throws: false } }, today);
     render(<PlanPage />);
-    await user.click(await screen.findByRole('link', { name: 'Progress' }));
-    expect(await screen.findByText('Front-leg hold')).toBeTruthy();
-    expect(screen.getByText(/First entry: 4 strikes/)).toBeTruthy();
-    await user.type(screen.getByLabelText(/Today/), '7');
+    expect(await screen.findByText('Front side stays closed')).toBeTruthy();
+    expect(screen.getByText('Show him your back pocket')).toBeTruthy();
+    expect(screen.queryByText('Stay tall')).toBeNull(); // replaces the older focus points
+    await user.click(await screen.findByRole('button', { name: '1' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText(/First 4 strikes, latest 7 strikes, best 7 strikes/)).toBeTruthy();
-    expect(server.tables.drill_logs).toHaveLength(2);
-  });
-
-  it('drill progress compares him with himself; lower-is-better picks the lowest as best', () => {
-    const d = { id: 'd', player_id: 'p', name: 'x', how: '', measure: 'Seconds', unit: 's', higher_better: false, active: true, created_at: '' };
-    const l = (v: number | null, day: string) => ({ id: day, drill_id: 'd', player_id: 'p', day, value: v, note: '', created_at: '' });
-    expect(drillProgress(d, [l(1.6, '2026-12-01'), l(null, '2026-12-02'), l(1.4, '2026-12-03'), l(1.5, '2026-12-04')])).toMatchObject({ entries: 4, first: 1.6, latest: 1.5, best: 1.4 });
+    const sunday = new Date(`${today}T12:00:00Z`).getUTCDay() === 0;
+    if (!sunday) {
+      await user.click(await screen.findByRole('checkbox', { name: 'Your drill done' }));
+      await waitFor(() => expect(server.tables.player_armcare[0]).toMatchObject({ player_id: 'p1', done: 'some', parts: ['Your drill'] }));
+    }
   });
 });
 
@@ -486,16 +497,15 @@ describe('coach view', () => {
     await user.click(screen.getByRole('link', { name: 'Avery Stone' }));
     expect(await screen.findByText('Throwing log')).toBeTruthy();
     expect(screen.getByText('Catch play')).toBeTruthy();
-    await user.type(screen.getByLabelText('Drill'), 'Towel drill');
-    await user.click(screen.getByRole('button', { name: 'Add drill' }));
-    await waitFor(() => expect(server.tables.drills).toHaveLength(1));
-    expect(server.tables.drills[0]).toMatchObject({ player_id: 'p1', name: 'Towel drill', higher_better: true });
-    // Or pick one from the coach-approved list: name and how-to fill in, with whether it counts as throws.
-    await user.selectOptions(screen.getByLabelText('Pick from the drill list'), 'rocker');
-    expect((screen.getByLabelText('Drill') as HTMLInputElement).value).toBe('Rocker throws');
-    await user.click(screen.getByRole('button', { name: 'Add drill' }));
-    await waitFor(() => expect(server.tables.drills).toHaveLength(2));
-    expect(server.tables.drills[1]).toMatchObject({ name: 'Rocker throws', how: expect.stringMatching(/Rhythm and weight shift.*counts in your throwing/) });
+    // Any coach sets the one thing, the cue and one drill from the approved list.
+    await user.click(screen.getByRole('button', { name: 'Add one thing and a cue' }));
+    await user.type(screen.getByLabelText('Working on, one thing'), 'Finish over the front leg');
+    await user.type(screen.getByLabelText('Cue to give him'), 'Chest to the glove');
+    await user.selectOptions(screen.getByLabelText('Drill in his day'), 'rocker');
+    expect(screen.getByText(/comes out of that day\u2019s throws/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(server.tables.players[0].working_on).toMatchObject({ what: 'Finish over the front leg', cue: 'Chest to the glove', drill: { id: 'rocker', name: 'Rocker throws', throws: true }, log: [] }));
+    expect(await screen.findByText('Daily drill: Rocker throws')).toBeTruthy();
     // An assistant sees the staff list but can't hand out coach logins.
     await user.click(screen.getByRole('button', { name: 'All pitchers' }));
     await user.click(screen.getByRole('link', { name: 'Coaches' }));

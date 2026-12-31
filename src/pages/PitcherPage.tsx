@@ -30,6 +30,8 @@ import { PlanPanel } from '../components/TrackPanel';
 import { StartPicker } from '../components/StartPicker';
 import { programFor } from '../lib/program';
 import { catchDay, penLine, rowOn } from '../lib/ramp';
+import { WorkingLines, WorkingOn } from '../components/WorkingOn';
+import { isSet, saveWorking, withDrill } from '../lib/working';
 import { RampPanel } from '../components/RampPanel';
 import { VideoContext, useVideos, type Videos } from '../plan/videos';
 
@@ -147,6 +149,8 @@ export function PitcherPage({ id }: { id: string }) {
 
       {coach && !a.staff && ask && <section className="panel" aria-label="Where he starts"><StartPicker track={a.track} onSave={(t) => void saveTrack(db, a.id, t)} r={road} recent={recent} ask={ask} today={today} /></section>}
       {coach && !a.staff && <PlanPanel arm={stateOn(today)} />}
+      {coach && !a.staff && <WorkingOn key={a.id} value={a.working} today={today} onSave={(w) => saveWorking(db, a.id, w)} history />}
+      {!coach && isSet(a.working) && !!a.working.what && dayFeel !== 'pain' && <section className="panel working"><WorkingLines what={a.working.what} cue={a.working.cue} you /></section>}
       {coach && !a.staff && <Gauges list={gauges} />}
       {!a.staff && !(coach && ask) && <RampPanel r={road} today={today} />}
       {coach && !a.staff && <p><a href={`#/program?p=${encodeURIComponent(id)}`}>Add throwing he didn&rsquo;t log</a></p>}
@@ -163,7 +167,7 @@ export function PitcherPage({ id }: { id: string }) {
         </div>
         {coach && pick === 0 && <p className="today-line"><span className={`arm-dot ${health.status}`} />{hold ? 'Open hold: no throwing until cleared.' : todays ? `Arm ${typeof todays.armScale === 'number' ? `${shownOr(todays.armScale)} of 5` : 'checked in'} today. ${coachLine(armNow) ?? health.todo}` : `No check-in yet today.${coachLine(armNow) ? ` ${coachLine(armNow)}` : ''}`}</p>}
         {turn && dayFeel !== 'pain' && <p className="today-line">Two at a time{turn.start ? ` at ${clock(turn.start)}` : ''}{turn.lead ? ` with ${turn.lead}` : ''}.</p>}
-        <ShowSources.Provider value={coach}><VideoContext.Provider value={videos}><PlanView plan={withPen(plan, penLine(road, sel.date))} feel={dayFeel} day={null} onReset={() => setPick(0)} resetLabel="Back to today" hideReset quiet focus={focus} /></VideoContext.Provider></ShowSources.Provider>
+        <ShowSources.Provider value={coach}><VideoContext.Provider value={videos}><PlanView plan={withDrill(withPen(plan, penLine(road, sel.date)), armNow, sel.role, a.working?.drill)} feel={dayFeel} day={null} onReset={() => setPick(0)} resetLabel="Back to today" hideReset quiet focus={focus} /></VideoContext.Provider></ShowSources.Provider>
       </section>
 
       <div className="folds">

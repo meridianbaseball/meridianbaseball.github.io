@@ -3,7 +3,7 @@ import { client, player, type BullpenSummary, type RemoteCheckin, type RemotePla
 import { logs } from '../lib/logs';
 import { AREAS, DAYS, FEELS, PLAN_STATUS, feelFromCheckIn, planFor, type DayKind, type Feel, type Plan } from './plans';
 import { addDays, daysFromGamePlan, planForRole, schedule, type GamePlanDays, type Role } from './cycle';
-import { LogToday, MyDrills, TrainerTick, useTicks } from './PlayerLogs';
+import { LogToday, MyProgress, TrainerTick, useTicks } from './PlayerLogs';
 import { VideoContext, useVideos } from './videos';
 import { ArmScale } from '../components/ArmScale';
 import { shown, shownOr } from '../lib/armScale';
@@ -23,6 +23,9 @@ import { shrinkPhoto } from './photo';
 import { NextUp, TeamSchedule, useTeamSchedule } from '../components/ScheduleList';
 import { FirstGame } from '../components/FirstGame';
 import { firstGame, type SharedSchedule } from '../lib/schedule';
+import { WorkingLines } from '../components/WorkingOn';
+import { isSet, withDrill } from '../lib/working';
+import type { DayDrill } from '../types';
 
 /** Today's date in Boise, the same calendar the coach's phone uses. */
 export function boiseDay(d: Date = new Date()): string {
@@ -183,7 +186,7 @@ function PlayerHome({ me, onSignOut, onParentOk, onProfile }: { me: RemotePlayer
         <h1>{tab === 'today' ? 'Today' : tab === 'schedule' ? 'Schedule' : tab === 'drills' ? 'Progress' : 'My bullpens'}</h1>
         <button className="btn ghost" onClick={onSignOut}>Sign out</button>
       </header>
-      {tab === 'today' ? <Today me={me} sched={sched.data} onOpenSchedule={() => setTab('schedule')} onParentOk={onParentOk} onProfile={onProfile} /> : tab === 'schedule' ? <TeamSchedule {...sched} today={boiseDay()} /> : tab === 'drills' ? <MyDrills me={me} /> : <Bullpens me={me} />}
+      {tab === 'today' ? <Today me={me} sched={sched.data} onOpenSchedule={() => setTab('schedule')} onParentOk={onParentOk} onProfile={onProfile} /> : tab === 'schedule' ? <TeamSchedule {...sched} today={boiseDay()} /> : tab === 'drills' ? <MyProgress me={me} /> : <Bullpens me={me} />}
       <nav className="tabs" aria-label="Sections">
         <a href="#today" className={tab === 'today' ? 'on' : ''} aria-current={tab === 'today' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('today'); }}>Today</a>
         <a href="#schedule" className={tab === 'schedule' ? 'on' : ''} aria-current={tab === 'schedule' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('schedule'); }}>Schedule</a>
@@ -288,6 +291,8 @@ function Today({ me, sched, onOpenSchedule, onParentOk, onProfile }: { me: Remot
         </section>
       )}
 
+      {/* On a pain day his arm is the only thing to think about. */}
+      {planFeel !== 'pain' && isSet(me.working_on) && !!me.working_on.what && <section className="panel working"><WorkingLines what={me.working_on.what} cue={me.working_on.cue} you /></section>}
       {showPlan && (planFeel === 'pain' || me.trainer_program.length > 0) && <DayTop streak={dayStreak(keptNow, day)} />}
       {showPlan && planFeel === 'pain' && <PlanView plan={planFor('pain', null)!} feel="pain" day={null} onReset={() => setAskedFeel(null)} resetLabel="Change" hideReset={!!last} />}
       {showPlan && planFeel !== 'pain' && me.trainer_program.length > 0 && (
@@ -300,8 +305,8 @@ function Today({ me, sched, onOpenSchedule, onParentOk, onProfile }: { me: Remot
         </section>
       )}
       {showPlan && planFeel !== 'pain' && me.trainer_program.length === 0 && <StartDay events={sched?.events ?? []} day={day} armOk={hist ? armState(hist, hold, day).stage === 'full' : planFeel === 'good'} />}
-      {showPlan && planFeel !== 'pain' && me.trainer_program.length === 0 && <Cycle kept={keptNow} checkedIn={!!last && !again} hist={hist} hold={hold} step={road ? (d: string) => rowOn(road, d) : undefined} catching={road ? (d: string) => catchDay(road, d) : undefined} pen={road ? (d: string) => penLine(road, d) : undefined} feel={planFeel!} lastBullpen={lastBullpen} gamePlan={me.game_plan as GamePlanDays | null | undefined} playerId={me.id} dates={penDays} />}
-      {me.focus.length > 0 && (
+      {showPlan && planFeel !== 'pain' && me.trainer_program.length === 0 && <Cycle drill={me.working_on?.drill} kept={keptNow} checkedIn={!!last && !again} hist={hist} hold={hold} step={road ? (d: string) => rowOn(road, d) : undefined} catching={road ? (d: string) => catchDay(road, d) : undefined} pen={road ? (d: string) => penLine(road, d) : undefined} feel={planFeel!} lastBullpen={lastBullpen} gamePlan={me.game_plan as GamePlanDays | null | undefined} playerId={me.id} dates={penDays} />}
+      {!me.working_on && me.focus.length > 0 && (
         <section className="panel">
           <h2>Coach&rsquo;s points</h2>
           {me.focus.length === 1 ? <p className="big-line">{me.focus[0]}</p> : <ol className="big-list">{me.focus.map((f) => <li key={f}>{f}</li>)}</ol>}
@@ -409,7 +414,7 @@ function Bullpens({ me }: { me: RemotePlayer }) {
 }
 
 /** Today's piece of the plan and every day up to his next bullpen. */
-export function Cycle({ kept, checkedIn, hist, hold, feel, lastBullpen, gamePlan, playerId, dates, pen, catching, step }: { catching?: (date: string) => CatchDay | null; kept?: ReadonlySet<string>; checkedIn?: boolean; hist?: Entry[] | null; hold?: Hold | null; step?: (date: string) => Step | null; pen?: (date: string) => string | null; dates?: Set<string> | null; feel: Feel; lastBullpen: string | null; gamePlan?: GamePlanDays | null; playerId: string }) {
+export function Cycle({ drill, kept, checkedIn, hist, hold, feel, lastBullpen, gamePlan, playerId, dates, pen, catching, step }: { drill?: DayDrill | null; catching?: (date: string) => CatchDay | null; kept?: ReadonlySet<string>; checkedIn?: boolean; hist?: Entry[] | null; hold?: Hold | null; step?: (date: string) => Step | null; pen?: (date: string) => string | null; dates?: Set<string> | null; feel: Feel; lastBullpen: string | null; gamePlan?: GamePlanDays | null; playerId: string }) {
   const today = boiseDay();
   const fromCoach = daysFromGamePlan(gamePlan, today);
   const days = fromCoach ?? schedule(today, lastBullpen, undefined, undefined, dates);
@@ -419,7 +424,7 @@ export function Cycle({ kept, checkedIn, hist, hold, feel, lastBullpen, gamePlan
   const stateOn = (d: string): ArmState => (hist ? armStateOn(hist, hold, today, d) : d === today ? stateFromFeel(feel) : stateFromFeel('good'));
   const arm = stateOn(sel.date);
   const focused = dayPlan(arm, sel.role, step?.(sel.date) ?? null, sel.date, catching?.(sel.date));
-  const plan = withPen(focused.plan, pen?.(sel.date) ?? null);
+  const plan = withDrill(withPen(focused.plan, pen?.(sel.date) ?? null), arm, sel.role, drill);
   const ticks = useTicks(playerId, days[0].role, pick === 0 ? plan.blocks.map((b) => b.title) : []);
   const doneN = ticks.done.length + (checkedIn ? 1 : 0);
   const streak = dayStreak(ticks.done.length ? new Set([...(kept ?? []), today]) : kept ?? new Set(), today);

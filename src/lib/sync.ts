@@ -61,17 +61,24 @@ export function shortRoster(athletes: Athlete[]): Array<[string, string]> {
     .map((a) => [playerCode(a.id), shortName(a)]);
 }
 
+/** What a helper sees above the card while he charts: the one thing and its cue. Not in the link, only in the list the server keeps. */
+export type HelperName = [code: string, name: string, what?: string, cue?: string];
+export function helperList(athletes: Athlete[]): HelperName[] {
+  const by = new Map(athletes.map((a) => [playerCode(a.id), a.working]));
+  return shortRoster(athletes).map(([code, name]) => { const w = by.get(code); return w?.what ? [code, name, w.what, w.cue] : [code, name]; });
+}
+
 export function helperLink(base: string, key: string, athletes: Athlete[]): string {
   return `${base}#/helper?t=${key}&r=${b64url(JSON.stringify(shortRoster(athletes)))}`;
 }
 
 const ROSTER_SENT = 'sync.rosterSent';
 
-/** Keeps the helpers' name list current: first name and last initial with each code. Sends only when it changes. */
+/** Keeps the helpers' name list current: first name, last initial and what he is working on, with each code. Sends only when it changes. */
 export async function pushRoster(db: LabDB): Promise<boolean> {
   const key = teamKey();
   if (!key) return false;
-  const roster = shortRoster(await db.athletes.toArray());
+  const roster = helperList(await db.athletes.toArray());
   const json = JSON.stringify(roster);
   if (localStorage.getItem(ROSTER_SENT) === json) return false;
   await rpc('push_roster', { team_key: key, roster });
@@ -144,7 +151,7 @@ export function helperTeam(): string | null {
   return localStorage.getItem(HT);
 }
 
-export function helperRoster(): Array<[string, string]> {
+export function helperRoster(): HelperName[] {
   try {
     return JSON.parse(localStorage.getItem(HR) ?? '[]');
   } catch {
