@@ -1,4 +1,4 @@
-# Meridian Pitching Lab
+# Meridian Baseball
 
 Roster, photos (camera, library or a frame from a video), name pronunciation, a name-and-face trainer
 with spaced review and mix-up tracking, throwing-history CSV import with proposed starting stages, backup and delete.

@@ -113,7 +113,7 @@ describe('player app', () => {
     await user.type(screen.getByLabelText('Password'), 'abcd-efgh');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByText('Avery')).toBeTruthy();
-    expect(screen.getByText('Pitching Lab')).toBeTruthy();
+    expect(screen.getByText('Meridian Baseball')).toBeTruthy();
     expect(screen.getByText('Stay tall')).toBeTruthy();
     await user.click(await screen.findByRole('button', { name: '3' }));
     await user.click(screen.getByRole('button', { name: 'Elbow' }));
