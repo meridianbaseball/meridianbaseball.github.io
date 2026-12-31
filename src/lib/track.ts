@@ -3,7 +3,7 @@
 // He plays catch six days a week (RJ, Dec 30), easy on four of them, and full effort waits for the road. Everyone gets max long
 // toss on the two Saturdays before practice starts. Weighted balls are not here.
 import type { LabDB } from '../db';
-import type { Athlete, CheckIn, Start, Track } from '../types';
+import type { CheckIn, Start, Track } from '../types';
 import { AFTER_LIGHT, AFTER_STRONG, CHANGEUP_FINISH, EASY_DAY, EX, hasArmStrength, type Block, type Exercise, type Feel, type Plan } from '../plan/plans';
 import { FIRST_PRACTICE, ROLE_SHORT, planForRole, type Role } from '../plan/cycle';
 import type { CatchDay } from './ramp';
@@ -26,13 +26,12 @@ export function staffTarget(all: Iterable<PitcherProgress>): number | null {
 }
 
 const NO_TRACK: Track = { main: 'command', second: null, log: [] };
-/** Where he starts in the throwing program. Null puts him on the team schedule. */
-export async function setStart(db: LabDB, a: Pick<Athlete, 'id' | 'track'>, start: Start | null, today: string): Promise<void> {
-  await db.athletes.update(a.id, { track: { ...NO_TRACK, ...a.track, start, okOn: today }, updatedAt: new Date().toISOString() });
+/** His record after a coach answers. A null start is the team schedule; leaving it out means nothing changed and he carries on. */
+export function answered(track: Track | null | undefined, today: string, start: Start | null | undefined = track?.start): Track {
+  return { ...NO_TRACK, ...track, ...(start !== undefined ? { start } : {}), okOn: today, at: new Date().toISOString() };
 }
-/** Nothing changed: he carries on where he was, and the app stops asking. */
-export async function keepGoing(db: LabDB, a: Pick<Athlete, 'id' | 'track'>, today: string): Promise<void> {
-  await db.athletes.update(a.id, { track: { ...NO_TRACK, ...a.track, okOn: today }, updatedAt: new Date().toISOString() });
+export async function saveTrack(db: LabDB, id: string, track: Track): Promise<void> {
+  await db.athletes.update(id, { track, updatedAt: new Date().toISOString() });
 }
 
 // ---------------------------------------------------------------------------

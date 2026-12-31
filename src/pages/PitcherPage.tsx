@@ -25,7 +25,7 @@ import { ensureCoach, playerAppOn } from '../lib/playerApp';
 import { logs, type ArmCareLog } from '../lib/logs';
 import { addDays } from '../plan/cycle';
 import { Gauges } from '../components/Gauges';
-import { gaugesFor } from '../lib/track';
+import { gaugesFor, saveTrack } from '../lib/track';
 import { PlanPanel } from '../components/TrackPanel';
 import { StartPicker } from '../components/StartPicker';
 import { programFor } from '../lib/program';
@@ -145,7 +145,7 @@ export function PitcherPage({ id }: { id: string }) {
         <button className={`seg-b ${coach ? '' : 'on'}`} aria-pressed={!coach} onClick={() => setPlayerView(true)}>What he sees</button>
       </div>
 
-      {coach && !a.staff && ask && <section className="panel" aria-label="Where he starts"><StartPicker a={a} r={road} recent={recent} ask={ask} today={today} /></section>}
+      {coach && !a.staff && ask && <section className="panel" aria-label="Where he starts"><StartPicker track={a.track} onSave={(t) => void saveTrack(db, a.id, t)} r={road} recent={recent} ask={ask} today={today} /></section>}
       {coach && !a.staff && <PlanPanel arm={stateOn(today)} />}
       {coach && !a.staff && <Gauges list={gauges} />}
       {!a.staff && !(coach && ask) && <RampPanel r={road} today={today} />}

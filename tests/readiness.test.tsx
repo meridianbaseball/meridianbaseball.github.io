@@ -145,7 +145,7 @@ describe('throwing program page', () => {
     expect(await screen.findByRole('heading', { name: 'Throwing program' })).toBeTruthy();
     const row = await waitFor(() => { const x = [...document.querySelectorAll<HTMLElement>('details.prog')].find((d) => d.querySelector(`a[href="#/athlete/${encodeURIComponent(first.id)}"]`)); expect(x).toBeTruthy(); return within(x!); });
     row.getByRole('button', { name: /barely thrown for a month/ }).click();
-    await waitFor(async () => expect((await db.athletes.get(first.id))!.track).toEqual({ main: 'velo', second: null, log: [], start: { level: 'none', from: boiseDate() }, okOn: boiseDate() }));
+    await waitFor(async () => expect((await db.athletes.get(first.id))!.track).toMatchObject({ main: 'velo', second: null, log: [], start: { level: 'none', from: boiseDate() }, okOn: boiseDate() }));
     expect(await screen.findByText(/catch 3 days, 25 throws out to 60 feet/)).toBeTruthy();
     // Answered once, so it stops asking; the others still do.
     expect(row.queryByText('Where does he start?')).toBeNull();

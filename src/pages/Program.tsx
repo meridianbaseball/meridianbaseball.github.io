@@ -2,9 +2,11 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, displayName } from '../db';
 import { Photo, navigate } from '../components/common';
-import { AddThrowing, StartBox, startLabel } from '../components/StartPicker';
+import { AddThrowing } from '../components/AddThrowing';
+import { StartBox, startLabel } from '../components/StartPicker';
 import { thisWeek } from '../components/RampPanel';
 import { boiseDate } from '../lib/bullpen';
+import { saveTrack } from '../lib/track';
 import { programFor } from '../lib/program';
 
 export function Program({ pick }: { pick: string | null }) {
@@ -22,12 +24,12 @@ export function Program({ pick }: { pick: string | null }) {
           <summary>
             <Photo athlete={a} size={40} />
             <span className="grow">
-              <span className="rrow-top"><strong>{displayName(a)}</strong><span className={`rstate ${ask ? 'ask' : r.state}`}>{ask ? 'Where does he start?' : r.state === 'stopped' ? 'Stopped' : r.state === 'behind' ? r.headline : startLabel(a)}</span></span>
+              <span className="rrow-top"><strong>{displayName(a)}</strong><span className={`rstate ${ask ? 'ask' : r.state}`}>{ask ? 'Where does he start?' : r.state === 'stopped' ? 'Stopped' : r.state === 'behind' ? r.headline : startLabel(a.track)}</span></span>
               <span className="hint">{ask ? 'Tap to answer one question' : r.state === 'stopped' ? r.headline : thisWeek(r, today)}</span>
             </span>
           </summary>
           {!ask && r.state !== 'stopped' && <p>{r.why}</p>}
-          <StartBox a={a} r={r} recent={recent} ask={ask} today={today} />
+          <StartBox track={a.track} onSave={(t) => void saveTrack(db, a.id, t)} r={r} recent={recent} ask={ask} today={today} />
           <h3>Add throwing he didn&rsquo;t log</h3>
           <AddThrowing id={a.id} />
           <p><a href={`#/athlete/${encodeURIComponent(a.id)}`}>His page</a></p>

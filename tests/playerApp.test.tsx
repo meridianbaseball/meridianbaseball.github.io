@@ -1,4 +1,4 @@
-import { setStart } from '../src/lib/track';
+import { answered, saveTrack } from '../src/lib/track';
 import { blankTest } from '../src/lib/testDay';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -294,12 +294,29 @@ describe('coach phone sync', () => {
     server.tables.players[0].local_id = a.id;
     await syncPlayers(db);
     expect(server.tables.players[0].track).toBeUndefined();
-    await setStart(db, a, { level: 'some', from: today }, today);
+    await saveTrack(db, a.id, answered(null, today, { level: 'some', from: today }));
     await syncPlayers(db);
-    expect(server.tables.players[0].track).toEqual({ main: 'command', second: null, log: [], start: { level: 'some', from: today }, okOn: today });
+    expect(server.tables.players[0].track).toMatchObject({ main: 'command', second: null, log: [], start: { level: 'some', from: today }, okOn: today });
     const n = server.writes.length;
     await syncPlayers(db);
     expect(server.writes.slice(n).some(([, , v]) => !!v && typeof v === 'object' && 'track' in v)).toBe(false);
+  });
+
+  it('takes an answer another coach gave from the coach view, and the newest answer wins both ways', async () => {
+    await seedFictional(db);
+    const a = (await db.athletes.toArray())[0];
+    server.tables.players[0].local_id = a.id;
+    const mine = answered(null, today, { level: 'catch', from: today });
+    await saveTrack(db, a.id, mine);
+    const theirs = { ...answered(null, today, { level: 'none', from: today }), at: '2999-01-01T00:00:00Z' };
+    server.tables.players[0].track = theirs;
+    await syncPlayers(db);
+    expect((await db.athletes.get(a.id))!.track).toEqual(theirs);
+    expect(server.tables.players[0].track).toEqual(theirs);
+    server.tables.players[0].track = { ...theirs, at: '2000-01-01T00:00:00Z' };
+    await saveTrack(db, a.id, mine);
+    await syncPlayers(db);
+    expect(server.tables.players[0].track).toEqual(mine);
   });
 
   it('sends his test day bests and body weight for lift goals, never height, and takes a deleted test day off', async () => {
@@ -531,6 +548,19 @@ describe('coach view', () => {
     await waitFor(() => expect(screen.queryByText('Sam Ortiz')).toBeNull());
     expect(calls.map((c) => c.action)).toEqual(['add_coach', 'reset_coach_password', 'remove_coach']);
     vi.unstubAllGlobals();
+  });
+
+  it('any coach can answer where he starts, and it is saved for the player', async () => {
+    const user = userEvent.setup();
+    server.session = { user: { id: 'c2' }, access_token: 't' };
+    render(<CoachPage />);
+    await user.click(await screen.findByRole('link', { name: 'Pitchers' }));
+    expect(await screen.findByText('Where does he start?')).toBeTruthy();
+    await user.click(await screen.findByText(/Avery/));
+    await user.click(await screen.findByRole('button', { name: /thrown a little, once or twice a week/ }));
+    await waitFor(() => expect(server.tables.players[0].track).toMatchObject({ start: { level: 'some', from: today }, okOn: today }));
+    expect(await screen.findByText('Picked the wrong answer? Change it')).toBeTruthy();
+    expect(screen.getByText(/catch 4 days, 35 throws out to 90 feet/)).toBeTruthy();
   });
 
   it('a coach writes a one-way note on his page and it shows at the top of his app', async () => {
