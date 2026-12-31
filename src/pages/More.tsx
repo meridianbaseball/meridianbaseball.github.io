@@ -9,6 +9,7 @@ const ITEMS: Array<[string, string, string]> = [
   ['/focus', 'The plan', 'The regular plan, the sore arm plan, and where each exercise comes from'],
   ['/program', 'Throwing program', 'What each pitcher throws this week, and where a late starter begins'],
   ['/videos', 'Exercise videos', 'Pick a YouTube video for each exercise; players see it in their app'],
+  ['/slow-mo', 'Slow-mo check', 'See if a slow-mo clip from your iPhone comes through at full speed'],
   ['/tests', 'Test day', 'Broad jump, med ball speed, height and weight every 6 to 8 weeks, with how to measure'],
   ['/lifts', 'Lifts', 'Squat, hex bar and bench: where each pitcher is and his goal'],
   ['/arm-strength', 'Arm strength', 'Two rotations, a raise and grip every 2 to 4 weeks, each pitcher against himself'],
