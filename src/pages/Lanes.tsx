@@ -21,6 +21,8 @@ import {
 } from '../lib/bullpen';
 import type { Athlete, Call, ConcernKind, PitchRecord, PitchSession } from '../types';
 import { StatusPill } from './Practice';
+import { WorkingOn } from '../components/WorkingOn';
+import { saveWorking } from '../lib/working';
 
 export interface Lane {
   session: PitchSession;
@@ -184,6 +186,8 @@ export function LaneView({ lane }: { lane: Lane }) {
           <p className="hint">{s.lane ? `Lane ${s.lane}${s.radar ? ' · radar' : ''} · ` : ''}{dayLine(lane)}</p>
         </div>
       </div>
+
+      {!a.staff && <WorkingOn key={a.id} value={a.working} today={boiseDate()} onSave={(w) => saveWorking(db, a.id, w)} />}
 
       {panel === 'stop' && <StopPanel onStop={stop} onCancel={() => setPanel('')} />}
 

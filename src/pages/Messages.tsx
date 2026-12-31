@@ -49,7 +49,7 @@ export function Messages({ date: given }: { date?: string | null }) {
 }
 
 function MessageCard({ date, athlete, input }: { date: string; athlete: Athlete; input: Omit<Parameters<typeof composeMessage>[0], 'focus'> }) {
-  const [focus, setFocus] = useState<string[]>(() => [athlete.focus?.[0] ?? '', athlete.focus?.[1] ?? '']);
+  const [focus, setFocus] = useState<string[]>(() => [athlete.focus?.[0] ?? athlete.working?.what ?? '', athlete.focus?.[1] ?? '']);
   const [edited, setEdited] = useState<string | null>(null);
   const [sent, setSent] = useState(() => localStorage.getItem(sentKey(date, athlete.id)) === '1');
   const [copied, setCopied] = useState(false);

@@ -4,7 +4,8 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { LabDB } from '../db';
 import { saveTrack } from './track';
-import type { Athlete, PitchRecord, PitchSession, TestDay, Track } from '../types';
+import { saveWorking } from './working';
+import type { Athlete, PitchRecord, PitchSession, TestDay, Track, Working } from '../types';
 import { boiseDate, pool, saveCheckIn } from './bullpen';
 import { best } from './testDay';
 import { SYNC_PUBLIC_KEY, SYNC_URL, ensureTeamKey } from './sync';
@@ -35,6 +36,8 @@ export interface RemotePlayer {
   focus: string[];
   /** His main focus, picked by a coach. */
   track?: Track | null;
+  /** The one thing he is working on, its cue and his drill. */
+  working_on?: Working | null;
   /** Open hold, and when a coach last recorded that he was cleared. */
   arm_hold?: Hold | null;
   trainer_program: string[];
@@ -233,7 +236,7 @@ export function testSummary(t: TestDay): TestSummary {
  */
 export async function syncPlayers(db: LabDB): Promise<SyncResult> {
   const sb = await ensureCoach();
-  const players = (must(await sb.from('players').select('id, local_id, focus, active, staff, arm_permission, profile_at, track')) as Array<Pick<RemotePlayer, 'id' | 'local_id' | 'focus' | 'active' | 'staff' | 'arm_permission' | 'profile_at' | 'track'>>);
+  const players = (must(await sb.from('players').select('id, local_id, focus, active, staff, arm_permission, profile_at, track, working_on')) as Array<Pick<RemotePlayer, 'id' | 'local_id' | 'focus' | 'active' | 'staff' | 'arm_permission' | 'profile_at' | 'track' | 'working_on'>>);
   const byId = new Map(players.map((p) => [p.id, p]));
   const byLocal = new Map(players.map((p) => [p.local_id, p]));
   const today = boiseDate();
@@ -344,6 +347,13 @@ export async function syncPlayers(db: LabDB): Promise<SyncResult> {
       sent[`k:${p.id}`] = track;
       out.focus++;
     }
+    // What he is working on: any coach can change it from the coach view, and the newest change wins, both ways.
+    const [mine, theirs] = [a.working?.at ?? '', p.working_on?.at ?? ''];
+    if (theirs > mine) await saveWorking(db, a.id, p.working_on!);
+    else if (mine > theirs) {
+      must(await sb.from('players').update({ working_on: a.working }).eq('id', p.id));
+      out.focus++;
+    }
     // An open hold, or the day he was cleared, so his plan waits or eases him back into throwing.
     const hold = holdFrom(await db.concerns.where('athleteId').equals(a.id).toArray());
     const holdStamp = JSON.stringify(hold);
@@ -392,7 +402,7 @@ export const player = {
     const sb = client('player');
     const { data } = await sb.auth.getSession();
     if (!data.session) return null;
-    const row = must(await sb.from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_at, profile_at, coach_note, coach_note_at, focus, track, arm_hold, trainer_program, trainer_note, game_plan, active').eq('user_id', data.session.user.id).maybeSingle());
+    const row = must(await sb.from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_at, profile_at, coach_note, coach_note_at, focus, track, working_on, arm_hold, trainer_program, trainer_note, game_plan, active').eq('user_id', data.session.user.id).maybeSingle());
     if (!row) return null;
     const r = row as RemotePlayer;
     return { ...r, focus: r.focus ?? [], trainer_program: r.trainer_program ?? [], trainer_note: r.trainer_note ?? '' };

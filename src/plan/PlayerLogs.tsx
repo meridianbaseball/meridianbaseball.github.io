@@ -1,11 +1,9 @@
-// The player's own logs: arm care done today, what he threw, and his drills with his progress.
+// The player's own logs: arm care done today, what he threw, his lifts and his tests.
 import { useCallback, useEffect, useState } from 'react';
 import { client, player, type RemotePlayer, type TestSummary } from '../lib/playerApp';
-import { THROW_KINDS, drillProgress, logs, shift, throwLabel, type ArmCareLog, type Drill, type DrillLog, type ThrowKind, type ThrowLog } from '../lib/logs';
+import { THROW_KINDS, logs, shift, throwLabel, type ArmCareLog, type ThrowKind, type ThrowLog } from '../lib/logs';
 import { LiftBoard } from '../components/LiftBoard';
 import { boiseDay } from './PlanPage';
-import { ExerciseFigure } from './figures';
-import { figureForDrill } from '../lib/drillPresets';
 
 const api = () => logs(client('player'));
 const EFFORTS = [50, 60, 70, 80, 90, 100];
@@ -122,48 +120,10 @@ export function Sparkline({ values, label }: { values: number[]; label: string }
   );
 }
 
-export function DrillCard({ d, all, children }: { d: Drill; all: DrillLog[]; children?: React.ReactNode }) {
-  const p = drillProgress(d, all);
-  const unit = d.unit ? ` ${d.unit}` : '';
-  return (
-    <div className="panel drill">
-      {figureForDrill(d.name) && <ExerciseFigure id={figureForDrill(d.name)!} size={72} />}
-      <h3>{d.name}</h3>
-      {d.how && <p>{d.how}</p>}
-      {d.measure && <p className="hint">Record: {d.measure}{d.unit ? ` (${d.unit})` : ''}. {d.higher_better ? 'Higher is better.' : 'Lower is better.'}</p>}
-      {p.values.length >= 2 ? (
-        <div className="drill-progress">
-          <Sparkline values={p.values.map((v) => v.value)} label={`${d.name} over ${p.values.length} entries`} />
-          <p>First {p.first}{unit}, latest {p.latest}{unit}, best {p.best}{unit} <span className="hint">({p.values.length} entries)</span></p>
-        </div>
-      ) : p.values.length === 1 ? <p className="hint">First entry: {p.first}{unit}. Progress shows after the next one.</p>
-        : <p className="hint">{p.entries ? `${p.entries} done, no number recorded yet.` : 'Nothing recorded yet.'}</p>}
-      {children}
-    </div>
-  );
-}
-
-export function MyDrills({ me }: { me: RemotePlayer }) {
-  const day = boiseDay();
-  const [drills, setDrills] = useState<Drill[] | null>(null);
-  const [all, setAll] = useState<DrillLog[]>([]);
-  const [error, setError] = useState('');
-  const load = useCallback(async () => {
-    const [d, l] = await Promise.all([api().drills([me.id]), api().drillLogs([me.id])]);
-    setDrills(d.filter((x) => x.active));
-    setAll(l);
-  }, [me.id]);
-  useEffect(() => { load().catch((e) => setError((e as Error).message)); }, [load]);
-
-  if (error) return <p className="error">{error}</p>;
-  if (!drills) return <p className="hint">Loading&hellip;</p>;
+export function MyProgress({ me }: { me: RemotePlayer }) {
   return (
     <>
-      <MyLifts me={me} day={day} />
-      {drills.length > 0 && <section aria-label="My drills">
-        <h2>My drills</h2>
-        {drills.map((d) => <DrillCard key={d.id} d={d} all={all}><LogDrill d={d} me={me} day={day} today={all.filter((l) => l.drill_id === d.id && l.day === day)} onDone={load} /></DrillCard>)}
-      </section>}
+      <MyLifts me={me} day={boiseDay()} />
       <MyTests me={me} />
     </>
   );
@@ -221,29 +181,6 @@ export function MyTests({ me }: { me: RemotePlayer }) {
         );
       })}
     </section>
-  );
-}
-
-function LogDrill({ d, me, day, today, onDone }: { d: Drill; me: RemotePlayer; day: string; today: DrillLog[]; onDone: () => Promise<void> }) {
-  const [value, setValue] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  return (
-    <form className="row2 log-drill" onSubmit={async (e) => {
-      e.preventDefault();
-      setBusy(true);
-      setError('');
-      try {
-        await api().logDrill({ drill_id: d.id, player_id: me.id, day, value: num(value), note: '' });
-        setValue('');
-        await onDone();
-      } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
-    }}>
-      {d.measure ? <label>Today{d.unit ? ` (${d.unit})` : ''}<input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} required /></label> : null}
-      <button className="btn primary" disabled={busy}>{d.measure ? 'Save' : 'Done today'}</button>
-      {today.length > 0 && <p className="hint">Done today{today.some((t) => t.value !== null) ? `: ${today.map((t) => t.value).filter((v) => v !== null).join(', ')}` : ''}.</p>}
-      {error && <p className="error" role="alert">{error}</p>}
-    </form>
   );
 }
 

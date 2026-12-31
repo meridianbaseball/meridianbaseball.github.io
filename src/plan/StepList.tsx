@@ -2,11 +2,13 @@
 import { Fragment } from 'react';
 import { ExerciseFigure } from './figures';
 import { EX, PLAIN, type Block, type Exercise } from './plans';
+import { DRILL_STEP } from '../lib/working';
 import { SourceTag } from './sources';
 import { VideoMark, WatchVideo, useHasVideo } from './videos';
 
 /** "About 20 minutes" from the step's note, or how many exercises it has. */
 export function stepHint(b: Block): string {
+  if (b.title === DRILL_STEP) return b.items[0].name;
   // Throwing steps say how much, not how many drills are inside.
   if (b.title === 'Throw' && b.note && !b.note.startsWith('About')) return b.note.replace(/ (If anything|Throw what|The hard).*$/, '');
   const time = /^About (?:\d+)(?: to \d+)? minutes/.exec(b.note ?? '')?.[0];
