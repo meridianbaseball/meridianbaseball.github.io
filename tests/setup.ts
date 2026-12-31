@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import { configure } from '@testing-library/react';
 import 'fake-indexeddb/auto';
 import { Blob as NodeBlob } from 'node:buffer';

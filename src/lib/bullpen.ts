@@ -213,7 +213,7 @@ export function gate(input: { checkinsToday: CheckIn[]; concerns: Concern[]; int
     return { status: 'hold', canThrow: false, reasons: ['On hold until the school\'s return process is recorded. A new check-in cannot clear it.'] };
   }
   if (intakeHold(intakes)) {
-    return { status: 'hold', canThrow: false, reasons: ['The throwing-history questionnaire has a hold. Review it in History.'] };
+    return { status: 'hold', canThrow: false, reasons: ['His throwing-history questionnaire has a hold for the athletic trainer.'] };
   }
   if (checkinsToday.some(stopsToday)) {
     return { status: 'not-today', canThrow: false, reasons: ['Pain or a restriction at check-in today. No throwing today.'] };

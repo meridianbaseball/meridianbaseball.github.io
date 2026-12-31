@@ -90,7 +90,7 @@ export function Progress() {
       {s.withBullpens === 0 ? (
         <div className="empty">
           <p>No finished bullpens for this group yet.</p>
-          <p className="hint">Trends fill in from bullpens charted on the Practice tab.</p>
+          <p className="hint">Trends fill in from bullpens charted on the Chart tab.</p>
         </div>
       ) : (
         <>
