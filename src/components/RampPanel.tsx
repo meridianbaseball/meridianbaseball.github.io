@@ -10,13 +10,13 @@ const MOST = Math.max(...ROWS.map(bigDay));
 export function thisWeek(r: Ramp, today: string): React.ReactNode {
   const c = catchNow(r, today);
   if (c) return <>This week: <strong>{catchLine(c).replace(/^C/, 'c')}</strong></>;
-  return <>{r.state === 'not-started' || (r.own && today < r.own.pensFrom) ? 'First bullpen' : 'This week'}: <strong>{daysLine(r.row)}</strong>, at <strong>{r.row.effort}</strong></>;
+  return <>{r.state === 'not-started' || (r.own && today < r.own.pensFrom) ? 'Next bullpen' : 'This week'}: <strong>{daysLine(r.row)}</strong>, at <strong>{r.row.effort}</strong></>;
 }
 
 export function RampPanel({ r, today, you = false }: { r: Ramp; today: string; you?: boolean }) {
   // On his own phone a slower build is just his build: no "behind", no "missed", nothing about games he won't pitch.
   const slower = you && r.behind > 0 && r.state !== 'stopped' && r.state !== 'full';
-  const why = !slower ? r.why : r.state === 'catch' ? `Catch first, then your first bullpen: ${fmt(r.own!.pensFrom)} or the next bullpen day after it.` : 'You build one step at a time from where your arm is. Your first outing starts shorter and grows from there.';
+  const why = !slower ? r.why : r.state === 'catch' ? `Catch first. Bullpens start ${fmt(r.own!.pensFrom)}, or the next bullpen day after it.` : 'You build one step at a time from where your arm is. Your first outing starts shorter and grows from there.';
   const mark = (x: keyof typeof MARK) => (you && x === 'missed' ? MARK.held : MARK[x]);
   const current = catchNow(r, today);
   return (

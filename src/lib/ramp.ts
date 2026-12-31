@@ -1,4 +1,4 @@
-// The road to the season: one row a week from the first bullpen (Sat Jan 2) to full effort and the first game.
+// The road to the season: one row a week from Sat Jan 2 (they were already throwing bullpens before it) to full effort and the first game.
 // The one source for the count: the team schedule and every pitcher's starting place read these rows too.
 // Coaching practice, not tested values (started from "Preseason throwing ramp to March 10").
 // Plain date rules, no AI. A pitcher climbs one row for each week he throws a bullpen without pain. A missed or
@@ -61,7 +61,7 @@ export const STARTS: Array<{ id: StartId; label: string; pick: string; next: str
   { id: 'some', label: 'Some catch', pick: 'He has thrown a little, once or twice a week or on and off', next: '2 weeks of catch, then bullpens', catchWeeks: 2 },
   { id: 'none', label: 'Not throwing', pick: 'He has barely thrown for a month or more', next: '4 weeks of catch, then bullpens', catchWeeks: 4 },
 ];
-/** Catch before the mound. The last ones are the ones right before his first bullpen. Days: 0 is Sunday. */
+/** Catch before the mound. The last ones are the ones right before his bullpens start. Days: 0 is Sunday. */
 export interface CatchRow { days: number[]; throws: number; feet: number }
 export const CATCH_ROWS: CatchRow[] = [
   { days: [1, 3, 6], throws: 25, feet: 60 },
@@ -156,8 +156,8 @@ export function ramp(input: RampInput): Ramp {
   const opener = behind <= 0 || row >= GAME_ROW ? ''
     : now <= last && atOpener >= GAME_ROW ? ` He opens the season at about ${bigDay(ROWS[atOpener])} pitches, not ${bigDay(ROWS[last])}.`
       : ` First game no sooner than the week of ${fmt(gameWeek)}, at about ${bigDay(ROWS[GAME_ROW])} pitches.`;
-  if (own && today < own.pensFrom && own.catchWeeks.length) return { ...base, state: 'catch', headline: 'Catch first', why: `First bullpen: ${fmt(own.pensFrom)} or the next bullpen day after it, ${bigDay(ROWS[row])} pitches at ${ROWS[row].effort}.${opener}` };
-  if (today < RAMP_START) return { ...base, state: 'not-started', headline: 'Week 1', why: `First bullpen: ${bigDay(ROWS[0])} pitches at ${ROWS[0].effort}. 100% the week of ${fmt(fullPlanned)} if every week goes to plan.` };
+  if (own && today < own.pensFrom && own.catchWeeks.length) return { ...base, state: 'catch', headline: 'Catch first', why: `Bullpens start ${fmt(own.pensFrom)}, or the next bullpen day after it: ${bigDay(ROWS[row])} pitches at ${ROWS[row].effort}.${opener}` };
+  if (today < RAMP_START) return { ...base, state: 'not-started', headline: 'On track', why: `Next bullpen: ${bigDay(ROWS[0])} pitches at ${ROWS[0].effort}. 100% the week of ${fmt(fullPlanned)} if every week goes to plan.` };
   if (row >= FULL_ROW) return { ...base, state: 'full', headline: 'At 100%', why: doneNow ? 'This week\u2019s bullpen is done.' : `This week: ${daysLine(ROWS[row])}.` };
   const lastMiss = [...weeks].reverse().find((w) => w.result === 'missed' || w.result === 'held');
   // Placed later than the team is his plan, not a missed week.
