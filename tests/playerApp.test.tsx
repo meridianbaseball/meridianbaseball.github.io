@@ -1,4 +1,4 @@
-import { setExtras } from '../src/lib/track';
+import { setStart } from '../src/lib/track';
 import { blankTest } from '../src/lib/testDay';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -212,7 +212,7 @@ describe('trainer program', () => {
     expect(road.textContent).not.toMatch(/behind|missed|mph|no sooner|100%:/i);
   });
 
-  it('velocity extras never show over pain or soreness', async () => {
+  it('pain or soreness comes before everything else', async () => {
     Object.assign(server.tables.players[0], { track: { main: 'velo', second: null, log: [{ main: 'velo', from: today }] } });
     server.session = { user: { id: 'u1' }, access_token: 't' };
     server.tables.player_checkins.push({ id: 'k0', player_id: 'p1', day: today, arm_scale: 6, areas: [], flag: '', created_at: new Date().toISOString() });
@@ -288,15 +288,15 @@ describe('coach phone sync', () => {
     expect((await db.athletes.get(a.id))?.lastName).toBe('Stone');
   });
 
-  it('sends velocity extras only after a coach turns them on, once per change', async () => {
+  it('sends where he starts only after a coach picks it, once per change', async () => {
     await seedFictional(db);
     const a = (await db.athletes.toArray())[0];
     server.tables.players[0].local_id = a.id;
     await syncPlayers(db);
     expect(server.tables.players[0].track).toBeUndefined();
-    await setExtras(db, a, true, today);
+    await setStart(db, a, { level: 'some', from: today }, today);
     await syncPlayers(db);
-    expect(server.tables.players[0].track).toEqual({ main: 'velo', second: null, log: [{ main: 'velo', from: today }] });
+    expect(server.tables.players[0].track).toEqual({ main: 'command', second: null, log: [], start: { level: 'some', from: today }, okOn: today });
     const n = server.writes.length;
     await syncPlayers(db);
     expect(server.writes.slice(n).some(([, , v]) => !!v && typeof v === 'object' && 'track' in v)).toBe(false);

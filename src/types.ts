@@ -5,7 +5,7 @@ export type Hand = 'R' | 'L' | 'S' | '';
 
 export type TrackId = 'arm' | 'velo' | 'command' | 'arsenal';
 /** His main focus, picked by a coach, and at most one second focus. The log keeps when each main focus started. */
-export interface Track { main: TrackId; second: TrackId | null; log: Array<{ main: TrackId; from: string }>; start?: Start | null }
+export interface Track { main: TrackId; second: TrackId | null; log: Array<{ main: TrackId; from: string }>; start?: Start | null; /** The day a coach said he just carries on, so the app stops asking. */ okOn?: string }
 /** Where a coach started him in the throwing program, and when. None: he is on the team schedule. */
 export type StartId = 'pens' | 'catch' | 'some' | 'none';
 export interface Start { level: StartId; from: string; /** Bullpens only: about how many pitches in one lately. */ pitches?: number }

@@ -59,15 +59,20 @@ describe('pitcher page', () => {
     expect(screen.queryByRole('heading', { name: 'Next 7 days' })).toBeNull();
     // Everything past the week is a one-line row, closed until tapped.
     const folds = document.querySelectorAll('details.fold');
-    expect(folds.length).toBeGreaterThanOrEqual(6);
+    expect(folds.length).toBeGreaterThanOrEqual(5);
     expect([...folds].every((d) => !(d as HTMLDetailsElement).open)).toBe(true);
     await db.tests.put({ ...blankTest(first.id, boiseDate(), 6), weightLb: 163 });
     expect(await screen.findByText('Now and goal')).toBeTruthy();
-    expect(screen.getByText('Where he starts')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Add throwing/ })).toBeTruthy();
+    for (const gone of ['The regular week', 'Velocity extras', 'Regular plan']) expect(screen.queryByText(gone)).toBeNull();
     expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy();
     expect(screen.getByText('Arm health')).toBeTruthy();
     expect(screen.getByText('No check-ins')).toBeTruthy();
     expect(screen.queryByText('Expected velocity')).toBeNull();
+    // New, so his starting place is asked first; one tap and the road takes its place.
+    expect(screen.queryByText('Road to the season')).toBeNull();
+    screen.getByRole('button', { name: /played catch 3 or more days/ }).click();
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Where he starts' })).toBeNull());
     expect(screen.getByRole('region', { name: 'Road to the season' }).textContent).not.toMatch(/mph/);
     expect(screen.getByText('Road to the season')).toBeTruthy();
     // Where each item comes from is for coaches only.

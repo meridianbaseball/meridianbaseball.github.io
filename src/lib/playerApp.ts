@@ -325,7 +325,7 @@ export async function syncPlayers(db: LabDB): Promise<SyncResult> {
     if (!!a.staff !== !!p.staff) must(await sb.from('players').update({ staff: !!a.staff }).eq('id', p.id));
     // The parent OK lives on the server; this phone keeps a copy so saving to the server knows whose photo may go.
     if (!!a.parentOk !== !!p.arm_permission) await db.athletes.update(a.id, { parentOk: !!p.arm_permission });
-    // Velocity extras and where he starts in the throwing program, once a coach has set either.
+    // Where he starts in the throwing program, once a coach has set it.
     const track = a.track ? JSON.stringify(a.track) : null;
     if (track && sent[`k:${p.id}`] !== track) {
       must(await sb.from('players').update({ track: a.track }).eq('id', p.id));

@@ -375,6 +375,7 @@ a.btn { text-decoration: none; }
 .rrow-top { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
 .rstate { font-size: 0.8rem; padding: 2px 8px; border-radius: 10px; background: #dbeafe; color: #1e3a8a; white-space: nowrap; font-weight: 600; }
 .rstate.full { background: #dcfce7; color: #14532d; }
+.rstate.ask { background: var(--accent); color: var(--accent-fg); }
 .rstate.behind { background: #fef3c7; color: #78350f; }
 .rstate.stopped { background: #fee2e2; color: #7f1d1d; }
 .rstate.catch { background: #f3f4f6; color: #374151; }
@@ -809,8 +810,6 @@ details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pil
 .src .hint { margin: 6px 0 0; }
 .week-line { margin: 8px 0; } .week-line > div { padding: 8px 0; border-top: 1px solid var(--line); } .week-line > div:first-child { border-top: 0; }
 .week-line dt { font-weight: 700; display: flex; justify-content: space-between; gap: 8px; align-items: center; } .week-line dd { margin: 2px 0 0; } .week-line dd .hint { margin: 0; }
-.extras { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); } .extras p { margin: 2px 0 0; }
-.hurt.switch { flex: none; } .hurt.switch.on i { background: #2e7d32; }
 .prog > summary { display: flex; gap: 12px; align-items: center; cursor: pointer; list-style: none; } .prog > summary::-webkit-details-marker { display: none; }
 .prog .grow { flex: 1; min-width: 0; } .prog .grow .hint { display: block; margin: 2px 0 0; } .prog[open] > summary { margin-bottom: 10px; }
 .start-pick h3 { margin: 8px 0 4px; } .start-opts { display: grid; gap: 8px; margin: 10px 0; }
@@ -821,3 +820,4 @@ details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pil
 .first-game > strong { font-family: var(--display); font-size: 34px; line-height: 1; }
 .first-game > span { display: flex; flex-direction: column; line-height: 1.3; }
 .first-game .hint { margin: 0; }
+.start-more { padding: 10px 14px 2px; } .start-more p { margin: 0 0 8px; } .start-opt strong { line-height: 1.3; }

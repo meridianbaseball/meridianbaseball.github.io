@@ -16,7 +16,6 @@ import { useScheduleStore } from '../lib/scheduleStore';
 import { coachInvite, readInvite } from '../lib/coachInvite';
 import { shownOr } from '../lib/armScale';
 import { STARTS } from '../lib/ramp';
-import { extrasOn } from '../lib/track';
 import { DAILY_GUIDE, DRILL_CUES, DRILL_PRESETS, presetHow } from '../lib/drillPresets';
 
 const sb = () => client('staff');
@@ -230,7 +229,6 @@ function PlayerDetail({ p, team, today, onChange }: { p: RemotePlayer; team: Tea
       {photo && <img className="my-photo staff-photo" src={photo} alt={`${p.first_name} ${p.last_name}`} />}
       {flags.length > 0 && <p>{flags.map((f) => <span key={f.text} className={`flag ${f.kind}`}>{f.text}</span>)}</p>}
       {p.track?.start && <p><strong>Throwing program:</strong> started {p.track.start.from.slice(5)} from {STARTS.find((x) => x.id === p.track!.start!.level)!.label.toLowerCase()}</p>}
-      {extrasOn(p.track) && <p><strong>Velocity extras:</strong> on</p>}
       {p.focus.length > 0 && <p><strong>Focus:</strong> {p.focus.join('; ')}</p>}
       {!p.staff && <section className="panel"><h2>Note to him</h2><CoachNoteBox key={p.id + (p.coach_note_at ?? '')} note={p.coach_note ?? ''} at={p.coach_note_at} onSave={async (t) => { await setCoachNote(sb(), p.id, t); await onChange(); }} /></section>}
       {p.trainer_program.length > 0 && <div className="panel trainer"><h2>Athletic trainer&rsquo;s program</h2>{p.trainer_note && <p>{p.trainer_note}</p>}<ol>{p.trainer_program.map((x, i) => <li key={i}>{x}</li>)}</ol></div>}

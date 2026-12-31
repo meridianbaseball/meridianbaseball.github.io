@@ -165,7 +165,7 @@ const OPEN_PLAN: Record<string, [string, string, string]> = {
   '2027-02-10': ['Last 5 fastballs at full effort.', 'Full effort, same delivery', 'Drive drill, 3 to 5 throws at catch-play effort. Then talk through what stays the same at full effort.'],
   '2027-02-13': ['Long toss first.', 'Two-pitch sequences', 'Fastball sets up the changeup and curveball. He says his two best pairs out loud.'],
   '2027-02-17': ['All pitches.', 'Pickoffs', 'Pivot pickoffs, 3 to 5 easy throws, then the move to first.'],
-  '2027-02-20': ['Long toss or pulldowns first.', 'His one focus', 'Film a few easy throws again. Compare them with January.'],
+  '2027-02-20': ['Long toss first.', 'His one focus', 'Film a few easy throws again. Compare them with January.'],
   '2027-02-24': ['All pitches.', 'Game routine', 'He writes his warm-up, between innings and day-after routine.'],
 };
 

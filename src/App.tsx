@@ -57,7 +57,7 @@ export function App() {
   else if (path === '/practice/import') page = <ImportHelper />;
   else if (path === '/practice/print') page = <PrintCards groupId={param('group')} />;
   else if (path.startsWith('/practice')) page = <Practice />;
-  else if (path === '/program' || path.startsWith('/readiness')) page = <Program />;
+  else if (path === '/program' || path.startsWith('/readiness')) page = <Program key={query} pick={param('p')} />;
   else if (path === '/chart') page = <Chart key={query} pick={param('p')} />;
   else if (path === '/depth') page = <DepthChart />;
   else if (path === '/schedule') page = <SchedulePage />;

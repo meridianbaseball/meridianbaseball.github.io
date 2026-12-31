@@ -24,7 +24,7 @@ export const ROWS: Row[] = [
   { week: 4, early: pen(30, 'about 85%'), late: pen(20, 'about 85%'), effort: 'about 85%', pct: 85, focus: 'Same count, cleaner pitches' },
   { week: 5, early: pen(25, 'about 85%'), late: pen(15, 'about 85%'), effort: 'about 85%', pct: 85, focus: 'Lighter on purpose, so your arm catches up before full effort' },
   { week: 6, early: pen(30, 'about 90%'), late: easy(15), effort: 'about 90%', pct: 90, focus: 'Wednesday: last 5 fastballs at full effort. Saturday: long toss first' },
-  { week: 7, early: pen(35, '90 to 95%'), late: easy(15), effort: '90 to 95%', pct: 95, focus: 'Wednesday: full effort, all pitches. Saturday: long toss or pulldowns first' },
+  { week: 7, early: pen(35, '90 to 95%'), late: easy(15), effort: '90 to 95%', pct: 95, focus: 'Wednesday: full effort, all pitches. Saturday: long toss first' },
   { week: 8, early: pen(35, '100%'), late: { n: 20, what: 'live hitters', effort: '100%' }, effort: '100%', pct: 100, focus: 'Same count, now at 100%. First live hitters' },
   { week: 9, early: pen(15, 'about 80%'), late: { n: 45, what: 'simulated game', effort: '100%' }, effort: '100%', pct: 100, focus: 'Simulated game with breaks between innings. Relievers up to 25' },
   { week: 10, early: pen(15, 'about 80%'), late: { n: 55, what: 'first game', effort: '100%' }, effort: '100%', pct: 100, focus: 'First game. Relievers up to 30' },
@@ -54,11 +54,12 @@ export const weekStart = (w: number) => plus(sunday(RAMP_START), w * 7);
 // Where he starts. A coach picks it from how much he has been throwing; from then on the same steps, one week each.
 // Coaching practice, Claude's draft (the Dec 19 ramp doc): the less he has thrown, the more catch comes before the mound.
 
-export const STARTS: Array<{ id: StartId; label: string; hint: string; catchWeeks: number }> = [
-  { id: 'pens', label: 'Bullpens', hint: 'He has thrown bullpens in the last 2 weeks', catchWeeks: 0 },
-  { id: 'catch', label: 'Steady catch', hint: '3 or more days a week, no bullpens', catchWeeks: 0 },
-  { id: 'some', label: 'Some catch', hint: 'Once or twice a week, or on and off', catchWeeks: 2 },
-  { id: 'none', label: 'Not throwing', hint: 'A month or more off', catchWeeks: 4 },
+/** `pick` is worded so any coach can answer it by asking the player (RJ, Dec 31). */
+export const STARTS: Array<{ id: StartId; label: string; pick: string; next: string; catchWeeks: number }> = [
+  { id: 'pens', label: 'Bullpens', pick: 'He has thrown bullpens off a mound in the last 2 weeks', next: 'He keeps throwing bullpens, at a count he is used to', catchWeeks: 0 },
+  { id: 'catch', label: 'Steady catch', pick: 'He has played catch 3 or more days a week, but no bullpens', next: 'He starts bullpens now, 20 easy pitches', catchWeeks: 0 },
+  { id: 'some', label: 'Some catch', pick: 'He has thrown a little, once or twice a week or on and off', next: '2 weeks of catch, then bullpens', catchWeeks: 2 },
+  { id: 'none', label: 'Not throwing', pick: 'He has barely thrown for a month or more', next: '4 weeks of catch, then bullpens', catchWeeks: 4 },
 ];
 /** Catch before the mound. The last ones are the ones right before his first bullpen. Days: 0 is Sunday. */
 export interface CatchRow { days: number[]; throws: number; feet: number }

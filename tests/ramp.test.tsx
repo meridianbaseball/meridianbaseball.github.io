@@ -96,10 +96,10 @@ describe('where he starts', () => {
     const sat = catchDay(r, '2027-02-06');
     const at = (scale: number, flag = '') => armState([{ date: '2027-02-02', scale, flag }], null, '2027-02-02');
     const has = (p: Plan) => p.blocks.some((b) => b.title === 'Throw');
-    expect(has(dayPlan(at(1), null, 'prep', null, '2027-02-02', tue).plan)).toBe(false);
-    expect(has(dayPlan(at(3), null, 'prep', null, '2027-02-02', tue).plan)).toBe(false);
-    expect(JSON.stringify(dayPlan(at(1), null, 'bullpen', null, '2027-02-06', sat).plan)).toMatch(/25 throws, out to 60 feet/);
-    expect(dayPlan(at(1, 'pain'), null, 'bullpen', null, '2027-02-06', sat).plan.stop).toBe(true);
+    expect(has(dayPlan(at(1), 'prep', null, '2027-02-02', tue).plan)).toBe(false);
+    expect(has(dayPlan(at(3), 'prep', null, '2027-02-02', tue).plan)).toBe(false);
+    expect(JSON.stringify(dayPlan(at(1), 'bullpen', null, '2027-02-06', sat).plan)).toMatch(/25 throws, out to 60 feet/);
+    expect(dayPlan(at(1, 'pain'), 'bullpen', null, '2027-02-06', sat).plan.stop).toBe(true);
   });
   it('a sore or painful catch week repeats, and pain still stops everything', () => {
     expect(go('some', '2027-01-02', '2027-01-12', { heldDays: ['2027-01-06'] }).own!.pensFrom).toBe('2027-01-23');

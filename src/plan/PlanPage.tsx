@@ -8,8 +8,7 @@ import { VideoContext, useVideos } from './videos';
 import { ArmScale } from '../components/ArmScale';
 import { shown, shownOr } from '../lib/armScale';
 import { armState, armStateOn, feelOf, sorePlan, soreWord, stateFromFeel, type ArmState, type Entry, type Hold } from '../lib/soreness';
-import { catchPlan, dayWord, extrasOn, regularDay, type FocusToday, type Step } from '../lib/track';
-import type { Track } from '../types';
+import { catchPlan, dayWord, regularDay, type FocusToday, type Step } from '../lib/track';
 import { RAMP_START, catchDay, penLine, ramp, repeats, rowOn, type CatchDay, type Ramp } from '../lib/ramp';
 import { RampPanel } from '../components/RampPanel';
 
@@ -301,7 +300,7 @@ function Today({ me, sched, onOpenSchedule, onParentOk, onProfile }: { me: Remot
         </section>
       )}
       {showPlan && planFeel !== 'pain' && me.trainer_program.length === 0 && <StartDay events={sched?.events ?? []} day={day} armOk={hist ? armState(hist, hold, day).stage === 'full' : planFeel === 'good'} />}
-      {showPlan && planFeel !== 'pain' && me.trainer_program.length === 0 && <Cycle kept={keptNow} checkedIn={!!last && !again} hist={hist} hold={hold} track={me.track} step={road ? (d: string) => rowOn(road, d) : undefined} catching={road ? (d: string) => catchDay(road, d) : undefined} pen={road ? (d: string) => penLine(road, d) : undefined} feel={planFeel!} lastBullpen={lastBullpen} gamePlan={me.game_plan as GamePlanDays | null | undefined} playerId={me.id} dates={penDays} />}
+      {showPlan && planFeel !== 'pain' && me.trainer_program.length === 0 && <Cycle kept={keptNow} checkedIn={!!last && !again} hist={hist} hold={hold} step={road ? (d: string) => rowOn(road, d) : undefined} catching={road ? (d: string) => catchDay(road, d) : undefined} pen={road ? (d: string) => penLine(road, d) : undefined} feel={planFeel!} lastBullpen={lastBullpen} gamePlan={me.game_plan as GamePlanDays | null | undefined} playerId={me.id} dates={penDays} />}
       {me.focus.length > 0 && (
         <section className="panel">
           <h2>Coach&rsquo;s points</h2>
@@ -410,7 +409,7 @@ function Bullpens({ me }: { me: RemotePlayer }) {
 }
 
 /** Today's piece of the plan and every day up to his next bullpen. */
-export function Cycle({ kept, checkedIn, hist, hold, feel, lastBullpen, gamePlan, playerId, dates, pen, catching, track, step }: { catching?: (date: string) => CatchDay | null; kept?: ReadonlySet<string>; checkedIn?: boolean; hist?: Entry[] | null; hold?: Hold | null; track?: Track | null; step?: (date: string) => Step | null; pen?: (date: string) => string | null; dates?: Set<string> | null; feel: Feel; lastBullpen: string | null; gamePlan?: GamePlanDays | null; playerId: string }) {
+export function Cycle({ kept, checkedIn, hist, hold, feel, lastBullpen, gamePlan, playerId, dates, pen, catching, step }: { catching?: (date: string) => CatchDay | null; kept?: ReadonlySet<string>; checkedIn?: boolean; hist?: Entry[] | null; hold?: Hold | null; step?: (date: string) => Step | null; pen?: (date: string) => string | null; dates?: Set<string> | null; feel: Feel; lastBullpen: string | null; gamePlan?: GamePlanDays | null; playerId: string }) {
   const today = boiseDay();
   const fromCoach = daysFromGamePlan(gamePlan, today);
   const days = fromCoach ?? schedule(today, lastBullpen, undefined, undefined, dates);
@@ -419,7 +418,7 @@ export function Cycle({ kept, checkedIn, hist, hold, feel, lastBullpen, gamePlan
   const label = (d: string, i: number) => (i === 0 ? 'Today' : new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }));
   const stateOn = (d: string): ArmState => (hist ? armStateOn(hist, hold, today, d) : d === today ? stateFromFeel(feel) : stateFromFeel('good'));
   const arm = stateOn(sel.date);
-  const focused = dayPlan(arm, track, sel.role, step?.(sel.date) ?? null, sel.date, catching?.(sel.date));
+  const focused = dayPlan(arm, sel.role, step?.(sel.date) ?? null, sel.date, catching?.(sel.date));
   const plan = withPen(focused.plan, pen?.(sel.date) ?? null);
   const ticks = useTicks(playerId, days[0].role, pick === 0 ? plan.blocks.map((b) => b.title) : []);
   const doneN = ticks.done.length + (checkedIn ? 1 : 0);
@@ -449,7 +448,7 @@ export function Cycle({ kept, checkedIn, hist, hold, feel, lastBullpen, gamePlan
 const onRegular = (s: ArmState) => s.stage === 'full';
 
 /** One day of his plan: the sore arm plan when his arm comes first, otherwise the regular plan. */
-export function dayPlan(arm: ArmState, track: Pick<Track, 'main'> | null | undefined, role: Role, step: Step | null, date: string, c?: CatchDay | null): { plan: Plan; focus: FocusToday | null } {
+export function dayPlan(arm: ArmState, role: Role, step: Step | null, date: string, c?: CatchDay | null): { plan: Plan; focus: FocusToday | null } {
   const catching = c && role !== 'off' ? c : null;
   const first = sorePlan(arm, roleIn(role, catching));
   if (first) {
@@ -457,7 +456,7 @@ export function dayPlan(arm: ArmState, track: Pick<Track, 'main'> | null | undef
     const rest = arm.stage === 'light' && catching && !catching.on;
     return { plan: rest ? { ...first, headline: 'No throwing today.', blocks: first.blocks.filter((b) => b.title !== 'Throw' && b.title !== 'Warm up').map((b) => ({ ...b, title: 'Loosen up' })) } : first, focus: null };
   }
-  return catching ? { plan: catchPlan(role, catching), focus: null } : regularDay(planForRole('good', role), extrasOn(track), role, 'good', step, date);
+  return catching ? { plan: catchPlan(role, catching), focus: null } : regularDay(planForRole('good', role), role, 'good', step, date);
 }
 /** Before he is on the mound, a bullpen day is a catch day. */
 export const roleIn = (role: Role, c?: CatchDay | null): Role => (c && role === 'bullpen' ? 'prep' : role);
