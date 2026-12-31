@@ -7,15 +7,17 @@
 //   Pain, numbness, or anything that changes how he throws: stop at any number. The athletic trainer runs the arm;
 //   this only covers what does not use it, and an easy way back into throwing once he is cleared.
 // Plain date rules, no AI. It never clears anyone, and a missed bullpen is never made up.
-import { SCALE_WORDS } from './armScale';
+import { SCALE_WORDS, shown } from './armScale';
 import type { CheckIn, Concern } from '../types';
+import { sayLines, toBlocks, toSaved, type LevelKey, type Levels, type SavedLevel } from './planLevels';
 import { CATCH, EX, LIGHT_WARMUP, PAIN_PLAN, armLight, lightWarmup, feelFromCheckIn, mobility, AFTER, type Block, type Exercise, type Feel, type Plan } from '../plan/plans';
 import { addDays, planForRole, type Role } from '../plan/cycle';
 
 export const BANDS: Array<{ range: string; name: string; feels: string; today: string }> = [
   { range: '1 to 2', name: 'Regular plan', feels: SCALE_WORDS[2], today: 'Everything on the regular plan.' },
   { range: '3', name: 'Easy catch', feels: SCALE_WORDS[3], today: 'He still throws, 20 to 25 easy. If it was a bullpen day it turns into an arm care day: easy catch, one light arm set, stretches, legs and hips. The bullpen is not made up.' },
-  { range: '4 to 5', name: 'Recovery day', feels: SCALE_WORDS[4], today: 'No throwing and no bands. Easy bike and mobility. Then two easy throwing days before the regular plan is back.' },
+  { range: '4', name: 'Recovery day', feels: SCALE_WORDS[4], today: 'No throwing. Then two easy throwing days before the regular plan is back.' },
+  { range: '5', name: 'Athletic trainer', feels: SCALE_WORDS[5], today: 'No throwing, and he tells the athletic trainer. Give him his own plan below once you know what the trainer wants. Until then he gets this.' },
   { range: 'Pain', name: 'Stop', feels: 'Sharp, numb or tingling, or it changes how he throws.', today: 'Stop at any number and tell a coach. The athletic trainer sees him and runs the arm. We cover the rest of him.' },
 ];
 
@@ -24,7 +26,7 @@ export interface Hold { open: boolean; /** Boise date a coach last recorded that
 
 /** full/light/sore follow today's number. stop = pain today. around = waiting on the athletic trainer. back = easing into throwing again. */
 export type Stage = 'full' | 'light' | 'sore' | 'stop' | 'around' | 'back';
-export interface ArmState { stage: Stage; /** back only: which easy day this is. */ step: number; of: number; afterPain: boolean; /** 5 or more at two check-in days in a row. */ twice: boolean; /** 3 or more in this same place at two check-in days in a row. */ spot?: string }
+export interface ArmState { stage: Stage; /** back only: which easy day this is. */ step: number; of: number; afterPain: boolean; /** 5 or more at two check-in days in a row. */ twice: boolean; /** Today is a 5, not a 4. */ five?: boolean; /** 3 or more in this same place at two check-in days in a row. */ spot?: string }
 
 /** Easy throwing days before the full plan: two after a 5 or more, three after pain once cleared. Coaching judgment, not a tested number. */
 export const BACK_AFTER_SORE = 2;
@@ -50,7 +52,7 @@ export function armState(entries: readonly Entry[], hold: Hold | null | undefine
   const sore = (e: Entry | undefined) => (e?.scale ?? 0) >= 5;
   const prev = days.filter((e) => e.date < today).at(-1);
   const spot = n !== null && n >= 3 && (prev?.scale ?? 0) >= 3 ? now!.areas?.find((x) => prev!.areas?.includes(x)) : undefined;
-  if (n !== null && n >= 5) return { ...FULL, stage: 'sore', twice: sore(prev), ...(spot && { spot }) };
+  if (n !== null && n >= 5) return { ...FULL, stage: 'sore', twice: sore(prev), ...(shown(n) === 5 && { five: true }), ...(spot && { spot }) };
 
   // The last thing that took him off throwing, and the good check-in days since. Sundays are off, so they do not count.
   const lastSore = days.filter(sore).at(-1)?.date ?? null;
@@ -138,7 +140,18 @@ const NEXT_LIGHT: Plan['next'] = [
   ['4 or 5', 'No throwing. A recovery day.'],
 ];
 
-export function sorePlan(s: ArmState, role: Role): Plan | null {
+const REST_SAY = 'Sleep 8 hours, eat three real meals and drink water. That is most of the work today.';
+const FIVE_SAY = 'Tell the athletic trainer and your coach today. Your plan from here comes from what the trainer says.';
+
+/** Each number as the app ships it, in the form a coach edits. */
+export function builtIn(k: LevelKey): SavedLevel {
+  if (k === '3') return toSaved(planForRole('tired', 'prep'));
+  if (k === '3pen') return toSaved(armCareDay(undefined));
+  return { ...toSaved({ headline: '', say: k === '5' ? [FIVE_SAY, REST_SAY] : [REST_SAY], blocks: [BIKE, MOBILITY] }) };
+}
+
+/** His day while his arm comes first. `levels` is what the coaches have changed; anything they have not touched is the built-in plan. */
+export function sorePlan(s: ArmState, role: Role, levels: Levels = {}): Plan | null {
   if (s.stage === 'full') return null;
   if (s.stage === 'stop') return PAIN_PLAN;
   if (s.stage === 'around') return {
@@ -150,14 +163,19 @@ export function sorePlan(s: ArmState, role: Role): Plan | null {
     rest: true,
   };
   if (role === 'off') return { ...planForRole(feelOf(s), 'off'), next: s.stage === 'sore' ? NEXT_SORE : undefined };
+  const num: LevelKey = s.five ? '5' : '4';
+  const level = levels[num] ?? builtIn(num);
   if (s.stage === 'sore') return {
     headline: 'Recovery day. No throwing.',
-    say: s.twice ? ['Two days in a row at 4 or 5. See the athletic trainer before you throw again.'] : ['Sleep 8 hours, eat three real meals and drink water. That is most of the work today.'],
-    blocks: [BIKE, MOBILITY],
+    say: s.twice ? ['Two days in a row at 4 or 5. See the athletic trainer before you throw again.', ...(levels[num] ? sayLines(level) : [])] : sayLines(level),
+    blocks: toBlocks(num, level),
     nextTitle: 'Tomorrow, by your number',
     next: s.twice ? [['Next', 'Athletic trainer first. Then two easy throwing days, then your regular plan.']] : NEXT_SORE,
     rest: true,
   };
+  // The same sore spot twice in a row waits for the athletic trainer, so he gets the built-in day, never a coach's edited one.
+  const three = s.spot ? undefined : levels[role === 'bullpen' ? '3pen' : '3'];
+  if (s.stage === 'light' && three) return { headline: role === 'bullpen' ? armCareDay(undefined).headline : planForRole('tired', role).headline, say: sayLines(three), blocks: toBlocks(role === 'bullpen' ? '3pen' : '3', three), nextTitle: 'Tomorrow, by your number', next: NEXT_LIGHT };
   if (s.stage === 'light') return { ...(role === 'bullpen' ? armCareDay(s.spot) : { ...planForRole('tired', role), ...(s.spot && { say: [seeTrainer(s.spot)] }) }), nextTitle: 'Tomorrow, by your number', next: NEXT_LIGHT };
   const d = BACK_DAYS[s.step - 1];
   const after = s.of - s.step;

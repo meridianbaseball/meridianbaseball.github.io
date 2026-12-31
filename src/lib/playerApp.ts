@@ -175,8 +175,7 @@ export async function setPlayerTrack(sb: SupabaseClient, playerId: string, track
 }
 
 /** The athletic trainer's exercises for him, one per line. An empty list puts him back on the regular plan. */
-export async function setTrainerProgram(playerId: string, lines: string[], note: string): Promise<void> {
-  const sb = await ensureCoach();
+export async function setTrainerProgram(sb: SupabaseClient, playerId: string, lines: string[], note: string): Promise<void> {
   const program = lines.map((l) => l.trim()).filter(Boolean).slice(0, 20);
   must(await sb.from('players').update({ trainer_program: program, trainer_note: program.length ? note.trim() : '' }).eq('id', playerId));
 }

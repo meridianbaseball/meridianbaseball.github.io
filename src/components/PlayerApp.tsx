@@ -7,6 +7,7 @@ import {
   parentOkLine, setCoachNote,
 } from '../lib/playerApp';
 import { CoachNoteBox } from './CoachNote';
+import { OwnPlanEditor } from './OwnPlan';
 import type { Athlete } from '../types';
 
 /** Keeps players' check-ins, bullpens and focus points moving while the coach app is open. */
@@ -185,7 +186,7 @@ export function PlayerAppPanel({ athlete }: { athlete: Athlete }) {
             <button className="btn" disabled={busy} onClick={() => act(async () => { setLogin(await newPassword(remote.id)); setCopied(false); })}>New password</button>
           </div>
           <CoachNoteBox key={remote.id + (remote.coach_note_at ?? '')} note={remote.coach_note ?? ''} at={remote.coach_note_at} onSave={async (t) => { await setCoachNote(await ensureCoach(), remote.id, t); await load(); }} />
-          <TrainerProgram key={remote.id + remote.trainer_program.join('|')} remote={remote} busy={busy} onSave={(lines, note) => act(() => setTrainerProgram(remote.id, lines, note))} />
+          <OwnPlanEditor key={remote.id + remote.trainer_program.join('|')} lines={remote.trainer_program} note={remote.trainer_note} onSave={async (lines, note) => { await setTrainerProgram(await ensureCoach(), remote.id, lines, note); await load(); }} />
           {confirm === 'remove' ? (
             <div className="row">
               <span>Remove {displayName(athlete)}&rsquo;s login and everything on the server for him? This phone keeps its records.</span>
@@ -199,25 +200,5 @@ export function PlayerAppPanel({ athlete }: { athlete: Athlete }) {
       )}
       {error && <p className="error">{error}</p>}
     </section>
-  );
-}
-
-/** The athletic trainer's exercises for him. Shown on his phone in place of the regular arm care until cleared. */
-function TrainerProgram({ remote, busy, onSave }: { remote: RemotePlayer; busy: boolean; onSave: (lines: string[], note: string) => void }) {
-  const [text, setText] = useState(remote.trainer_program.join('\n'));
-  const [note, setNote] = useState(remote.trainer_note);
-  const active = remote.trainer_program.length > 0;
-  const changed = text !== remote.trainer_program.join('\n') || note !== remote.trainer_note;
-  return (
-    <div className={`private-box ${active ? 'trainer-on' : ''}`}>
-      <p className="label">Athletic trainer&rsquo;s program{active ? ': showing on his phone' : ''}</p>
-      <p className="hint">Only what the athletic trainer gave him, one exercise per line with sets and reps. It replaces his regular arm care until you clear it.</p>
-      <label>Exercises<textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} /></label>
-      <label>Note from the trainer<input value={note} onChange={(e) => setNote(e.target.value)} /></label>
-      <div className="row">
-        <button className="btn primary" disabled={busy || !changed || !text.trim()} onClick={() => onSave(text.split('\n'), note)}>Save</button>
-        {active && <button className="btn ghost" disabled={busy} onClick={() => onSave([], '')}>Trainer says he&rsquo;s done</button>}
-      </div>
-    </div>
   );
 }

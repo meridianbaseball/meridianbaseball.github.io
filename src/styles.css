@@ -827,3 +827,19 @@ details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pil
 .working-add { margin: 8px 0; }
 label.check { display: flex; align-items: center; gap: 10px; }
 label.check input { width: 22px; min-height: 22px; margin: 0; }
+
+/* The sore arm plan, one card per number, and its editor. */
+.level { padding: 0 14px; border-left: 5px solid #2e7d32; }
+.level.l1 { border-left-color: #ffcb05; } .level.l2 { border-left-color: #e07b1a; } .level.l3 { border-left-color: #d1541f; } .level.l4 { border-left-color: #b23a2e; }
+.level[open] { padding-bottom: 14px; }
+.level > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 14px 0; }
+.level > summary::-webkit-details-marker { display: none; }
+.level > summary .hint { display: block; margin: 0; }
+.level-num { font-weight: 800; font-size: 20px; min-width: 54px; }
+.level-edit fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 14px 0; min-width: 0; }
+.level-edit legend { font-weight: 800; padding: 0 6px; }
+.edit-items { list-style: none; margin: 8px 0; padding: 0; }
+.edit-items li { border-top: 1px solid var(--line); padding: 12px 0; }
+.edit-items details { margin: 6px 0; } .edit-items summary { cursor: pointer; min-height: 28px; }
+.own-plans { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 4px; }
+.own-plan > summary { cursor: pointer; min-height: 40px; }

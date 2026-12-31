@@ -1,7 +1,7 @@
 // Coach view: every coach signs in with his own login and sees the whole team's player logs, arm check-ins,
 // bullpens and what each pitcher is working on, from the server. The pitching coach's phone stays the place for charting and the roster.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { callAccounts, client, must, parentOkLine, setCoachNote, setPlayerTrack, usernameToEmail, type BullpenSummary, type RemoteCheckin, type RemotePlayer } from '../lib/playerApp';
+import { callAccounts, client, must, parentOkLine, setCoachNote, setPlayerTrack, setTrainerProgram, usernameToEmail, type BullpenSummary, type RemoteCheckin, type RemotePlayer } from '../lib/playerApp';
 import { logs, shift, throwLabel, throwingDays, type ArmCareLog, type ThrowLog } from '../lib/logs';
 import { boiseDay } from '../plan/PlanPage';
 import { Brand } from '../components/Brand';
@@ -9,6 +9,9 @@ import { FirstGame } from '../components/FirstGame';
 import { firstGame } from '../lib/schedule';
 import { CoachStaff } from '../components/CoachStaff';
 import { CoachNoteBox } from '../components/CoachNote';
+import { PlanGuide } from '../components/TrackPanel';
+import { SorePlanBoard } from '../components/PlanEditor';
+import { OwnPlanEditor } from '../components/OwnPlan';
 import { useTopOn } from '../components/common';
 import { SchedulePlanner } from '../components/SchedulePlanner';
 import { useScheduleStore } from '../lib/scheduleStore';
@@ -133,7 +136,7 @@ function CoachHome({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   const [team, setTeam] = useState<Team | null>(null);
   const [error, setError] = useState('');
   const [open, setOpen] = useState<string | null>(null);
-  const [tab, setTab] = useState<'team' | 'schedule' | 'staff'>('schedule');
+  const [tab, setTab] = useState<'team' | 'schedule' | 'plan' | 'staff'>('schedule');
   const sched = useScheduleStore(staffClient);
   useTopOn(tab, open);
   const load = useCallback(async () => {
@@ -145,7 +148,7 @@ function CoachHome({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   return (
     <>
       <header className="page-head">
-        <h1>{player ? `${player.first_name} ${player.last_name}` : tab === 'schedule' ? 'Schedule' : tab === 'staff' ? 'Coaches' : 'Pitchers'}</h1>
+        <h1>{player ? `${player.first_name} ${player.last_name}` : tab === 'schedule' ? 'Schedule' : tab === 'staff' ? 'Coaches' : tab === 'plan' ? 'The plan' : 'Pitchers'}</h1>
         {player ? <button className="btn ghost" onClick={() => setOpen(null)}>All pitchers</button> : <button className="btn ghost" onClick={onSignOut}>Sign out</button>}
       </header>
       {error && <p className="error">{error}</p>}
@@ -154,11 +157,13 @@ function CoachHome({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
       {team && player && <PlayerDetail p={player} team={team} today={today} onChange={load} />}
       {!player && tab === 'schedule' && <FirstGame game={firstGame(sched.events)} today={today} />}
       {!player && tab === 'schedule' && <SchedulePlanner store={sched} today={today} getClient={staffClient} />}
+      {!player && tab === 'plan' && <><SorePlanBoard getClient={staffClient} /><section className="panel" aria-label="Regular plan"><h2>Regular plan</h2><p className="hint">Every pitcher, unless his arm is sore.</p><PlanGuide /></section></>}
       {!player && tab === 'staff' && <Staff me={me} />}
       {!player && (
         <nav className="tabs" aria-label="Sections">
           <a href="#schedule" className={tab === 'schedule' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('schedule'); }}>Schedule</a>
           <a href="#team" className={tab === 'team' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('team'); }}>Pitchers</a>
+          <a href="#plan" className={tab === 'plan' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('plan'); }}>Plan</a>
           <a href="#staff" className={tab === 'staff' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('staff'); }}>Coaches</a>
         </nav>
       )}
@@ -238,7 +243,7 @@ function PlayerDetail({ p, team, today, onChange }: { p: RemotePlayer; team: Tea
       )}
       {!p.working_on && p.focus.length > 0 && <p><strong>Focus:</strong> {p.focus.join('; ')}</p>}
       {!p.staff && <section className="panel"><h2>Note to him</h2><CoachNoteBox key={p.id + (p.coach_note_at ?? '')} note={p.coach_note ?? ''} at={p.coach_note_at} onSave={async (t) => { await setCoachNote(sb(), p.id, t); await onChange(); }} /></section>}
-      {p.trainer_program.length > 0 && <div className="panel trainer"><h2>Athletic trainer&rsquo;s program</h2>{p.trainer_note && <p>{p.trainer_note}</p>}<ol>{p.trainer_program.map((x, i) => <li key={i}>{x}</li>)}</ol></div>}
+      {!p.staff && <section className="panel"><h2>Athletic trainer</h2><OwnPlanEditor key={p.id + p.trainer_program.join('|') + p.trainer_note} lines={p.trainer_program} note={p.trainer_note} onSave={async (l, n) => { await setTrainerProgram(sb(), p.id, l, n); await onChange(); }} /></section>}
 
       <section className="panel">
         <h2>Arm check-ins</h2>

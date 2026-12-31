@@ -33,7 +33,7 @@ export function StepList({ blocks, done, onTick, busy, checkedIn }: { checkedIn?
             {b.items.length === 0 ? <div className="step-text">{text}</div> : (
               <details className="step">
                 <summary className="step-text">{text}</summary>
-                {b.note && stepHint(b) !== b.note.replace(/\.$/, '') && <p className="hint">{b.note.replace(stepHint(b), '').replace(/^\.? /, '')}</p>}
+                {b.note && stepHint(b) !== b.note.replace(/\.$/, '') && <p className="hint">{b.note.replace(stepHint(b), '').replace(/^[.,]? /, '').replace(/^./, (c) => c.toUpperCase())}</p>}
                 <ExerciseItems items={b.items} />
               </details>
             )}
@@ -51,7 +51,7 @@ export function ExerciseItems({ items }: { items: Exercise[] }) {
       {items.map((x, i) => (
         <Fragment key={x.id}>
         {x.part && x.part !== items[i - 1]?.part && <li className="ex-part">{x.part}</li>}
-        {PLAIN.has(x.id) && !hasVideo(x.id) ? <li className="ex-item"><div className="ex-text"><strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}<p className="hint">{x.how}</p></div><SourceTag id={x.id} /></li> : <li className="ex-item">
+        {(PLAIN.has(x.id) || !x.how) && !hasVideo(x.id) ? <li className="ex-item"><div className="ex-text"><strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}{x.how && <p className="hint">{x.how}</p>}</div><SourceTag id={x.id} /></li> : <li className="ex-item">
           <details className="ex-text">
             <summary>{hasVideo(x.id) ? <span className="ex-play" aria-hidden="true">&#9654;</span> : <ExerciseFigure id={x.id} size={56} />}<strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}<span className="why">{x.why}</span><VideoMark id={x.id} /></summary>
             <p className="hint">{x.how}</p>
