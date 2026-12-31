@@ -99,12 +99,18 @@ export const lightWarmup = [...moveWarmup, ...bandSeries.map((x) => ({ ...x, par
 /** The whole warm-up, before every throwing day. Only a normal arm gets the ball option. */
 export const armWarmup = [...lightWarmup.map((x) => (x.id === 'reverseThrow' ? { ...x, alt: 'reverseThrowBall' } : x)), EX.squeezeCarry];
 export const WARMUP: Block = { title: 'Warm up', note: 'About 12 minutes. Light bands, one set. You should feel warm, not tired.', items: armWarmup };
-/** After every throwing day: one stretch. */
+/** The stretch alone: a tired arm, one just back from being sore, and after a start. */
 export const AFTER: Block = { title: 'After you throw', note: 'About 5 minutes.', items: [EX.sleeperStretch] };
-/** Twice a week, never the day of or the day before hard throwing, the arm strength moves come before the stretch. */
+/** Full sets twice a week, never the day of or the day before hard throwing. */
 export const armStrength = [EX.sideLyingEr, EX.proneYT, EX.turnOverCurls, EX.hammerTurns, EX.wristCurls];
 export const AFTER_STRONG: Block = { title: AFTER.title, note: 'About 18 minutes. Arm strength, then stretch. When all 3 sets reach 15 clean reps, go up a little. 2 sets once games start. Hold the ball for these, never throw it.', items: [...armStrength, EX.sleeperStretch] };
-export const hasArmStrength = (b: Block) => b.items.some((x) => x.id === armStrength[0].id);
+/** Every other throwing day with a normal arm: one light set of each move, then the stretch (RJ, Dec 31: arm work every day).
+ * One easy set keeps it daily without a hard session around bullpens. The squeeze stays on the full days. Doses are Claude's draft. */
+export const armLight: Exercise[] = armStrength.map((x) => ({ ...x, dose: x.id === 'proneYT' ? '1 x 10 each, light' : x.id === 'hammerTurns' ? '1 x 10 each way, light' : '1 x 10, light',
+  ...(x.id === 'wristCurls' ? { name: 'Fingertip curls', how: x.how.replace(/ After your last set.*$/, '') } : {}) }));
+export const AFTER_LIGHT: Block = { title: AFTER.title, note: 'About 12 minutes. One light set of each, then stretch. Go lighter than your full days and stop well before you get tired. Hold the ball for these, never throw it.', items: [...armLight, EX.sleeperStretch] };
+/** Full sets, not the light daily one. */
+export const hasArmStrength = (b: Block) => b.items.some((x) => x.id === armStrength[0].id && x.dose === armStrength[0].dose);
 
 export interface Block { title: string; note?: string; items: Exercise[] }
 export interface Plan {
@@ -149,15 +155,15 @@ const OFF: Plan = { headline: 'Day off. No throwing.', say: [], blocks: [] };
 /** The whole program: warm up, throw, after you throw. Six days a week, nothing on Sunday. */
 export const PLANS_BY_FEEL: Record<Exclude<Feel, 'pain'>, Record<DayKind, Plan>> = {
   good: {
-    throw: { headline: 'Hard throwing day.', say: [], blocks: [HARD_WARMUP, { title: 'Throw', note: 'Throw what your coach planned for today.', items: [EX.catchPlay, EX.pen] }, AFTER] },
-    lift: { headline: 'Catch day, plus arm strength.', say: [], blocks: [WARMUP, CATCH, AFTER_STRONG] },
+    throw: { headline: 'Hard throwing day.', say: [], blocks: [HARD_WARMUP, { title: 'Throw', note: 'Throw what your coach planned for today.', items: [EX.catchPlay, EX.pen] }, AFTER_LIGHT] },
+    lift: { headline: 'Catch day, plus full arm strength.', say: [], blocks: [WARMUP, CATCH, AFTER_STRONG] },
     off: OFF,
   },
   tired: { throw: TIRED, lift: TIRED, off: OFF },
   sore: { throw: SORE, lift: SORE, off: { ...OFF, headline: 'Day off. Rest the arm.', say: [soreTwice] } },
 };
 /** The day before hard throwing, and any other easy day. */
-export const EASY_DAY: Plan = { headline: 'Catch day.', say: [], blocks: [WARMUP, CATCH, AFTER] };
+export const EASY_DAY: Plan = { headline: 'Catch day.', say: [], blocks: [WARMUP, CATCH, AFTER_LIGHT] };
 
 /** Pain overrides the day: there is no workout to pick. */
 export function planFor(feel: Feel, day: DayKind | null): Plan | null {

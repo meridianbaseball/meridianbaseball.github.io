@@ -358,7 +358,7 @@ export const STEPS: Record<TrackId, Array<[string, string]>> = {
   ],
   arm: [
     ['Take the stress down', 'Lighter, smoother throws and no radar while the arm settles. Any pain goes to the athletic trainer.'],
-    ['Build the arm', 'Shoulder and forearm strength twice a week, slow and clean.'],
+    ['Build the arm', 'Full shoulder and forearm sets twice a week, one light set on the other throwing days, slow and clean.'],
     ['Recover on purpose', '8 hours of sleep, real meals and water, every day.'],
   ],
 };
