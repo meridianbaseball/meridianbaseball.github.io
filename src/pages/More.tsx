@@ -2,7 +2,7 @@ import { navigate } from '../components/common';
 
 // Everything that is not used every day, one tap away from the bottom bar.
 const ITEMS: Array<[string, string, string]> = [
-  ['/schedule', 'Schedule', 'Every coach plans it together: what is allowed, practices, games and days out'],
+  ['/schedule', 'Schedule', 'Games, team practice, pitchers and groups, all in one place for coaches and players'],
   ['/coaches', 'Coaches', 'Add a coach, send a sign-in link, rename or remove'],
   ['/practice', 'Practice', 'Arm check-ins, holds, this practice\'s pitch limit and effort, paper and helper cards'],
   ['/practice/messages', 'Player messages', 'Drafts to send through GameChanger'],

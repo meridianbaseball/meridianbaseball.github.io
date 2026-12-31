@@ -632,6 +632,15 @@ button.sched-tap { cursor: pointer; }
 .staff-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.08); }
 .add-coach { align-items: flex-end; }
 
+.add-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 14px; }
+.add-row .btn { padding: 10px 4px; font-size: 15px; }
+.day-time { display: block; font-size: 15px; }
+.names .chip small { opacity: 0.75; }
+.group-list { list-style: none; margin: 0 0 8px; padding: 0; }
+.group-list li { display: flex; flex-direction: column; padding: 8px 0; border-top: 1px solid var(--line); }
+.planner .event-form .toggle input, .planner .stack .toggle input { width: 20px; height: 20px; -webkit-appearance: auto; appearance: auto; padding: 0; margin: 0 8px 0 0; }
+.turns li:has(form) { display: block; }
+
 /* Pitcher page */
 .pitcher-head { align-items: center; gap: 14px; margin: 4px 0 12px; }
 .pitcher-head h1 { margin: 0; }

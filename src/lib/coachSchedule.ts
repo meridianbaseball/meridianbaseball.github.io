@@ -32,9 +32,9 @@ export function throwDates(events: readonly SchedEvent[]): Set<string> | null {
   return d.size ? d : null;
 }
 
-/** His two-player turns with a coach, by date. */
+/** The groups a coach put him in, by date. */
 export function turnsFor(events: readonly SchedEvent[], name: string): Map<string, SchedEvent> {
   const m = new Map<string, SchedEvent>();
-  for (const e of events) if (e.kind === 'lesson' && (e.players ?? []).includes(name)) m.set(e.date, e);
+  for (const e of events) if ((e.players ?? []).includes(name)) m.set(e.date, e);
   return m;
 }
