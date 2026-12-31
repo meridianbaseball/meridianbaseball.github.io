@@ -262,3 +262,19 @@ export interface TestDay {
   note: string;
   updatedAt: string;
 }
+
+/** One arm strength test: pounds on a hanging scale (rotating back and forward) and a grip gauge. A health record: coach only,
+ * never on a player's phone, in rankings or on the depth chart. Body weight comes from Test day, so it is entered once. */
+export interface ArmTest {
+  id: string; // `${athleteId}:${date}`
+  athleteId: string;
+  date: string; // Boise calendar date
+  back: Array<number | null>; // throwing arm, up to 3 pulls each, pounds, measured
+  forward: Array<number | null>;
+  grip: Array<number | null>;
+  otherBack: Array<number | null>; // other arm
+  otherForward: Array<number | null>;
+  otherGrip: Array<number | null>;
+  note: string;
+  updatedAt: string;
+}

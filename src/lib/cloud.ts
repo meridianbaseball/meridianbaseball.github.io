@@ -8,7 +8,7 @@ import type { LabDB } from '../db';
 import type { Athlete } from '../types';
 
 /** Every table on the phone that is saved, by its name on the server. */
-export const KINDS = ['athletes', 'memory', 'reviews', 'confusions', 'retention', 'intakes', 'health', 'plans', 'checkins', 'concerns', 'sessions', 'pitches', 'otherThrows', 'depth', 'tests', 'schedule', 'away'] as const;
+export const KINDS = ['athletes', 'memory', 'reviews', 'confusions', 'retention', 'intakes', 'health', 'plans', 'checkins', 'concerns', 'sessions', 'pitches', 'otherThrows', 'depth', 'tests', 'schedule', 'away', 'armTests'] as const;
 export type Kind = (typeof KINDS)[number];
 /** Settings kept outside the database that travel too. The team key keeps helper sync on the same team. */
 export const SETTING_KEYS = ['velo-standards', 'practice.settings', 'roster-order', 'depth-view', 'testDay.ballLb', 'schedule.settings', 'sync.teamKey'];
