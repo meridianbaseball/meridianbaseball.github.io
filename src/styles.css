@@ -797,4 +797,16 @@ details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pil
 .arm-other summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 700; color: var(--accent); }
 .arm-other summary::after { content: '\203A'; margin-left: 8px; font-size: 20px; } .arm-other[open] summary::after { transform: rotate(90deg); }
 
-.extra summary { cursor: pointer; min-height: 32px; }
+
+/* Why each exercise matters, and the lift cards */
+.why { display: block; color: var(--fg); font-size: .92rem; font-weight: 400; margin: 0; }
+.lift h3 { margin: 0 0 2px; }
+.lift-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 8px; }
+.lift-nums dt { color: var(--muted); font-size: .8rem; }
+.lift-nums dd { margin: 0; font-size: 1.5rem; font-weight: 700; }
+.lift-nums dd span { font-size: .85rem; font-weight: 400; color: var(--muted); }
+.lift-bar { position: relative; height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
+.lift-fill { height: 100%; background: var(--maize); }
+.lift-bar i { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--card); }
+.lift-log { margin: 8px 0; }
+.lift-log summary { cursor: pointer; min-height: 32px; }

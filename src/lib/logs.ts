@@ -1,6 +1,7 @@
 // Players' own logs and drills on the server: throwing, arm care done, assigned drills and what he records for them.
 // The same calls serve the player's phone (his own rows) and the coach view (the team's rows); row-level security decides.
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { LiftId, LiftLog } from './lifts';
 import { must } from './playerApp';
 
 export type ThrowKind = 'catch' | 'long_toss' | 'flat' | 'bullpen' | 'game' | 'other';
@@ -55,6 +56,16 @@ export function logs(sb: SupabaseClient) {
     },
     async logDrill(l: { drill_id: string; player_id: string; day: string; value: number | null; note: string }): Promise<void> {
       must(await sb.from('drill_logs').insert(l));
+    },
+    async lifts(playerIds: string[]): Promise<LiftLog[]> {
+      if (!playerIds.length) return [];
+      return must(await sb.from('player_lifts').select('*').in('player_id', playerIds).order('day')) as LiftLog[];
+    },
+    async addLift(l: { player_id: string; day: string; lift: LiftId; weight_lb: number; reps: number }): Promise<void> {
+      must(await sb.from('player_lifts').insert(l));
+    },
+    async removeLift(id: string): Promise<void> {
+      must(await sb.from('player_lifts').delete().eq('id', id));
     },
     async removeDrillLog(id: string): Promise<void> {
       must(await sb.from('drill_logs').delete().eq('id', id));

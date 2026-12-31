@@ -18,7 +18,7 @@ export const HOW: Record<'size' | 'jumpIn' | 'medball' | 'strideMph', { title: s
       'Same time of day each test day, shoes off.',
       'Height: back and heels against a wall, flat object on top of the head, mark it, tape from the floor. Nearest half inch.',
       'Weight: the same scale every time. Nearest pound.',
-      'Coaches only. Never shown to players and never a goal.',
+      'Only coaches see the number. His app uses it to work out his lift goals. Never a weight goal.',
     ],
   },
   jumpIn: {

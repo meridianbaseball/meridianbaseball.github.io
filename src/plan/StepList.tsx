@@ -6,7 +6,7 @@ import { VideoMark, WatchVideo } from './videos';
 /** "About 20 minutes" from the step's note, or how many exercises it has. */
 export function stepHint(b: Block): string {
   // Throwing steps say how much, not how many drills are inside.
-  if (/^(Throwing|Easy bullpen|Easy catch|Catch play)$/.test(b.title) && b.note && !b.note.startsWith('About')) return b.note.replace(/ (If anything|Throw what|The hard).*$/, '');
+  if (b.title === 'Throw' && b.note && !b.note.startsWith('About')) return b.note.replace(/ (If anything|Throw what|The hard).*$/, '');
   const time = /^About (?:\d+)(?: to \d+)? minutes/.exec(b.note ?? '')?.[0];
   return time ?? (b.items.length ? `${b.items.length} exercise${b.items.length === 1 ? '' : 's'}` : b.note ?? '');
 }
@@ -29,7 +29,7 @@ export function StepList({ blocks, done, onTick, busy, checkedIn }: { checkedIn?
             {b.items.length === 0 ? <div className="step-text">{text}</div> : (
               <details className="step">
                 <summary className="step-text">{text}</summary>
-                {b.note && stepHint(b) !== b.note.replace(/\.$/, '') && <p className="hint">{b.note}</p>}
+                {b.note && stepHint(b) !== b.note.replace(/\.$/, '') && <p className="hint">{b.note.replace(`${stepHint(b)}. `, '')}</p>}
                 <ExerciseItems items={b.items} />
               </details>
             )}
@@ -47,7 +47,7 @@ export function ExerciseItems({ items }: { items: Exercise[] }) {
         <li key={x.id} className="ex-item">
           <ExerciseFigure id={x.id} size={56} />
           <details className="ex-text">
-            <summary><strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}<VideoMark id={x.id} /></summary>
+            <summary><strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}<span className="why">{x.why}</span><VideoMark id={x.id} /></summary>
             <p className="hint">{x.how}</p>
             <WatchVideo id={x.id} />
           </details>

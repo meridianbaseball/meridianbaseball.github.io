@@ -7,7 +7,7 @@ import { boiseDate } from '../src/lib/bullpen';
 import { pitcherProgress, saveStandards } from '../src/lib/progress';
 import { ramp } from '../src/lib/ramp';
 import { seedFictional } from '../src/lib/seed';
-import { STEPS, TRACKS, armFirstDays, armReason, catchAdded, dayLine, dayWord, gaugesFor, leadFor, pickTrack, secondAllowed, staffTarget, suggestTrack, weekCounts, withTrack } from '../src/lib/track';
+import { STEPS, TRACKS, armFirstDays, armReason, dayLine, dayWord, gaugesFor, leadFor, pickTrack, secondAllowed, staffTarget, suggestTrack, weekCounts, withTrack } from '../src/lib/track';
 import { planForRole, type Role } from '../src/plan/cycle';
 import type { CheckIn, PitchRecord, PitchSession } from '../src/types';
 
@@ -78,9 +78,10 @@ describe('the road while arm health comes first', () => {
 describe('what a day looks like', () => {
   const roles: Role[] = ['bullpen', 'strength', 'recover', 'prep', 'off'];
   it('gives full effort only once the road is at 100%', () => {
-    expect(dayLine('velo', 'bullpen', { pct: 95, week: 7 })).not.toMatch(/radar on/);
+    expect(dayLine('velo', 'bullpen', { pct: 85, week: 5 }, '2027-02-03')).not.toMatch(/radar on/);
+    expect(dayLine('velo', 'bullpen', { pct: 95, week: 7 }, '2027-02-20')).not.toMatch(/radar on/);
     expect(dayLine('velo', 'bullpen', null)).not.toMatch(/radar on/);
-    expect(dayLine('velo', 'bullpen', { pct: 100, week: 8 })).toMatch(/count in your pitch total/);
+    expect(dayLine('velo', 'bullpen', { pct: 100, week: 8 })).toMatch(/radar on/);
     expect(dayLine('arsenal', 'bullpen', { pct: 80, week: 1 })).not.toMatch(/three/);
   });
   const D = '2027-02-08';
@@ -97,18 +98,16 @@ describe('what a day looks like', () => {
     expect(types('command')).toEqual([1, 3, 2, 1, 6, 6, 2]);
     expect(types('arm')).toEqual([0, 4, 2, 1, 6, 6, 2]);
   });
-  it('throwing days build from 4 to 6 with the road, and none are added before it starts', () => {
-    expect([0, 2, 4].map((week) => weekCounts({ main: 'velo', second: null }, { pct: 85, week }).throwing)).toEqual([4, 5, 6]);
-    expect(catchAdded('strength', null)).toBe(false);
+  it('throws six days a week from the first step', () => {
+    for (const week of [0, 2, 4]) expect(weekCounts({ main: 'velo', second: null }, { pct: 85, week }).throwing).toBe(6);
   });
-  it('no lifting on a bullpen or game day, or the day before one', () => {
-    for (const r of ['prep', 'bullpen'] as const) for (const d of ['2027-02-10', '2027-03-10']) expect(withTrack(planForRole('good', r), { main: 'velo', second: null }, r, 'good', null, d).plan.blocks.map((b) => b.title)).not.toContain('Lift');
-  });
-  it('calls it a velocity day only at 100%', () => {
+  it('the strip names the kind of throwing', () => {
     expect(dayWord({ main: 'velo' }, 'bullpen', '2027-01-09', { pct: 80, week: 1 })).toBe('Bullpen');
-    expect(dayWord({ main: 'velo' }, 'bullpen', '2027-02-24', { pct: 100, week: 8 })).toBe('Velo');
+    expect(dayWord({ main: 'velo' }, 'bullpen', '2027-02-13', { pct: 90, week: 6 })).toBe('Velo');
+    expect(dayWord({ main: 'velo' }, 'bullpen', '2027-02-20', { pct: 95, week: 7 })).toBe('Velo');
+    expect(dayWord(null, 'bullpen', '2027-02-24', { pct: 100, week: 8 })).toBe('Velo');
     expect(dayWord({ main: 'arm' }, 'bullpen', '2027-02-27', { pct: 100, week: 8 })).toBe('Bullpen');
-    expect(dayWord(null, 'strength', D, null)).toBe('Lift');
+    expect(dayWord(null, 'strength', D, null)).toBe('Catch');
   });
   it('a second focus gets its own day', () => {
     expect(leadFor({ main: 'velo', second: 'command' }, 'prep')).toBe('command');

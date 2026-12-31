@@ -35,23 +35,10 @@ describe('bullpen to bullpen', () => {
     expect(schedule('2026-12-29', null)[0].role).toBe(schedule('2026-12-28', null)[1].role);
   });
 
-  it('asks for five things at most, nothing on Sunday, and folds the rest away as optional', () => {
-    for (const f of ['good', 'tired', 'sore'] as const) {
-      expect(planForRole(f, 'off').blocks).toEqual([]);
-      for (const r of ['bullpen', 'recover', 'strength', 'prep'] as const) expect(planForRole(f, r).blocks.length).toBeLessThanOrEqual(4);
-    }
+  it('is the same three steps six days a week, and nothing on Sunday', () => {
+    for (const r of ['bullpen', 'recover', 'strength', 'prep'] as const) expect(planForRole('good', r).blocks.map((b) => b.title)).toEqual(['Warm up', 'Throw', 'After you throw']);
+    for (const f of ['good', 'tired', 'sore'] as const) expect(planForRole(f, 'off').blocks).toEqual([]);
     expect(planForRole('good', 'off').headline).toMatch(/Day off\. No throwing/);
-    expect(planForRole('good', 'prep').extra?.length).toBeGreaterThan(0);
-    const sore = (planForRole('sore', 'off').extra ?? []).map((x) => x.id);
-    expect(sore).not.toContain('sidePlank');
-    expect(sore).not.toContain('birdDog');
-  });
-
-  it('throwing drills only on a Good day', () => {
-    const items = (f: 'good' | 'tired' | 'sore', r: 'prep' | 'bullpen') => planForRole(f, r).blocks.flatMap((b) => b.items);
-    expect(items('good', 'prep').some((x) => x.drill)).toBe(true);
-    expect(items('good', 'bullpen').some((x) => x.drill)).toBe(true);
-    for (const f of ['tired', 'sore'] as const) for (const r of ['prep', 'bullpen'] as const) expect(items(f, r).some((x) => x.drill)).toBe(false);
   });
 
   it('a higher check-in number gets a lighter version of the same day, and pain stops every day', () => {
@@ -67,9 +54,9 @@ describe('bullpen to bullpen', () => {
     const at = (id: string) => ids.indexOf(id);
     for (const b of bandSeries) expect(ids).toContain(b.id);
     expect(at('dynamic')).toBeLessThan(at(bandSeries[0].id));
-    expect(at('sleeperStretch')).toBeGreaterThan(at('rocker'));
+    expect(at('sleeperStretch')).toBeGreaterThan(at('penCommand'));
     expect(at(bandSeries[bandSeries.length - 1].id)).toBeLessThan(at('catchPlay'));
-    expect(at('catchPlay')).toBeLessThan(at('rocker'));
+    expect(at('catchPlay')).toBeLessThan(at('penCommand'));
   });
 
   // The lightest weighted ball is allowed only as a hand weight for shoulder raises, never in a throw.
@@ -124,12 +111,12 @@ describe('winter break', () => {
   });
 });
 
-describe('lift day', () => {
-  it('is five moves with the gear the team has, then four for the arm', () => {
-    const p = planForRole('good', 'strength');
-    expect(p.blocks.map((b) => b.title)).toEqual(['Warm-up', 'Lift', 'Arm strength', 'Stretch']);
-    expect(p.blocks[1].items.map((x) => x.id)).toEqual(['medballRotation', 'splitSquat', 'singleLegRdl', 'pushUps', 'oneArmRow']);
-    expect(p.blocks[2].items).toHaveLength(4);
-    expect(JSON.stringify(p)).not.toMatch(/trap bar|barbell|chin-up/i);
+describe('arm strength days', () => {
+  it('four moves then the stretch, on Monday and Thursday, and no weight room lifts in the day', () => {
+    const week = schedule('2027-01-17', '2027-01-16').map((d) => [d.date, planForRole('good', d.role)] as const);
+    const strong = week.filter(([, p]) => p.blocks.some((b) => b.items.some((x) => x.id === 'sideLyingEr')));
+    expect(strong.map(([d]) => d)).toEqual(['2027-01-18', '2027-01-21']);
+    expect(strong[0][1].blocks[2].items.map((x) => x.id)).toEqual(['sideLyingEr', 'proneYT', 'hammerTurns', 'wristCurls', 'sleeperStretch']);
+    expect(JSON.stringify(week)).not.toMatch(/squat|hex bar|bench press/i);
   });
 });

@@ -1,13 +1,13 @@
 // One main focus per pitcher, plus at most one second focus. Plain rules, no AI and no score.
 // The app only suggests, from records it already has. Nothing changes for a pitcher until a coach picks it.
 // Order (coaching judgment, not a tested rule): arm health, then velocity, then command, then arsenal.
-// A focus also sets his week: velocity, skill, recovery and off days, with lifting and conditioning on four of them.
-// All of it is fixed content. Light catch days are added one at a time as he climbs the road to the season, and
+// A focus also sets his week: velocity, skill, recovery and off days, with arm strength on two of them.
+// All of it is fixed content. He plays catch six days a week (RJ, Dec 30), easy on four of them, and
 // full effort waits for the road. Pulldowns and max long toss are RJ's pick (Dec 30) for one velocity day a week, late in the road;
 // weighted balls are not here.
 import type { LabDB } from '../db';
 import type { Athlete, CheckIn, Concern, Track, TrackId } from '../types';
-import { EX, STRENGTH_TITLE, type Block, type Exercise, type Feel, type Plan } from '../plan/plans';
+import { EX, hasArmStrength, type Block, type Exercise, type Feel, type Plan } from '../plan/plans';
 import { FIRST_PRACTICE, ROLE_SHORT, planForRole, type Role } from '../plan/cycle';
 import { shown } from './armScale';
 import { armHealth, median } from './armHealth';
@@ -135,20 +135,25 @@ export function leadFor(t: Pick<Track, 'main' | 'second'>, role: Role): TrackId 
 /** The step of Road to the season he is on that day: percent effort and week. Null when unknown. */
 export interface Step { pct: number; week: number }
 
-const LIFT = 'Lift as planned. Your throwing focus is back next time you throw.';
-
-export function dayLine(id: TrackId, role: Role, step: Step | null): string | null {
+export function dayLine(id: TrackId, role: Role, step: Step | null, date = ''): string | null {
   if (role === 'off') return null;
   if (id === 'arm') return { bullpen: 'Smooth and easy. No radar and no full-effort throws.', strength: 'Arm strength is the main job today. Slow and clean.', recover: 'Arm strength is the main job today. Slow and clean.', prep: 'Full warm-up, then throw easy.' }[role];
-  if (id === 'velo') {
-    if (role === 'bullpen') return step && step.pct >= 100 ? 'Last 5 fastballs at full effort, radar on. They count in your pitch total.' : 'Stay at this week\u2019s effort. The lifting builds your speed now. Full effort comes later.';
-    return { strength: 'Your biggest day. Throw the med ball as hard as you can, then lift.', recover: LIFT, prep: 'Stay fresh. Nothing hard before your bullpen.' }[role];
-  }
-  if (id === 'command') return { bullpen: 'Find the glove early. Keep your eyes on it until the ball is gone.', strength: LIFT, recover: LIFT, prep: 'Pick a target on every throw, even the easy ones.' }[role];
-  return {
-    bullpen: step && step.week >= 3 ? 'Mix your pitches. Never the same one three times in a row, same arm speed on all of them.' : 'After your first 5 fastballs, switch between fastball and changeup. Same arm speed.',
-    strength: LIFT, recover: LIFT, prep: 'Same arm speed on your changeup as your fastball.',
-  }[role];
+  if (id === 'velo') return role === 'bullpen' ? (fullEffort(step, date) === 'all' ? 'Fastballs at full effort today, radar on.' : fullEffort(step, date) ? 'Last 5 fastballs at full effort today, radar on.' : 'Stay at this week\u2019s effort. Full effort comes later.') : 'Easy catch. Save your arm for your next hard day.';
+  if (id === 'command') return role === 'bullpen' ? 'Find the glove early. Keep your eyes on it until the ball is gone.' : 'Pick a target on every throw, even the easy ones.';
+  return role === 'bullpen' ? 'Same arm speed on every pitch.' : 'Same arm speed on your changeup as your fastball.';
+}
+
+/** Full effort off the mound: the last 5 fastballs at 90% and the whole bullpen at 95%, Wednesdays only, then any hard day at 100%. */
+export function fullEffort(step: Step | null, date: string): 'last5' | 'all' | null {
+  if (!step) return null;
+  if (step.pct >= 100) return 'all';
+  if (step.pct < 90 || !date || weekday(date) >= 4) return null;
+  return step.pct >= 95 ? 'all' : 'last5';
+}
+/** Which pitches he throws at each step of the road (0 is the week of Jan 2). */
+export function pitchMix(step: Step | null): string {
+  if (!step || step.week < 3) return 'Fastball and changeup only.';
+  return step.week < 7 ? 'Fastball and changeup, then about 5 easy breaking balls.' : 'All your pitches.';
 }
 
 export type DayType = 'velo' | 'skill' | 'recovery' | 'off';
@@ -168,10 +173,6 @@ export function dayType(t: Pick<Track, 'main'>, role: Role, date: string): DayTy
   return t.main === 'velo' || weekday(date) >= 4 ? 'velo' : 'skill';
 }
 
-/** Throwing days build one at a time with the road: 4 a week to start, 5 from step 3, 6 from step 5. Never before Jan 2. */
-export function catchAdded(role: Role, step: Step | null): boolean {
-  return !!step && ((role === 'strength' && step.week >= 2) || (role === 'recover' && step.week >= 4));
-}
 /** Full-effort work on a Saturday velocity day: long toss from 90%, and pulldowns from 95% when velocity is his focus.
  * One kind a day, in place of a hard bullpen, never added to it. Once official practice starts, games are the velocity
  * days and neither shows up. */
@@ -179,58 +180,63 @@ export function intentWork(t: Pick<Track, 'main'>, role: Role, date: string, ste
   if (role !== 'bullpen' || !step || step.pct < 90 || weekday(date) < 4 || date >= FIRST_PRACTICE || dayType(t, role, date) !== 'velo') return null;
   return t.main === 'velo' && step.pct >= 95 ? 'pulldowns' : 'longToss';
 }
-/** One word for the week strip. A velocity day says so only once the road is at 100%; until then it is a bullpen. */
-export function dayWord(t: Pick<Track, 'main'> | null | undefined, role: Role, date: string, step: Step | null): string {
-  if (!t || role === 'off') return ROLE_SHORT[role];
-  if (role === 'bullpen') return dayType(t, role, date) === 'velo' && ((!!step && step.pct >= 100) || intentWork(t, role, date, step)) ? 'Velo' : 'Bullpen';
-  if (role === 'strength' || role === 'recover') return 'Lift';
-  return dayType(t, role, date) === 'skill' ? 'Skill' : 'Easy';
+/** No focus picked yet: he works on hitting his spots, the safest default. */
+const NO_FOCUS = { main: 'command' as TrackId, second: null };
+/** One word for the week strip. Velo = full effort that day: long toss, pulldowns or the whole bullpen. */
+export function dayWord(track: Pick<Track, 'main'> | null | undefined, role: Role, date: string, step: Step | null): string {
+  if (role !== 'bullpen') return ROLE_SHORT[role];
+  const t = track ?? NO_FOCUS;
+  const hard = intentWork(t, role, date, step);
+  return hard || (t.main !== 'arm' && fullEffort(step, date) === 'all') ? 'Velo' : ROLE_SHORT.bullpen;
 }
-const CATCH = { ...EX.easyCatch, how: 'Short and relaxed. Give yourself a target on every throw. Only as far as you can throw without strain.' };
-
 // ---------------------------------------------------------------------------
 // The exercises. Sets, reps, drills and arm care below are Claude's draft for the strength coach, the athletic trainer and RJ.
 
-/** One catch-play drill a day, five throws inside the catch play he already does. The focus picks which one. */
-export function drillFor(lead: TrackId, easy: boolean, step: Step | null): Exercise {
-  if (lead === 'velo') return easy ? EX.pivotPickoff : { ...EX.walkingWindup, dose: '5 throws' };
-  if (lead === 'command') return easy ? EX.oneEye : EX.movingTarget;
-  if (lead === 'arsenal') return !easy && step && step.week >= 3 ? EX.mixedGrips : EX.changeupCatch;
+/** One catch-play drill on a catch day, five throws inside the catch he already plays. The focus picks which one. */
+export function drillFor(lead: TrackId): Exercise {
+  if (lead === 'velo') return EX.pivotPickoff;
+  if (lead === 'command') return EX.movingTarget;
+  if (lead === 'arsenal') return EX.changeupCatch;
   return { ...EX.rocker, dose: '5 throws' };
 }
+/** Easy catch, building a little as he climbs the road. Smallest the day after hard throwing. Claude's draft counts. */
+export function catchFor(role: Role, step: Step | null): Exercise {
+  const w = step?.week ?? 0;
+  const n = role === 'recover' ? '20 to 25' : role === 'prep' ? '25 to 30' : w < 2 ? '25 to 30' : w < 4 ? '30 to 40' : '40 to 50';
+  return { ...EX.easyCatch, dose: `${n} throws`, how: 'Short and relaxed. Give yourself a target on every throw. Only as far as you can throw without strain.' };
+}
 
-/** How he throws the bullpen the road already gives him. Full effort only at 100%. */
-function penFor(lead: TrackId, step: Step | null): Exercise {
-  if (lead === 'command') return EX.penCommand;
-  if (lead === 'arm') return EX.penArm;
-  if (lead === 'arsenal') return step && step.week >= 3 ? EX.penArsenal : { ...EX.penArsenal, how: 'Fastball and changeup only for now. First half: feel, any strike is good. Second half: call the pitch and the spot, then hit it.' };
-  return step && step.pct >= 100 ? { ...EX.penVelo, how: 'Mostly fastballs, then your changeup. Save full effort for the last 5 fastballs, radar on.' } : { ...EX.penVelo, how: 'Mostly fastballs, then your changeup. Stay at this week\u2019s effort the whole way.' };
+/** How he throws the bullpen the road already gives him: his focus, which pitches, and how hard. */
+function penFor(lead: TrackId, step: Step | null, date: string): Exercise {
+  if (lead === 'arm') return { ...EX.penArm, how: `${pitchMix(step)} ${EX.penArm.how}` };
+  const x = lead === 'command' ? EX.penCommand : lead === 'arsenal' ? EX.penArsenal : EX.penVelo;
+  const full = fullEffort(step, date);
+  const effort = full === 'all' ? 'Full effort today, radar on.' : full === 'last5' ? 'Last 5 fastballs at full effort, radar on. They count in your total.' : 'Stay at this week\u2019s effort the whole way.';
+  return { ...x, how: `${pitchMix(step)} ${x.how} ${effort}` };
 }
 
 export interface FocusToday { label: string; line: string }
 
-/** His plan for the day with his focus in it. Only a Good arm gets focus work; pain and soreness always come first. */
-export function withTrack(plan: Plan, t: Pick<Track, 'main' | 'second'> | null | undefined, role: Role, feel: Feel, step: Step | null, date: string): { plan: Plan; focus: FocusToday | null } {
-  if (!t || plan.stop || feel === 'pain' || role === 'off') return { plan, focus: null };
-  if (feel !== 'good') return { plan, focus: { label: trackLabel(t.main), line: 'Take care of your arm today. Focus work waits.' } };
+/** His plan for the day with his focus in it. Only a Good arm gets focus work; pain and soreness always come first.
+ * With no focus picked he still gets the same three steps and the same two hard days. */
+export function withTrack(plan: Plan, track: Pick<Track, 'main' | 'second'> | null | undefined, role: Role, feel: Feel, step: Step | null, date: string): { plan: Plan; focus: FocusToday | null } {
+  if (plan.stop || feel === 'pain' || role === 'off') return { plan, focus: null };
+  if (feel !== 'good') return { plan, focus: track ? { label: trackLabel(track.main), line: 'Take care of your arm today. Focus work waits.' } : null };
+  const t = track ?? NO_FOCUS;
   const lead = leadFor(t, role);
-  const line = dayLine(lead, role, step);
+  const line = dayLine(lead, role, step, date);
   const hard = intentWork(t, role, date, step);
-  const drill = drillFor(lead, role !== 'bullpen', step);
-  const easyPen = { ...(lead === 'velo' ? EX.penArm : penFor(lead, step)), dose: '15 pitches, about 80%' };
   // A focus changes what is inside the throwing step. It never adds a step.
   const throwing = (b: Block): Block => {
-    if (hard === 'longToss') return { title: 'Long toss, then easy bullpen', note: 'About 30 minutes. Long toss is your hard throwing today.', items: [EX.maxLongToss, easyPen] };
-    if (hard === 'pulldowns') return { title: 'Pulldowns, then easy bullpen', note: 'About 30 minutes. Pulldowns are your hard throwing today.', items: [EX.catchPlay, EX.pulldowns, easyPen] };
-    return { ...b, items: [EX.catchPlay, drill, penFor(lead, step)] };
+    if (role !== 'bullpen') return { ...b, items: role === 'recover' ? [catchFor(role, step)] : [catchFor(role, step), drillFor(lead)] };
+    if (!hard) return { ...b, items: [EX.catchPlay, penFor(lead, step, date)] };
+    const easyPen = { ...EX.penArm, how: `${pitchMix(step)} ${EX.penArm.how}`, dose: '15 pitches, about 80%' };
+    return hard === 'longToss'
+      ? { title: b.title, note: 'About 30 minutes. Long toss, then a short, easy bullpen.', items: [EX.maxLongToss, easyPen] }
+      : { title: b.title, note: 'About 30 minutes. Pulldowns, then a short, easy bullpen.', items: [EX.catchPlay, EX.pulldowns, easyPen] };
   };
-  const blocks = plan.blocks.flatMap((b) => {
-    if (b.title === 'Throwing') return [throwing(b)];
-    if (b.title === 'Easy throwing') return [{ ...b, items: [...b.items.filter((x) => !x.drill), drill] }];
-    if (b.title === 'Warm-up' && catchAdded(role, step)) return [b, { title: 'Catch play', note: 'About 10 minutes, easy.', items: [CATCH] }];
-    return [b];
-  });
-  return { plan: { ...plan, blocks }, focus: hard ? { label: 'Velocity day', line: HARD_LINE[hard] } : line ? { label: trackLabel(lead), line } : null };
+  const blocks = plan.blocks.map((b) => (b.title === 'Throw' ? throwing(b) : b));
+  return { plan: { ...plan, blocks }, focus: hard ? { label: 'Hard throwing day', line: HARD_LINE[hard] } : track && line ? { label: trackLabel(lead), line } : null };
 }
 const HARD_LINE = { longToss: 'Throw it far, then keep your bullpen easy.', pulldowns: 'Six pulldowns as hard as you can, then keep your bullpen easy.' };
 
@@ -243,9 +249,9 @@ export function weekCounts(t: Pick<Track, 'main' | 'second'>, step: Step = { pct
     out.types[dayType(t, role, d)]++;
     if (role === 'off') continue;
     const { blocks } = withTrack(planForRole('good', role), t, role, 'good', step, d).plan;
-    if (role === 'bullpen' || role === 'prep' || catchAdded(role, step)) out.throwing++;
+    if (blocks.some((b) => b.title === 'Throw')) out.throwing++;
     if (blocks.some((b) => b.items.some((x) => x.band))) out.armCare++;
-    if (blocks.some((b) => b.title === STRENGTH_TITLE)) out.strength++;
+    if (blocks.some(hasArmStrength)) out.strength++;
   }
   return out;
 }
@@ -313,12 +319,12 @@ export const BASIS: Record<TrackId, { evidence: string; theory: string; drills: 
   },
   velo: {
     evidence: 'Strength and resistance programs raised throwing velocity in most studies (Zhang 2023, review of 16). Med ball work alone did not show a clear gain. On pulldowns and max long toss the studies of arm stress are mixed.',
-    theory: 'Med ball before lifting, and one hard thing a day: pulldowns, max long toss or the end of a bullpen. Sets and reps are a draft for the strength coach.',
+    theory: 'One hard thing a day: pulldowns, max long toss or the end of a bullpen. Throw counts are a draft.',
     drills: 'Front leg land strong, King of the Hill, pivot pickoffs.',
   },
   command: {
     evidence: 'Thin. Mixed practice beat repeated practice for 30 college hitters (1994), but a 2024 review found almost no benefit in real sport settings. Eye tracking has been tried on 3 pitchers, with no link to strikes.',
-    theory: 'Eyes on the glove, one-eye throws and a moving target. Cheap, adds no throws, and his Target % shows whether it works for him.',
+    theory: 'Eyes on the glove and a moving target. Cheap, adds no throws, and his Target % shows whether it works for him.',
     drills: 'Rocker throws, walking windups, pivot pickoffs.',
   },
   arsenal: {
@@ -332,7 +338,7 @@ export const BASIS: Record<TrackId, { evidence: string; theory: string; drills: 
 export const STEPS: Record<TrackId, Array<[string, string]>> = {
   velo: [
     ['Fix one thing in the delivery', 'Look at his video, pick the one thing that costs him most, and give him one drill for it.'],
-    ['Get stronger', 'Two lifting days he never skips, three real meals and 8 hours of sleep. For most high school pitchers this is the biggest step.'],
+    ['Get stronger', 'Squat, hex bar and bench climb toward the goals on his Progress page. Three real meals and 8 hours of sleep. For most high school pitchers this is the biggest step.'],
     ['Throw hard on purpose', 'Two velocity days a week once his ramp allows it: a hard bullpen, long toss as far as he can, pulldowns or a game. Radar on.'],
   ],
   arsenal: [

@@ -11,12 +11,12 @@ export const RAMP_START = '2027-01-02';
 export const ROWS: Row[] = [
   { week: 0, pitches: '20', effort: 'about 80%', pct: 80, focus: 'Fastball and changeup, command first' },
   { week: 1, pitches: '20', effort: 'about 80%', pct: 80, focus: 'Fastball and changeup, command first' },
-  { week: 2, pitches: '25', effort: '80 to 85%', pct: 85, focus: 'Same' },
-  { week: 3, pitches: '30', effort: 'about 85%', pct: 85, focus: 'Add the curveball at controlled effort' },
+  { week: 2, pitches: '25', effort: '80 to 85%', pct: 85, focus: 'Fastball and changeup, a few more pitches' },
+  { week: 3, pitches: '30', effort: 'about 85%', pct: 85, focus: 'Add your breaking ball, about 5 easy ones' },
   { week: 4, pitches: '2 bullpens of 20 to 25', effort: 'about 85%', pct: 85, focus: 'Second weekly bullpen starts short' },
   { week: 5, pitches: '25', effort: 'about 85%', pct: 85, focus: 'Lighter week to absorb the build' },
-  { week: 6, pitches: '2 bullpens of 30', effort: 'about 90%', pct: 90, focus: 'Last 5 fastballs of one bullpen at full effort' },
-  { week: 7, pitches: '2 bullpens of 35', effort: '90 to 95%', pct: 95, focus: 'One bullpen at full effort, all pitches' },
+  { week: 6, pitches: '30 Wednesday, 15 easy Saturday', effort: 'about 90%', pct: 90, focus: 'Wednesday: last 5 fastballs at full effort. Saturday: farthest long toss, then a short easy bullpen' },
+  { week: 7, pitches: '35 Wednesday, 15 easy Saturday', effort: '90 to 95%', pct: 95, focus: 'Wednesday: full effort, all pitches. Saturday: long toss or pulldowns, then a short easy bullpen' },
   { week: 8, pitches: '35, then live hitters 15 to 25', effort: '100%', pct: 100, focus: 'Full effort. First live at-bats' },
   { week: 9, pitches: 'Live or simulated game 35 to 45, or 15 to 25 in relief', effort: '100%', pct: 100, focus: 'Up and down between innings' },
   { week: 10, pitches: 'First game: about 45 to 55 starting, 15 to 30 in relief', effort: '100%', pct: 100, focus: 'Game ready' },
@@ -141,5 +141,5 @@ export function rowOn(r: Ramp, date: string): Row | null {
 /** The bullpen for a given day of his plan, in plain words. Null before the ramp starts or when stopped. */
 export function penLine(r: Ramp, date: string): string | null {
   const row = rowOn(r, date);
-  return row && `Bullpen: ${row.pitches} pitches at ${row.effort}.`;
+  return row && `Bullpen: ${row.pitches.replace(/^2 bullpens of | Wednesday.*$/g, '')} pitches at ${row.effort}.`;
 }

@@ -23,12 +23,12 @@ export function RampPanel({ r, topFb, you = false }: { r: Ramp; topFb: number | 
           <div className="ramp-fill" style={{ width: `${pct}%` }} />
           <div className="ramp-tick" style={{ left: `${(FULL_ROW / (ROWS.length - 1)) * 100}%` }} />
         </div>
-        <p className="hint">{r.state !== 'holding' && <>100% the week of {fmt(r.fullOn)}{r.behind ? ` (planned ${fmt(r.fullPlanned)})` : ''}. Game ready {fmt(r.gameReadyOn)}. </>}{r.row.focus}.{cap ? ` Cap = ${r.row.pct}% of ${you ? 'your' : 'his'} top fastball (${topFb} mph).` : ''}</p>
+        <p className="hint">{r.state !== 'holding' && <>100% the week of {fmt(r.fullOn)}{r.behind ? ` (planned ${fmt(r.fullPlanned)})` : ''}. Game ready {fmt(r.gameReadyOn)}. </>}{cap ? ` Cap = ${r.row.pct}% of ${you ? 'your' : 'his'} top fastball (${topFb} mph).` : ''}</p>
         <table className="table">
           <tbody>
             {r.weeks.map((w) => {
               const row = ROWS[w.row];
-              return <tr key={w.week} className={`w-${w.result}`}><td>{fmt(w.start)}</td><td>{row.pitches} at {row.effort}</td><td><strong>{MARK[w.result]}</strong></td></tr>;
+              return <tr key={w.week} className={`w-${w.result}`}><td>{fmt(w.start)}</td><td>{row.pitches} at {row.effort}<div className="hint">{row.focus}</div></td><td><strong>{MARK[w.result]}</strong></td></tr>;
             })}
           </tbody>
         </table>

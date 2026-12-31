@@ -6,7 +6,7 @@ import { clearAll } from '../src/lib/backup';
 import { seedFictional } from '../src/lib/seed';
 import { boiseDate } from '../src/lib/bullpen';
 import { blankTest } from '../src/lib/testDay';
-import { goalsFor } from '../src/lib/strengthGoals';
+import { LIFTS, estMax, liftView } from '../src/lib/lifts';
 import { snapRoad, snapToThrowDay } from '../src/plan/cycle';
 import { armHealth } from '../src/lib/armHealth';
 import type { CheckIn } from '../src/types';
@@ -29,14 +29,19 @@ describe('arm health', () => {
   });
 });
 
-describe('strength goals', () => {
-  it('multiplies his body weight by each level, rounded down to 5 lb', () => {
-    const g = goalsFor(163);
-    expect(g[0].squat).toMatch(/Goblet/);
-    expect(g[1].squat).toBe('160 lb');
-    expect(g[1].trapBar).toBe('200 lb');
-    expect(g[4].squat).toBe('285 to 325 lb');
-    expect(g[4].trapBar).toBe('325 lb or more');
+describe('lift goals', () => {
+  const log = (lift: 'squat' | 'bench', day: string, weight_lb: number, reps: number) => ({ id: day, player_id: 'p', day, lift, weight_lb, reps, created_at: day });
+  it('goals are 2x, 2.5x and 1.5x body weight, with a next step on the way', () => {
+    expect(LIFTS.map((l) => liftView(l, [], 163).goalLb)).toEqual([325, 405, 240]);
+    expect(liftView(LIFTS[0], [], 163).next).toEqual({ x: 1, lb: 160 });
+    expect(liftView(LIFTS[0], [], null)).toMatchObject({ goalLb: null, next: null, now: null, done: false });
+  });
+  it('now is the best estimate from his last test day, and the trend keeps one a day', () => {
+    expect(estMax(185, 5)).toBe(215);
+    const v = liftView(LIFTS[0], [log('squat', '2027-01-04', 155, 5), log('squat', '2027-02-04', 185, 5), log('squat', '2027-02-04', 185, 3), log('bench', '2027-02-05', 95, 5)], 163);
+    expect(v).toMatchObject({ now: 215, nowDay: '2027-02-04', first: 180, next: { x: 1.5, lb: 240 }, done: false });
+    expect(v.trend).toHaveLength(2);
+    expect(liftView(LIFTS[0], [log('squat', '2027-02-04', 300, 5)], 163)).toMatchObject({ done: true, next: null });
   });
 });
 
@@ -55,7 +60,7 @@ describe('pitcher page', () => {
   beforeEach(async () => { await clearAll(db); await seedFictional(db); });
   afterEach(() => { cleanup(); window.location.hash = ''; });
 
-  it('opens on his week with arm care, then shows strength goals once Test day has his weight', async () => {
+  it('opens on his week with arm care, then shows his lifts once Test day has his weight', async () => {
     const first = (await db.athletes.toArray()).find((a) => !a.staff)!;
     window.location.hash = `#/athlete/${encodeURIComponent(first.id)}`;
     render(<App />);
@@ -69,18 +74,17 @@ describe('pitcher page', () => {
     expect(folds.length).toBeGreaterThanOrEqual(6);
     expect([...folds].every((d) => !(d as HTMLDetailsElement).open)).toBe(true);
     await db.tests.put({ ...blankTest(first.id, boiseDate(), 6), weightLb: 163 });
-    expect(await screen.findByText('From 163 lb')).toBeTruthy();
-    expect(screen.getAllByText('200 lb').length).toBe(2);
+    expect(await screen.findByText('Now and goal')).toBeTruthy();
     expect(screen.getByText('Game readiness')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy();
     expect(screen.getByText('Arm health')).toBeTruthy();
     expect(screen.getByText('No check-ins')).toBeTruthy();
-    expect(screen.getByText('0 of 40 records')).toBeTruthy();
+    expect(screen.queryByText('Expected velocity')).toBeNull();
     expect(screen.getByText(/assumed: two 20-pitch bullpens a week/)).toBeTruthy();
     expect(screen.getByText('Road to the season')).toBeTruthy();
     screen.getByRole('button', { name: 'What he sees' }).click();
     await waitFor(() => expect(screen.queryByText('Arm health')).toBeNull());
-    expect(screen.queryByText('Strength goals')).toBeNull();
+    expect(screen.queryByText('Lifts')).toBeNull();
     expect(screen.getByRole('tablist', { name: 'His week' })).toBeTruthy();
     expect(screen.getByText('Bullpen history')).toBeTruthy();
   });

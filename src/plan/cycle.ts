@@ -8,11 +8,11 @@ export type Role = 'bullpen' | 'recover' | 'strength' | 'prep' | 'off';
 export const BREAK_FROM = '2026-12-28';
 export const BREAK_TO = '2027-01-02';
 
-/** Offseason bullpen days: Wednesday and Saturday practices. */
+/** Hard throwing days before the season: Wednesday afternoon and Saturday morning, the practices RJ is at. */
 export const PRACTICE_DAYS = [3, 6];
 
 /** One word for the week calendar. */
-export const ROLE_SHORT: Record<Role, string> = { bullpen: 'Bullpen', recover: 'Lift', strength: 'Lift', prep: 'Prep', off: 'Off' };
+export const ROLE_SHORT: Record<Role, string> = { bullpen: 'Bullpen', recover: 'Catch', strength: 'Catch', prep: 'Catch', off: 'Off' };
 
 export const ROLE_LABEL: Record<Role, string> = {
   bullpen: 'Bullpen',
@@ -42,8 +42,8 @@ export interface PlanDay { date: string; role: Role; /** From the coach's game r
 export const LOOK_AHEAD = 7;
 
 /**
- * Today and the days ahead (a week by default). Sunday is always off. Practice days are bullpens; the day after a
- * bullpen lifts, the day before one is easy, and any other day lifts unless he lifted the day before. His own recent bullpen on
+ * Today and the days ahead (a week by default). Sunday is always off. Practice days are bullpens; he plays easy catch on
+ * every other day, and arm strength goes on the day after a bullpen and on open days, never the day before a bullpen and never two days in a row. His own recent bullpen on
  * another day counts too. Missed days are never made up: the week simply carries on by the calendar.
  */
 /** A team throwing day: from the shared team schedule when it covers that week, otherwise the usual weekdays. Never Sunday. */
@@ -75,11 +75,11 @@ export function schedule(today: string, lastBullpen: string | null, practice = P
   const on = (d: string) => isThrowDay(d, practice, dates);
   const isPen = (d: string) => on(d) || (!!lastBullpen && d === lastBullpen && lastBullpen < today && gap(lastBullpen, today) <= 4);
   const plain = (d: string): Role => (weekday(d) === 0 ? 'off' : on(d) ? 'bullpen' : isPen(addDays(d, -1)) ? 'recover' : on(addDays(d, 1)) ? 'prep' : 'strength');
-  // Never lifts two days in a row: in a run of lifting days, every other one is easy. Sunday always ends a run.
-  const roleOn = (d: string): Role => { const x = plain(d); return x === 'strength' && isLift(roleOn(addDays(d, -1))) ? 'prep' : x; };
+  // Never arm strength two days in a row: in a run of open days, every other one is plain catch. Sunday always ends a run.
+  const roleOn = (d: string): Role => { const x = plain(d); return x === 'strength' && isArmStrength(roleOn(addDays(d, -1))) ? 'prep' : x; };
   return Array.from({ length: days }, (_, i) => ({ date: addDays(today, i), role: roleOn(addDays(today, i)) }));
 }
-const isLift = (r: Role) => r === 'strength' || r === 'recover';
+const isArmStrength = (r: Role) => r === 'strength' || r === 'recover';
 
 export function planForRole(feel: Feel, role: Role): Plan {
   if (feel === 'pain') return PAIN_PLAN;
@@ -121,7 +121,7 @@ export function daysFromGamePlan(gp: GamePlanDays | null | undefined, today: str
   // The same rule, counted over the coach's whole week so a day keeps its role as the week goes by.
   const roles = new Map<string, Role>();
   let before: Role = 'off';
-  for (const d of gp.week) if (d.kind !== 'stop') { const x = KIND_ROLE[d.kind]; before = x === 'strength' && isLift(before) ? 'prep' : x; roles.set(d.date, before); }
+  for (const d of gp.week) if (d.kind !== 'stop') { const x = KIND_ROLE[d.kind]; before = x === 'strength' && isArmStrength(before) ? 'prep' : x; roles.set(d.date, before); }
   const out: PlanDay[] = [];
   for (const d of week) {
     if (d.kind === 'stop') return null;

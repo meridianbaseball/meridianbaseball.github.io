@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { client, player, type RemotePlayer, type TestSummary } from '../lib/playerApp';
 import { THROW_KINDS, drillProgress, logs, shift, throwLabel, type ArmCareLog, type Drill, type DrillLog, type ThrowKind, type ThrowLog } from '../lib/logs';
+import { LiftBoard } from '../components/LiftBoard';
 import { boiseDay } from './PlanPage';
 import { ExerciseFigure } from './figures';
 import { figureForDrill } from '../lib/drillPresets';
@@ -158,17 +159,34 @@ export function MyDrills({ me }: { me: RemotePlayer }) {
   if (!drills) return <p className="hint">Loading&hellip;</p>;
   return (
     <>
-      <section aria-label="My drills">
+      <MyLifts me={me} day={day} />
+      {drills.length > 0 && <section aria-label="My drills">
         <h2>My drills</h2>
-        {!drills.length && <p className="hint">No drills yet. Your coach adds yours here.</p>}
         {drills.map((d) => <DrillCard key={d.id} d={d} all={all}><LogDrill d={d} me={me} day={day} today={all.filter((l) => l.drill_id === d.id && l.day === day)} onDone={load} /></DrillCard>)}
-      </section>
+      </section>}
       <MyTests me={me} />
     </>
   );
 }
 
-const TEST_ROWS: Array<[keyof Omit<TestSummary, 'day' | 'ballLb'>, string, string, boolean]> = [
+const playerClient = () => Promise.resolve(client('player'));
+/** Squat, hex bar and bench: where he is and where he is going. */
+function MyLifts({ me, day }: { me: RemotePlayer; day: string }) {
+  const [bodyLb, setBody] = useState<number | null>(null);
+  const [blocked, setBlocked] = useState(!!(me.arm_hold as { open?: boolean } | null)?.open);
+  useEffect(() => {
+    player.tests(me.id).then((t) => setBody(t.filter((x) => x.bodyLb).at(-1)?.bodyLb ?? null)).catch(() => undefined);
+    if (me.arm_permission) player.checkins(me.id, day).then((c) => { if (c.filter((x) => x.day === day).at(-1)?.flag) setBlocked(true); }).catch(() => undefined);
+  }, [me.id, me.arm_permission, day]);
+  return (
+    <section aria-label="My lifts">
+      <h2>My lifts</h2>
+      <LiftBoard getClient={playerClient} playerId={me.id} bodyLb={bodyLb} today={day} you blocked={blocked} />
+    </section>
+  );
+}
+
+const TEST_ROWS: Array<[keyof Omit<TestSummary, 'day' | 'ballLb' | 'bodyLb'>, string, string, boolean]> = [
   ['jumpIn', 'Broad jump', 'in', false],
   ['mbThrowSide', 'Med ball, throwing side', 'mph', true],
   ['mbGloveSide', 'Med ball, glove side', 'mph', true],
@@ -179,8 +197,11 @@ const TEST_ROWS: Array<[keyof Omit<TestSummary, 'day' | 'ballLb'>, string, strin
 export function MyTests({ me }: { me: RemotePlayer }) {
   const [tests, setTests] = useState<TestSummary[] | null>(null);
   useEffect(() => { player.tests(me.id).then(setTests).catch(() => setTests([])); }, [me.id]);
-  if (!tests || !tests.length) return null;
-  const latest = tests[tests.length - 1];
+  if (!tests) return null;
+  // A day with only his weight on it has nothing to show him.
+  const shownTests = tests.filter((t) => TEST_ROWS.some(([k]) => t[k] !== null));
+  if (!shownTests.length) return null;
+  const latest = shownTests[shownTests.length - 1];
   return (
     <section aria-label="My tests">
       <h2>My tests</h2>

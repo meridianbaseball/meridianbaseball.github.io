@@ -98,7 +98,7 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Boise' }).fo
 const P1: Record<string, unknown> = { id: 'p1', user_id: 'u1', local_id: 'L1', first_name: 'Avery', last_name: 'Stone', username: 'averys', arm_permission: true, focus: ['Stay tall'], trainer_program: [] as string[], trainer_note: '', profile_at: '2026-12-01T00:00:00Z', active: true };
 
 beforeEach(() => {
-  server.tables = { users: [{ id: 'u1', email: 'averys@accounts.meridian-pitching-lab.app', password: 'abcd-efgh' }], players: [{ ...P1 }], player_checkins: [], player_bullpens: [], player_throws: [], player_armcare: [], drills: [], drill_logs: [], player_tests: [] };
+  server.tables = { users: [{ id: 'u1', email: 'averys@accounts.meridian-pitching-lab.app', password: 'abcd-efgh' }], players: [{ ...P1 }], player_checkins: [], player_bullpens: [], player_throws: [], player_armcare: [], drills: [], drill_logs: [], player_lifts: [], player_tests: [] };
   server.session = null;
   server.writes = [];
   localStorage.clear();
@@ -306,7 +306,7 @@ describe('coach phone sync', () => {
     expect(server.writes.slice(n).some(([, , v]) => !!v && typeof v === 'object' && 'track' in v)).toBe(false);
   });
 
-  it('sends his test day bests without height or body weight, and takes a deleted test day off', async () => {
+  it('sends his test day bests and body weight for lift goals, never height, and takes a deleted test day off', async () => {
     await seedFictional(db);
     const a = (await db.athletes.toArray())[0];
     server.tables.players[0].local_id = a.id;
@@ -314,8 +314,8 @@ describe('coach phone sync', () => {
     const r = await syncPlayers(db);
     expect(r.tests).toBe(1);
     const row = server.tables.player_tests[0] as { results: Record<string, unknown> };
-    expect(row.results).toEqual({ day: today, ballLb: 6, jumpIn: 91, mbThrowSide: 42, mbGloveSide: null, strideMph: null });
-    expect(JSON.stringify(row)).not.toMatch(/165|weight|height/i);
+    expect(row.results).toEqual({ day: today, ballLb: 6, jumpIn: 91, mbThrowSide: 42, mbGloveSide: null, strideMph: null, bodyLb: 165 });
+    expect(JSON.stringify(row)).not.toMatch(/height/i);
     expect((await syncPlayers(db)).tests).toBe(0);
     await db.tests.clear();
     expect((await syncPlayers(db)).tests).toBe(1);
@@ -415,12 +415,28 @@ describe('player logs and drills', () => {
     expect(await screen.findByText(/Long toss, 40 throws, 70%/)).toBeTruthy();
   });
 
+  it('shows his three lifts with goals in pounds, saves a set, and never shows his body weight', async () => {
+    const user = userEvent.setup();
+    server.session = { user: { id: 'u1' } } as never;
+    server.tables.player_tests = [{ id: 't', player_id: 'p1', day: '2027-01-04', results: { day: '2027-01-04', ballLb: null, jumpIn: null, mbThrowSide: null, mbGloveSide: null, strideMph: null, bodyLb: 163 } }];
+    render(<PlanPage />);
+    await user.click(await screen.findByRole('link', { name: 'Progress' }));
+    expect(await screen.findByText('325')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Add a set, Squat' }));
+    await user.type(screen.getByLabelText(/Weight, bar included/), '185');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('215')).toBeTruthy();
+    expect(server.tables.player_lifts[0]).toMatchObject({ player_id: 'p1', lift: 'squat', weight_lb: 185, reps: 5 });
+    expect(document.body.textContent).not.toMatch(/163/);
+    expect(screen.queryByText('My tests')).toBeNull();
+  });
+
   it('shows his drills, records a number and shows his own progress, no score', async () => {
     const user = userEvent.setup();
     server.tables.drills.push({ id: 'd1', player_id: 'p1', name: 'Front-leg hold', how: 'Hold your finish 2 seconds', measure: 'Strikes out of 10', unit: 'strikes', higher_better: true, active: true, created_at: '1' });
     server.tables.drill_logs.push({ id: 'l1', drill_id: 'd1', player_id: 'p1', day: addDays(today, -3), value: 4, note: '', created_at: '1' });
     render(<PlanPage />);
-    await user.click(await screen.findByRole('link', { name: 'Drills' }));
+    await user.click(await screen.findByRole('link', { name: 'Progress' }));
     expect(await screen.findByText('Front-leg hold')).toBeTruthy();
     expect(screen.getByText(/First entry: 4 strikes/)).toBeTruthy();
     await user.type(screen.getByLabelText(/Today/), '7');
