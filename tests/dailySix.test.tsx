@@ -41,7 +41,7 @@ describe('daily arm six', () => {
   });
   it('a weighted ball is only ever held: no throw, drill or bullpen names one', () => {
     for (const x of Object.values(EX)) if (/weighted/i.test(x.how)) {
-      expect(['sideLyingEr', 'slowEr', 'proneYT', 'scaption', 'proneRowEr', 'forearmGrip', 'forearmSix']).toContain(x.id);
+      expect(['sideLyingEr', 'slowEr', 'proneYT', 'scaption', 'proneRowEr']).toContain(x.id);
       expect(x.drill).toBeFalsy();
     }
   });

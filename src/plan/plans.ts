@@ -51,9 +51,9 @@ export const EX: Record<string, Exercise> = {
   proneYT: { id: 'proneYT', dose: '2 x 10 each', name: 'Prone Y and T raises', how: 'Face down, lightest weighted ball in each hand, or empty hands. Raise your arms into a Y, then a T, thumbs up. Hold 2 seconds at the top.' },
   d2Diagonal: { id: 'd2Diagonal', dose: '2 x 10', name: 'Band diagonal pull-ups', how: 'Band under the opposite foot. Pull up and out across your body like drawing a sword, thumb ending up.', band: true },
   scaption: { id: 'scaption', dose: '2 x 10', name: 'Scaption raises', how: 'Lightest weighted ball in each hand, thumbs up. Raise to shoulder height slightly in front of your body.' },
-  proneRowEr: { id: 'proneRowEr', dose: '2 x 10', name: 'Prone row into rotation', how: 'Face down, lightest weighted ball in your hand. Row it up, then rotate it forward until your forearm points ahead. Lower slowly.' },
-  elbowCurlPress: { id: 'elbowCurlPress', dose: '2 x 10 each', name: 'Biceps curls and triceps extensions', band: true, how: 'Band clipped low: curl it up, 3 seconds back. Band clipped high: elbows at your sides, push down until your arms are straight, 3 seconds back.' },
-  forearmGrip: { id: 'forearmGrip', dose: '2 x 10 each', name: 'Forearm work for the elbow', how: 'Wrist curls with the lightest weighted ball, then slow turns palm up and palm down holding a bat near the middle. Finish with a few fingertip squeezes on a baseball.' },
+  proneRowEr: { id: 'proneRowEr', dose: '2 x 10', name: 'Prone row into rotation', how: 'Face down, lightest weighted ball or 5 lb weight in your hand. Row it up, then rotate it forward until your forearm points ahead. Lower slowly.' },
+  elbowCurlPress: { id: 'elbowCurlPress', dose: '2 x 10 each', name: 'Biceps curls and triceps extensions', band: true, how: 'Curl a 5 or 10 lb weight, 3 seconds down. Then band clipped high: elbows at your sides, push down until your arms are straight, 3 seconds back.' },
+  forearmGrip: { id: 'forearmGrip', dose: '2 x 10 each', name: 'Forearm work for the elbow', how: 'Wrist curls with a 5 lb weight or lighter, then slow turns palm up and palm down holding a bat near the middle. Finish with a few fingertip squeezes on a baseball.' },
   // Recovery day mat flow (8 to 10 minutes) and the daily dead bug.
   rollDown: { id: 'rollDown', dose: '5 slow reps', name: 'Roll-down', how: 'Stand tall, chin to chest, roll down one bone at a time, hang, roll back up. Knees soft. Breathe out going down.' },
   deadBug: { id: 'deadBug', dose: '2 x 6 each side', name: 'Dead bug', how: 'On your back, arms up, knees over hips. Lower the opposite arm and leg slowly. Low back stays pressed flat. Breathe out as you reach.' },
@@ -71,7 +71,7 @@ export const EX: Record<string, Exercise> = {
   bodySplitSquat: { id: 'bodySplitSquat', dose: '3 x 10 each leg', name: 'Body-weight split squat', how: 'One foot forward, one back, hands on your hips. Lower until the back knee is just off the floor, then stand up tall.' },
   easyCatch: { id: 'easyCatch', dose: '20 to 25 throws', name: 'Easy catch play', how: 'Short and relaxed. Only as far as you can throw without strain.' },
   // Arm care that follows the six wrist and forearm moves, finger strength, push-and-hold and slow-lowering shoulder work.
-  forearmSix: { id: 'forearmSix', dose: '1 x 10 each way', name: 'Forearm, all six ways', how: 'Forearm on a bench. With the lightest weighted ball, curl the wrist up, then palm down and lift the back of the hand. With a bat held near the middle, turn the palm up, then down. Tilt toward the thumb, then toward the little finger. Slow both ways.' },
+  forearmSix: { id: 'forearmSix', dose: '1 x 10 each way', name: 'Forearm, all six ways', how: 'Forearm on a bench. With a 5 lb weight or lighter, curl the wrist up, then palm down and lift the back of the hand. With a bat held near the middle, turn the palm up, then down. Tilt toward the thumb, then toward the little finger. Slow both ways.' },
   fingers: { id: 'fingers', dose: '2 x 8 each', name: 'Finger strength', how: 'Hold a baseball with only your fingertips and squeeze for 3 seconds. Then put a rubber band around all five fingertips and open your hand slowly.' },
   wallHold: { id: 'wallHold', dose: '3 x 10 seconds each way', name: 'Push into the wall and hold', how: 'Elbow bent 90 degrees at your side. Push the back of your hand into a wall or door frame and hold, then turn and push with your palm. Build up over 3 seconds. Firm, never painful.' },
   slowEr: { id: 'slowEr', dose: '2 x 10', name: 'Side-lying rotation, slow down', how: 'Hold the lightest weighted ball, elbow tucked at your side. Lift it in 1 second, lower it in 4.' },
@@ -173,7 +173,7 @@ export const PLANS_BY_FEEL: Record<Exclude<Feel, 'pain'>, Record<DayKind, Plan>>
       blocks: [
         { title: 'Before lifting', note: 'About 10 minutes.', items: withoutBands(armWarmup) },
         dailySix,
-        { title: 'Arm strength', note: 'Use the lightest weighted ball as the weight, 2 pounds or less. Hold it, never throw it. Hold 2 seconds at the top, lower slowly. 1 x 10 once games start. Stop any exercise that hurts.', items: armStrength },
+        { title: 'Arm strength', note: 'Start with the lightest weighted ball, 2 pounds or less. Hold it, never throw it. Move up to the 5 lb weight only when every rep is easy and clean. Hold 2 seconds at the top, lower slowly. 1 x 10 once games start. Stop any exercise that hurts.', items: armStrength },
         { title: 'Lift', note: 'Same lifts for everyone. Your strength coach places you in a level from 1 (Learn) to 5 (Elite), and you move up when you hit the numbers with good form. The goal is your own next level, not anyone else\u2019s.', items: lifts },
       ],
     },

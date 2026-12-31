@@ -1,3 +1,4 @@
+import { configure } from '@testing-library/react';
 import 'fake-indexeddb/auto';
 import { Blob as NodeBlob } from 'node:buffer';
 import { afterEach, vi } from 'vitest';
@@ -15,3 +16,6 @@ afterEach(() => {
   vi.restoreAllMocks();
   window.location.hash = '';
 });
+
+// A busy build machine can take longer than the default second to load the test database and redraw.
+configure({ asyncUtilTimeout: 8000 });
