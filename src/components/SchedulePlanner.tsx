@@ -5,6 +5,8 @@ import {
   FIRST_PRACTICE, SEASON_START, STATE_END, addMinutes, asText, awayLine, buildChanges, byTime, checks, clock, forSharing, giveTurns, isOut, minutesOf,
   timeLine, turnCount, type Away, type Block, type BuildSettings, type SchedEvent, type SchedKind, type SchedLevel,
 } from '../lib/schedule';
+import { PitchLimits, PitchRuleList } from './PitchLimits';
+import { periodOn } from '../lib/pitchRules';
 import { KIND_LABEL } from './ScheduleList';
 
 const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { ...o, timeZone: 'UTC' });
@@ -152,11 +154,14 @@ function Allowed({ month }: { month: string }) {
             <li className="yes">The state also allows 10 hours a school year of teaching skills to a bigger group. This plan uses none of it.</li>
           </ul>
         ) : (
+          <>
           <ul className="rules">
             <li className="yes">Full team coaching and required practice. First practice Feb 26, first game Mar 10.</li>
-            <li className="no">Pitching three days in a row.</li>
-            <li className="must">Varsity rest to Apr 1: 29 to 49 pitches 1 day, 50 to 70 two days, 71 to 88 three days. JV and freshman: 29 to 49 two days, 50 to 70 three days.</li>
           </ul>
+          <h3>Pitch limits</h3>
+          <PitchLimits key={month} start={periodOn(`${month}-15`)} />
+          <PitchRuleList />
+          </>
         )}
         <p className="hint">IDHSAA 2026-27 rules 8-12-2 and 17, 2027 pitch count rules, and West Ada&rsquo;s 2023 athletics handbook.</p>
       </details>

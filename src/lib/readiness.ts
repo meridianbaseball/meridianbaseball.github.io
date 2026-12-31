@@ -2,29 +2,27 @@
 // Plain, deterministic rules. No score: every number shown is either counted from his own records or a rule below.
 //
 // Sources (checked Dec 19, 2026):
-// - IDHSAA 2027 baseball: game limits are 88 varsity / 70 sub-varsity through April 1, then 110 / 85.
+// - IDHSAA 2027 baseball: game limits by level and date, kept in pitchRules.ts.
 // - The preseason ramp doc (Dec 19, 2026): a calendar ceiling for one outing, so nobody is rushed in January.
 // The step sizes and days between outings are coaching practice, not tested values. They are written here so they
 // can be changed in one place.
 
 import { shownOr } from './armScale';
+import { dayLimit, periodOn, type GameTeam } from './pitchRules';
 import { ROWS, bigDay, weekStart } from './ramp';
 import type { CheckIn, Concern, IntakeRecord, OtherThrows, PitchRecord, PitchSession } from '../types';
 import { intakeHold, stopsToday } from './bullpen';
 
-export type GameTeam = 'Varsity' | 'Sub-varsity';
+export type { GameTeam };
 
 /** IDHSAA 2027: most pitches allowed in a game day, by level and date. */
 export function legalMax(team: GameTeam, date: string): number {
-  const md = date.slice(5);
-  const early = md <= '04-01' || md >= '12-01'; // no games before Feb 26 anyway; the early limit is the safer one
-  if (team === 'Varsity') return early ? 88 : 110;
-  return early ? 70 : 85;
+  return dayLimit(team, periodOn(date));
 }
 
 /** Full game length: the season limit for his level, which is what "all 7 if he had to" can legally be. */
 export function fullLength(team: GameTeam): number {
-  return team === 'Varsity' ? 110 : 85;
+  return dayLimit(team, 'late');
 }
 
 /**

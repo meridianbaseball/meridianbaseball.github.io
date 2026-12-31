@@ -24,6 +24,7 @@ import { PaperEntry } from './pages/PaperEntry';
 import { Practice } from './pages/Practice';
 import { Helper } from './pages/Helper';
 import { ImportHelper } from './pages/ImportHelper';
+import { PitchLimitsPage } from './pages/PitchLimits';
 import { PrintCards } from './pages/PrintCards';
 import { Progress } from './pages/Progress';
 import { Readiness, ReadinessDetail } from './pages/Readiness';
@@ -39,7 +40,7 @@ const TABS: Array<[string, string, string]> = [
   ['/depth', 'Depth', 'M4 6h16M4 12h16M4 18h10'],
   ['/more', 'More', 'M5 12h.01M12 12h.01M19 12h.01'],
 ];
-const MORE_PATHS = ['/more', '/coaches', '/focus', '/videos', '/readiness', '/tests', '/lifts', '/arm-strength', '/schedule', '/practice', '/train', '/intake', '/settings'];
+const MORE_PATHS = ['/more', '/coaches', '/focus', '/videos', '/pitch-limits', '/readiness', '/tests', '/lifts', '/arm-strength', '/schedule', '/practice', '/train', '/intake', '/settings'];
 
 export function App() {
   const route = useHashRoute();
@@ -59,6 +60,7 @@ export function App() {
   else if (path.startsWith('/practice')) page = <Practice />;
   else if (path === '/readiness') page = <Readiness />;
   else if (path.startsWith('/readiness/')) page = <ReadinessDetail key={path} id={decodeURIComponent(path.slice('/readiness/'.length))} />;
+  else if (path === '/pitch-limits') page = <PitchLimitsPage />;
   else if (path === '/chart') page = <Chart key={query} pick={param('p')} />;
   else if (path === '/depth') page = <DepthChart />;
   else if (path === '/schedule') page = <SchedulePage />;
