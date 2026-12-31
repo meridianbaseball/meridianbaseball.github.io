@@ -5,6 +5,7 @@ import { SECTIONS, WHEN, newId, saveMove, sectionList, setRemoved, useMoves, typ
 import type { Exercise } from '../plan/plans';
 import { ensureCoach, playerAppOn } from '../lib/playerApp';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { Drawings } from '../plan/StepList';
 import { SoreLevels } from '../components/PlanEditor';
 
 export function ExerciseVideos() {
@@ -20,7 +21,7 @@ export function ExerciseVideos() {
               <>
                 <p className="hint">Changes show in every player&rsquo;s app and on The plan. A new name or video follows the exercise everywhere.</p>
                 {SECTIONS.map((s) => <SectionPanel key={s.id} s={s} m={m} getClient={ensureCoach} />)}
-                <section className="moves" aria-label="Sore days"><h2>Sore days</h2><p className="hint">What a 3, 4 or 5 does. The same cards as on The plan.</p><SoreLevels m={m} getClient={ensureCoach} /></section>
+                <section className="moves" aria-label="Sore days"><h2>Sore days</h2><p className="hint">What a 3, 4 or 5 does. The same cards as on The plan.</p><Drawings.Provider value={false}><SoreLevels m={m} getClient={ensureCoach} /></Drawings.Provider></section>
               </>
             )}
       </div>
@@ -85,8 +86,8 @@ export function SectionPanel({ s, m, getClient }: { s: (typeof SECTIONS)[number]
   );
 }
 
-interface Draft { name: string; url: string; dose: string }
-function MoveForm({ section, own, original, start, busy, onSave, onCancel }: { section: Section; own: boolean; /** The app came with a video for it. */ original?: boolean; start: Draft; busy: boolean; onSave: (d: Draft) => Promise<void>; onCancel: () => void }) {
+export interface Draft { name: string; url: string; dose: string }
+export function MoveForm({ section, own, original, start, busy, onSave, onCancel }: { section: Section; own: boolean; /** The app came with a video for it. */ original?: boolean; start: Draft; busy: boolean; onSave: (d: Draft) => Promise<void>; onCancel: () => void }) {
   const [d, setD] = useState(start);
   return (
     <form className="stack" onSubmit={(e) => { e.preventDefault(); void onSave(d); }}>
@@ -95,7 +96,7 @@ function MoveForm({ section, own, original, start, busy, onSave, onCancel }: { s
       <a className={`btn ${d.name.trim() ? '' : 'off'}`} aria-disabled={!d.name.trim()} href={d.name.trim() ? searchUrl(d.name) : undefined} target="_blank" rel="noreferrer">Find on YouTube</a>
       <p className="hint">Open a video, tap Share, then Copy link, and paste it above.{original ? ' Leave the link blank for the original video.' : ''}{own ? '' : ' For a different exercise, delete this one and add a new one, because the steps he reads stay the same here.'}</p>
       {own && <label>Reps or time, if you want one<input value={d.dose} maxLength={80} onChange={(e) => setD({ ...d, dose: e.target.value })} /></label>}
-      {own && section !== 'game' && <p className="hint">Shows on the regular plan. Not on sore days.</p>}
+      {own && section !== 'game' && section !== 'postgame' && <p className="hint">Shows on the regular plan. Not on sore days.</p>}
       <div className="row">
         <button className="btn primary" disabled={busy || !d.name.trim()}>{busy ? 'Saving\u2026' : 'Save'}</button>
         <button type="button" className="btn ghost" disabled={busy} onClick={onCancel}>Cancel</button>

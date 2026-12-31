@@ -1,5 +1,5 @@
 // A day as one short list: a line per step, tap to see its exercises. On his own phone each line ticks off.
-import { Fragment, useContext } from 'react';
+import { Fragment, useContext, createContext } from 'react';
 import { ExerciseFigure } from './figures';
 import { EX, PLAIN, type Block, type Exercise } from './plans';
 import { DRILL_STEP } from '../lib/working';
@@ -44,8 +44,12 @@ export function StepList({ blocks, done, onTick, busy, checkedIn }: { checkedIn?
   );
 }
 
+/** Off on the Exercise videos page: videos only there, no moving drawings (RJ, Dec 31). */
+export const Drawings = createContext(true);
+
 export function ExerciseItems({ items }: { items: Exercise[] }) {
   const hasVideo = useHasVideo();
+  const drawings = useContext(Drawings);
   const edits = useContext(EditsContext);
   // A move a coach added has no steps to read: a plain line, or its video.
   const plain = (x: Exercise) => !hasVideo(x.id) && (PLAIN.has(x.id) || (!x.how && !EX[x.id]));
@@ -56,7 +60,7 @@ export function ExerciseItems({ items }: { items: Exercise[] }) {
         {x.part && x.part !== items[i - 1]?.part && <li className="ex-part">{x.part}</li>}
         {plain(x) ? <li className="ex-item"><div className="ex-text"><strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}{x.how && <p className="hint">{x.how}</p>}</div></li> : <li className="ex-item">
           <details className="ex-text">
-            <summary>{hasVideo(x.id) ? <span className="ex-play" aria-hidden="true">&#9654;</span> : <ExerciseFigure id={x.id} size={56} />}<strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}{x.why && <span className="why">{x.why}</span>}<VideoMark id={x.id} label={x.how ? undefined : 'Video'} /></summary>
+            <summary>{hasVideo(x.id) ? <span className="ex-play" aria-hidden="true">&#9654;</span> : drawings && <ExerciseFigure id={x.id} size={56} />}<strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}{x.why && <span className="why">{x.why}</span>}<VideoMark id={x.id} label={x.how ? undefined : 'Video'} /></summary>
             {x.how && <p className="hint">{x.how}</p>}
             <WatchVideo id={x.id} />
             {x.alt && (
