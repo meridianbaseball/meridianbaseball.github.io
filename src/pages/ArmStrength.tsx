@@ -16,7 +16,8 @@ import type { ArmTest, Athlete, TestDay } from '../types';
 const STEPS: Record<Move, string[]> = {
   back: [
     'He faces the post. Elbow out to the side at shoulder height, bent 90 degrees, hand straight up.',
-    'Strap around the wrist, scale between the wrist and the post, strap level and already snug.',
+    'Padded strap snug just above the wrist bone, never fingers on the hook. Hand open and relaxed.',
+    'Scale between the strap and the post, strap level, already snug and at a right angle to his forearm.',
     'He pushes the back of his hand away from the post. The elbow stays put.',
   ],
   forward: [
