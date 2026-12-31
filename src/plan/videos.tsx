@@ -96,7 +96,7 @@ export function useHasVideo(): (id: string) => boolean {
 /** A small mark on the exercise line, so he can see there is a clip before opening it. */
 export function VideoMark({ id }: { id: string }) {
   const url = useContext(VideoContext)[id] ?? DEFAULT_VIDEOS[id];
-  return url && youtubeId(url) ? <span className="vid-mark">&#9654; Video and how</span> : null;
+  return url && youtubeId(url) ? <span className="vid-mark">Video and how</span> : null;
 }
 
 export function WatchVideo({ id, label = 'Watch video' }: { id: string; label?: string }) {

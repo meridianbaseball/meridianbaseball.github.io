@@ -412,6 +412,16 @@ a.btn { text-decoration: none; }
 .cycle-num { font-size: 20px; font-weight: 800; line-height: 1.1; }
 .cycle-what { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .panel.trainer { border-color: var(--accent); }
+.road-title { margin: 12px 0 0; font-weight: 800; }
+.road-weeks { list-style: none; margin: 0; padding: 0; }
+.road-weeks li { display: grid; grid-template-columns: 52px 1fr 32px; gap: 2px 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.road-weeks li:first-child { border-top: 0; }
+.road-date { font-size: 14px; font-weight: 700; }
+.road-bar { height: 12px; border-radius: 6px; background: var(--line); overflow: hidden; } .road-bar i { display: block; height: 100%; border-radius: 6px; background: var(--maize, #ffcb05); }
+.road-n { font-size: 20px; text-align: right; }
+.road-more { grid-column: 2 / -1; font-size: 14px; } .road-more .hint { display: block; margin: 0; }
+.road-weeks .w-now { background: rgba(255, 203, 5, 0.12); border-radius: 12px; padding: 10px; margin: 0 -10px; }
+.road-weeks .w-missed b, .road-weeks .w-held b { color: #b26a00; }
 .panel.road .road-steps { margin: 0.25rem 0 0.5rem; padding-left: 1.2rem; }
 .panel.throw-line { margin: 0.5rem 0; }
 
@@ -662,14 +672,7 @@ button.sched-tap { cursor: pointer; }
 .ramp-not-started { border-left: 6px solid var(--maize, #ffcb05); }
 .ramp-now { background: rgba(255, 203, 5, 0.12); border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
 .ramp-now .label, .ramp-now p { margin: 2px 0; }
-.ramp-bar { position: relative; height: 12px; border-radius: 6px; background: var(--line, #d6dbe3); margin: 12px 0 6px; overflow: visible; }
-.ramp-fill { height: 100%; border-radius: 6px; background: var(--maize, #ffcb05); }
-.ramp-tick { position: absolute; top: -4px; width: 3px; height: 20px; background: var(--fg, #00274c); }
 .ramp-dates { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; }
-.ramp-weeks { margin-top: 10px; }
-.ramp-weeks summary { cursor: pointer; font-weight: 700; color: var(--accent, #00274c); }
-.ramp-weeks tr.w-missed td, .ramp-weeks tr.w-held td { color: #b26a00; }
-.ramp-weeks tr.w-now td { font-weight: 700; }
 
 .open-pill { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 8px 14px; border-radius: 999px; background: var(--accent, #00274c); color: var(--accent-fg, #fff); font-weight: 700; font-size: 14px; }
 details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pill .when-open { display: none; }
@@ -816,3 +819,13 @@ details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pil
 .ex-alt { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .ex-alt .dose { display: block; }
 .ex-item > .ex-text:not(details) .dose { display: block; color: var(--muted, #6b7280); font-size: .92rem; }
+
+/* One card per move, full width of the panel, so each one stands on its own */
+.steps .ex-list { margin: 12px 0 4px -44px; }
+.steps .ex-list li.ex-item { display: block; margin: 0 0 12px; padding: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 1px 3px rgba(0, 0, 0, .06); }
+.steps .ex-text summary { position: relative; padding: 0 0 0 60px; min-height: 46px; }
+.steps .ex-text summary .ex-play, .steps .ex-text summary .ex-fig { position: absolute; left: 0; top: 2px; width: 46px; height: 46px; }
+.ex-play { display: grid; place-items: center; border-radius: 12px; background: #00274c; color: #ffcb05; font-size: 17px; padding-left: 2px; box-sizing: border-box; }
+/* The play tile already says there is a video; the words stay for screen readers. */
+.steps .ex-text summary .vid-mark { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
+.steps .ex-text summary .why { margin-top: 2px; }

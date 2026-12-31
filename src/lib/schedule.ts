@@ -3,6 +3,8 @@
 // Rules checked Dec 29, 2026: IDHSAA 2026-27 Rules 8-12-2 and 17, the IDHSAA 2027 baseball sheet, and the West Ada
 // athletics handbook dated July 2023 (sections 37, 52, 59; the newer one could not be opened).
 
+import { ROWS, weekOf as rampWeek } from './ramp';
+
 /** open = open throwing, coaches supervise only. lesson = one coach with one or two players. */
 export type SchedKind = 'open' | 'lesson' | 'practice' | 'game' | 'date';
 export type SchedLevel = 'All' | 'Varsity' | 'JV' | 'Freshman';
@@ -134,23 +136,29 @@ export interface BuildSettings {
 }
 export const DEFAULTS: BuildSettings = { live: false, wedStart1: '', wedStart2: '', satStart: '09:00', openMin: 90, lessons: 3, lessonMin: 20, weekdayStart: '', practiceMin: 120, place: '', pitchers: [] };
 /** Offseason sessions: what pitchers throw (the preseason ramp for a pitcher already throwing), then what the two-player lessons work on that day. */
+/** The count and effort come from Road to the season, so the schedule and each player's road always match. */
+const penPlan = (date: string, extra: string): string => {
+  const row = ROWS[rampWeek(date)];
+  const day = (weekday(date) >= 4 ? row.late : row.early)!;
+  return `Bullpen up to ${day.n} pitches at ${day.effort}. ${extra}`;
+};
 const OPEN_PLAN: Record<string, [string, string, string]> = {
-  '2027-01-02': ['Catch play out to 90 to 120 feet on a line. No mound yet.', 'His one focus', 'Film a few easy throws from the side. Pick the one thing he works on this month.'],
-  '2027-01-06': ['Bullpen up to 20 pitches at about 80% of your best velocity. Fastball and changeup.', 'Fastball command', 'Rocker throws, then walking windups, 3 to 5 each at catch-play effort. One target, middle of the zone.'],
-  '2027-01-09': ['Bullpen up to 20 pitches at about 80% of your best velocity. Fastball and changeup.', 'Changeup', 'Set his grip, then 5 to 8 easy throws with fastball arm speed.'],
-  '2027-01-13': ['Bullpen up to 20 pitches at 80 to 85%. Fastball and changeup.', 'Windup and stretch', 'Front leg land strong, 3 to 5 throws each way. Same timing from both.'],
-  '2027-01-16': ['Bullpen up to 20 pitches at 80 to 85%. Fastball and changeup.', 'Changeup off the fastball', 'Fastball, then changeup, same target and same arm speed. 3 to 5 pairs at catch-play effort.'],
-  '2027-01-20': ['Bullpen up to 25 pitches at 85%. Add the curveball.', 'Curveball', 'Grip and release up close, then 5 to 8 easy spins to a partner.'],
-  '2027-01-23': ['Bullpen up to 20 pitches at 85%. All three pitches.', 'Curveball for a strike', 'Start it at the catcher\u2019s mask and let it fall in. 5 to 8 easy throws.'],
-  '2027-01-27': ['Bullpen up to 25 pitches at 85%. All three pitches.', 'Holding runners', 'Change your hold times. Time him to the plate with a phone, no throw needed.'],
-  '2027-01-30': ['Bullpen up to 25 pitches at 85%. All three pitches.', 'Fielding the position', 'Bunts and covering first. Footwork first, easy throws.'],
-  '2027-02-03': ['Lighter week. Bullpen up to 20 pitches at 85%.', 'Changeup check', 'Same grip, same arm speed as the fastball. 5 easy throws.'],
-  '2027-02-06': ['Lighter week. Bullpen up to 20 pitches at 85%.', 'Changeup check', 'Same grip, same arm speed as the fastball. 5 easy throws.'],
-  '2027-02-10': ['Bullpen up to 30 pitches at 90%. Last 5 fastballs at full effort.', 'Full effort, same delivery', 'Drive drill, 3 to 5 throws at catch-play effort. Then talk through what stays the same at full effort.'],
-  '2027-02-13': ['Bullpen up to 30 pitches at 90%.', 'Two-pitch sequences', 'Fastball sets up the changeup and curveball. He says his two best pairs out loud.'],
-  '2027-02-17': ['Bullpen up to 35 pitches at 90 to 95%, one at full effort with all three pitches.', 'Pickoffs', 'Pivot pickoffs, 3 to 5 easy throws, then the move to first.'],
-  '2027-02-20': ['Bullpen up to 35 pitches at 90 to 95%.', 'His one focus', 'Film a few easy throws again. Compare them with January.'],
-  '2027-02-24': ['Bullpen up to 35 pitches at full effort.', 'Game routine', 'He writes his warm-up, between innings and day-after routine.'],
+  '2027-01-02': ['Fastball and changeup.', 'His one focus', 'Film a few easy throws from the side. Pick the one thing he works on this month.'],
+  '2027-01-06': ['Fastball and changeup.', 'Fastball command', 'Rocker throws, then walking windups, 3 to 5 each at catch-play effort. One target, middle of the zone.'],
+  '2027-01-09': ['Fastball and changeup.', 'Changeup', 'Set his grip, then 5 to 8 easy throws with fastball arm speed.'],
+  '2027-01-13': ['Fastball and changeup.', 'Windup and stretch', 'Front leg land strong, 3 to 5 throws each way. Same timing from both.'],
+  '2027-01-16': ['Fastball and changeup.', 'Changeup off the fastball', 'Fastball, then changeup, same target and same arm speed. 3 to 5 pairs at catch-play effort.'],
+  '2027-01-20': ['Add about 5 easy curveballs.', 'Curveball', 'Grip and release up close, then 5 to 8 easy spins to a partner.'],
+  '2027-01-23': ['Add about 5 easy curveballs.', 'Curveball for a strike', 'Start it at the catcher\u2019s mask and let it fall in. 5 to 8 easy throws.'],
+  '2027-01-27': ['Add about 5 easy curveballs.', 'Holding runners', 'Change your hold times. Time him to the plate with a phone, no throw needed.'],
+  '2027-01-30': ['Add about 5 easy curveballs.', 'Fielding the position', 'Bunts and covering first. Footwork first, easy throws.'],
+  '2027-02-03': ['Lighter week.', 'Changeup check', 'Same grip, same arm speed as the fastball. 5 easy throws.'],
+  '2027-02-06': ['Lighter week.', 'Changeup check', 'Same grip, same arm speed as the fastball. 5 easy throws.'],
+  '2027-02-10': ['Last 5 fastballs at full effort.', 'Full effort, same delivery', 'Drive drill, 3 to 5 throws at catch-play effort. Then talk through what stays the same at full effort.'],
+  '2027-02-13': ['Long toss first.', 'Two-pitch sequences', 'Fastball sets up the changeup and curveball. He says his two best pairs out loud.'],
+  '2027-02-17': ['All pitches.', 'Pickoffs', 'Pivot pickoffs, 3 to 5 easy throws, then the move to first.'],
+  '2027-02-20': ['Long toss or pulldowns first.', 'His one focus', 'Film a few easy throws again. Compare them with January.'],
+  '2027-02-24': ['All pitches.', 'Game routine', 'He writes his warm-up, between innings and day-after routine.'],
 };
 
 /** Open throwing: each player works through his own app. Coaches supervise only. */
@@ -188,15 +196,15 @@ export function practiceBlocks(total: number, plan: string, n: number, light: bo
 /** The ten practice days before the opener. Big pitching days land on Mar 4 and 5; nobody throws both. */
 const PRE_PLAN: Record<string, string> = {
   '2027-02-26': 'Catch play and fielding. No bullpens, two days after the last one.',
-  '2027-02-27': 'Live hitters: 15 to 25 pitches each.',
+  '2027-02-27': 'Live hitters: up to 20 pitches each.',
   '2027-03-01': 'Catch play, bunts and covering first. Pitchers who did not face hitters Saturday throw a bullpen.',
-  '2027-03-02': 'Short bullpen, up to 20 pitches.',
+  '2027-03-02': 'Short bullpen, up to 15 pitches.',
   '2027-03-03': 'Light catch play, holding runners.',
-  '2027-03-04': 'Simulated game, group 1: the March 10 and 11 starters 35 to 45 pitches with breaks between innings.',
-  '2027-03-05': 'Simulated game, group 2: the March 13 starter 35 to 45 pitches, relievers 15 to 25.',
+  '2027-03-04': 'Simulated game, group 1: the March 10 and 11 starters up to 45 pitches with breaks between innings.',
+  '2027-03-05': 'Simulated game, group 2: the March 13 starter up to 45 pitches, relievers up to 25.',
   '2027-03-06': 'Recovery throwing for anyone who pitched Thursday or Friday. Team defense.',
-  '2027-03-08': 'March 10 and 11 starters: short bullpen, 15 to 20 pitches. Signs and game routine.',
-  '2027-03-09': 'Light day before the opener. March 13 starter: short bullpen, 15 to 20 pitches.',
+  '2027-03-08': 'March 10 and 11 starters: short bullpen, up to 15 pitches. Signs and game routine.',
+  '2027-03-09': 'Light day before the opener. March 13 starter: short bullpen, up to 15 pitches.',
 };
 
 /** Practice days in season get their pitching plan from the games around them. */
@@ -230,7 +238,8 @@ export function buildSchedule(s: BuildSettings, away: Away[], coach = 'Coach Rou
 
   // Offseason: open throwing Wednesday (two sessions) and Saturday until the first official practice, then two-player
   // lessons once it is over. More than two players in one place counts as open throwing, so the two never overlap.
-  for (const [planned, [plan, topic, how]] of Object.entries(OPEN_PLAN)) {
+  for (const [planned, [extra, topic, how]] of Object.entries(OPEN_PLAN)) {
+    const plan = penPlan(planned, extra);
     const wed = weekday(planned) === 3;
     const outAt = (date: string, start: string) => mine.some((a) => isOut(a, { date, start, end: start ? addMinutes(start, s.openMin) : '' }));
     // The coach is out Wednesday but not Tuesday: hold it Tuesday. Free only early on a Saturday: finish before he has to leave.

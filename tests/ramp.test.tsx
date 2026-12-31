@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { FULL_ROW, capMph, penLine, ramp, weekStart, ROWS } from '../src/lib/ramp';
+import { FULL_ROW, bigDay, capMph, daysLine, penLine, ramp, weekStart, ROWS } from '../src/lib/ramp';
+import { calendarCap } from '../src/lib/readiness';
+import { DEFAULTS, buildSchedule, weekday } from '../src/lib/schedule';
 import { youtubeId } from '../src/plan/videos';
 
 describe('road to the season', () => {
@@ -41,6 +43,41 @@ describe('road to the season', () => {
     expect(capMph(78, ROWS[0])).toBe(62);
     expect(capMph(null, ROWS[0])).toBeNull();
     expect(capMph(78, ROWS[FULL_ROW])).toBeNull();
+  });
+});
+
+describe('the count builds smoothly into the first game', () => {
+  it('the biggest day never drops except in the lighter week, and never jumps by more than 10', () => {
+    ROWS.slice(1).forEach((r, i) => {
+      const step = bigDay(r) - bigDay(ROWS[i]);
+      expect(step).toBeLessThanOrEqual(10);
+      if (step < 0) expect(r.focus).toMatch(/^Lighter on purpose/);
+    });
+    expect(Math.max(...ROWS.map(bigDay))).toBe(bigDay(ROWS.at(-1)!));
+  });
+
+  it('two days added together never jump by more than 10 a week once both days are on', () => {
+    const sum = (r: (typeof ROWS)[number]) => (r.early?.n ?? 0) + (r.late?.n ?? 0);
+    ROWS.slice(2).forEach((r, i) => expect(sum(r) - sum(ROWS[i + 1])).toBeLessThanOrEqual(10));
+  });
+
+  it('gives each day its own number, never the Wednesday count on Saturday', () => {
+    const pens = ['2027-01-02', '2027-01-06', '2027-01-13', '2027-01-20', '2027-01-27', '2027-02-03', '2027-02-10'];
+    const r = ramp({ today: '2027-02-17', penDays: pens, painDays: [], stopped: false });
+    expect(daysLine(r.row)).toBe('35 Wednesday, 15 easy Saturday');
+    expect(penLine(r, '2027-02-17')).toBe('Bullpen: Up to 35 pitches at 90 to 95%.');
+    expect(penLine(r, '2027-02-20')).toBe('Bullpen: Up to 15 pitches at about 80%.');
+    expect(penLine(r, '2027-02-27')).toBe('Bullpen: Up to 20 pitches to live hitters at 100%.');
+  });
+
+  it('the team schedule and Game readiness use the same counts', () => {
+    const open = buildSchedule(DEFAULTS, []).filter((e) => e.kind === 'open');
+    expect(open.length).toBeGreaterThan(0);
+    for (const e of open) {
+      const row = ROWS.find((r) => e.date >= weekStart(r.week) && e.date < weekStart(r.week + 1))!;
+      expect(e.plan).toContain(`Bullpen up to ${(weekday(e.date) >= 4 ? row.late : row.early)!.n} pitches`);
+      expect(calendarCap(e.date)).toBe(bigDay(row));
+    }
   });
 });
 

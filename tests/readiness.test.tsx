@@ -64,7 +64,7 @@ describe('readiness rules', () => {
   });
 
   it('holds instead of stepping up after missed time or too few throwing days', () => {
-    const missed = readiness(input('2027-01-26', [['2027-01-16', 30]], ['2027-01-24', '2027-01-25', '2027-01-26']));
+    const missed = readiness(input('2027-02-02', [['2027-01-20', 30]], ['2027-01-31', '2027-02-01', '2027-02-02']));
     expect(missed.state).toBe('holding');
     expect(missed.next!.pitches).toBe(25); // repeats 30, capped by that week's lighter calendar row
     const thin = readiness(input('2027-01-20', [['2027-01-16', 25]]));
