@@ -7,6 +7,7 @@ import {
   parentOkLine, setCoachNote,
 } from '../lib/playerApp';
 import { CoachNoteBox } from './CoachNote';
+import { isPitcher } from '../lib/positions';
 import { OwnPlanEditor } from './OwnPlan';
 import type { Athlete } from '../types';
 
@@ -70,6 +71,7 @@ export function PlayerAppPanel({ athlete }: { athlete: Athlete }) {
   useEffect(() => { if (on) void load(); }, [on, athlete.id]);
 
   if (!on || athlete.fictional) return null;
+  const pitcher = athlete.staff || isPitcher(athlete);
 
   async function act(fn: () => Promise<unknown>) {
     setBusy(true);
@@ -108,13 +110,14 @@ export function PlayerAppPanel({ athlete }: { athlete: Athlete }) {
       {remote && (
         <>
           <p>Username: <strong>{remote.username}</strong></p>
-          <p className="hint">
+          {!pitcher && <p className="hint">He sees the team schedule, your note, and what his coaches put under Hitting, Fielding and Mental.</p>}
+          {pitcher && <p className="hint">
             Parent OK: <strong>{parentOkLine(remote)}</strong>.
             {' '}Arm check-ins from his phone are <strong>{remote.arm_permission ? 'on' : 'off'}</strong>
             {remote.arm_permission ? '' : ' until then, and his photo stays on this phone'}. His bullpens and focus points show on his phone either way.
-          </p>
+          </p>}
           <div className="row">
-            {!remote.arm_permission && confirm !== 'permission' && <button className="btn" onClick={() => setConfirm('permission')}>Record a parent OK by hand</button>}
+            {pitcher && !remote.arm_permission && confirm !== 'permission' && <button className="btn" onClick={() => setConfirm('permission')}>Record a parent OK by hand</button>}
             {confirm === 'permission' && (
               <>
                 <span>His parent said OK by text or on paper.</span>
@@ -122,11 +125,11 @@ export function PlayerAppPanel({ athlete }: { athlete: Athlete }) {
                 <button className="btn ghost" onClick={() => setConfirm(null)}>Cancel</button>
               </>
             )}
-            {remote.arm_permission && <button className="btn ghost" disabled={busy} onClick={() => act(() => setArmPermission(remote.id, false))}>Turn arm check-ins off</button>}
+            {pitcher && remote.arm_permission && <button className="btn ghost" disabled={busy} onClick={() => act(() => setArmPermission(remote.id, false))}>Turn arm check-ins off</button>}
             <button className="btn" disabled={busy} onClick={() => act(async () => { setLogin(await newPassword(remote.id)); setCopied(false); })}>New password</button>
           </div>
           <CoachNoteBox key={remote.id + (remote.coach_note_at ?? '')} note={remote.coach_note ?? ''} at={remote.coach_note_at} onSave={async (t) => { await setCoachNote(await ensureCoach(), remote.id, t); await load(); }} />
-          <OwnPlanEditor key={remote.id + remote.trainer_program.join('|')} lines={remote.trainer_program} note={remote.trainer_note} onSave={async (lines, note) => { await setTrainerProgram(await ensureCoach(), remote.id, lines, note); await load(); }} />
+          {pitcher && <OwnPlanEditor key={remote.id + remote.trainer_program.join('|')} lines={remote.trainer_program} note={remote.trainer_note} onSave={async (lines, note) => { await setTrainerProgram(await ensureCoach(), remote.id, lines, note); await load(); }} />}
           {confirm === 'remove' ? (
             <div className="row">
               <span>Remove {displayName(athlete)}&rsquo;s login and everything on the server for him? This phone keeps its records.</span>

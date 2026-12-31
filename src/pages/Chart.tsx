@@ -1,3 +1,4 @@
+import { isPitcher } from '../lib/positions';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { db, displayName } from '../db';
@@ -16,7 +17,7 @@ const ACTIVE = 'chart.active';
  */
 export function Chart({ pick }: { pick?: string | null }) {
   const today = boiseDate();
-  const athletes = useLiveQuery(() => db.athletes.filter((a) => !a.archived).toArray(), []);
+  const athletes = useLiveQuery(() => db.athletes.filter((a) => !a.archived && (a.staff || isPitcher(a))).toArray(), []);
   const todays = useLiveQuery(async () => {
     const sessions = await db.sessions.where('date').equals(today).toArray();
     const pitches = await db.pitches.where('date').equals(today).toArray();

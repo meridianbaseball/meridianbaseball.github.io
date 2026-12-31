@@ -1,4 +1,5 @@
 // Arm strength test (More > Arm strength): a hanging scale on a strap and a grip gauge. Coach phone only.
+import { isPitcher } from '../lib/positions';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { db, displayName } from '../db';
@@ -94,7 +95,7 @@ export function ArmStrengthPage({ pick }: { pick?: string | null }) {
   const [open, setOpen] = useState<string | null>(pick ?? null);
   const data = useLiveQuery(async () => {
     const [athletes, armTests, tests, checkins, concerns, sessions, pitches] = await Promise.all([
-      db.athletes.filter((a) => !a.archived && !a.staff).toArray(), db.armTests.toArray(), db.tests.toArray(), db.checkins.toArray(), db.concerns.toArray(), db.sessions.toArray(),
+      db.athletes.filter((a) => !a.archived && !a.staff && isPitcher(a)).toArray(), db.armTests.toArray(), db.tests.toArray(), db.checkins.toArray(), db.concerns.toArray(), db.sessions.toArray(),
       db.pitches.filter((p) => p.mph !== null).toArray(),
     ]);
     athletes.sort((a, b) => displayName(a).localeCompare(displayName(b)));

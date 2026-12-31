@@ -1,5 +1,6 @@
 // One pitcher's own plan, from what the athletic trainer says. It takes the place of the team plan at every number until a coach ends it.
 // The app never writes any of it: every line is typed in by a coach.
+import { isPitcher } from '../lib/positions';
 import { useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { must, setTrainerProgram, type RemotePlayer } from '../lib/playerApp';
@@ -58,10 +59,10 @@ export function OwnPlanEditor({ lines, note: savedNote, onSave }: { lines: strin
   );
 }
 
-type Row = Pick<RemotePlayer, 'id' | 'first_name' | 'last_name' | 'trainer_program' | 'trainer_note' | 'staff'>;
+type Row = Pick<RemotePlayer, 'id' | 'first_name' | 'last_name' | 'trainer_program' | 'trainer_note' | 'staff' | 'positions'>;
 export async function loadOwnPlans(sb: SupabaseClient): Promise<Row[]> {
-  const rows = must(await sb.from('players').select('id, first_name, last_name, trainer_program, trainer_note, staff').eq('active', true).order('first_name')) as Row[];
-  return rows.filter((p) => !p.staff).map((p) => ({ ...p, trainer_program: p.trainer_program ?? [], trainer_note: p.trainer_note ?? '' }));
+  const rows = must(await sb.from('players').select('id, first_name, last_name, trainer_program, trainer_note, staff, positions').eq('active', true).order('first_name')) as Row[];
+  return rows.filter((p) => !p.staff && isPitcher(p)).map((p) => ({ ...p, trainer_program: p.trainer_program ?? [], trainer_note: p.trainer_note ?? '' }));
 }
 
 /** Everyone on his own plan, and a way to give a pitcher one. */

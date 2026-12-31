@@ -11,7 +11,8 @@ import { Brand } from './components/Brand';
 import { More } from './pages/More';
 import { CoachesPage } from './pages/Coaches';
 import { DepthChart } from './pages/DepthChart';
-import { PitcherPage } from './pages/PitcherPage';
+import { PlayerPage } from './pages/PlayerPage';
+import { AddList } from './pages/AddList';
 import { SlowMoCheck } from './pages/SlowMoCheck';
 import { FocusPage } from './pages/Focus';
 import { ExerciseVideos } from './pages/ExerciseVideos';
@@ -55,6 +56,7 @@ export function App() {
   else if (path === '/program' || path.startsWith('/readiness')) page = <Program key={query} pick={param('p')} />;
   else if (path === '/chart') page = <Chart key={query} pick={param('p')} />;
   else if (path === '/depth') page = <DepthChart />;
+  else if (path === '/roster/list') page = <AddList />;
   else if (path === '/schedule') page = <SchedulePage />;
   else if (path === '/more') page = <More />;
   else if (path === '/coaches') page = <CoachesPage />;
@@ -65,8 +67,8 @@ export function App() {
   else if (path === '/lifts') page = <LiftsPage />;
   else if (path === '/arm-strength') page = <ArmStrengthPage key={query} pick={param('p')} />;
   else if (path.startsWith('/progress')) page = <Progress />;
-  else if (athleteMatch && athleteMatch[1] !== 'new' && !athleteMatch[1].endsWith('/edit')) page = <PitcherPage key={athleteMatch[1]} id={decodeURIComponent(athleteMatch[1])} />;
-  else if (athleteMatch) page = <AthleteForm key={athleteMatch[1] + query} id={decodeURIComponent(athleteMatch[1].replace(/\/edit$/, ''))} staff={param('staff') === '1'} />;
+  else if (athleteMatch && athleteMatch[1] !== 'new' && !athleteMatch[1].endsWith('/edit')) page = <PlayerPage key={athleteMatch[1]} id={decodeURIComponent(athleteMatch[1])} />;
+  else if (athleteMatch) page = <AthleteForm key={athleteMatch[1] + query} id={decodeURIComponent(athleteMatch[1].replace(/\/edit$/, ''))} staff={param('staff') === '1'} field={param('side') === 'field'} />;
   else if (route.startsWith('/train')) page = <Trainer />;
   else if (route.startsWith('/settings')) page = <Settings />;
   else page = <Roster />;

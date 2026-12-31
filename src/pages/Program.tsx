@@ -1,4 +1,5 @@
 // The throwing program, one line per pitcher: what he throws this week. Tap to say where he starts.
+import { isPitcher } from '../lib/positions';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, displayName } from '../db';
 import { Photo, navigate } from '../components/common';
@@ -12,7 +13,7 @@ import { programFor } from '../lib/program';
 export function Program({ pick }: { pick: string | null }) {
   const today = boiseDate();
   const rows = useLiveQuery(async () => {
-    const list = await db.athletes.filter((a) => !a.archived && !a.staff).toArray();
+    const list = await db.athletes.filter((a) => !a.archived && !a.staff && isPitcher(a)).toArray();
     return (await Promise.all(list.map((a) => programFor(db, a, today)))).sort((x, y) => Number(y.athlete.id === pick) - Number(x.athlete.id === pick) || Number(y.road.state === 'stopped') - Number(x.road.state === 'stopped') || x.athlete.lastName.localeCompare(y.athlete.lastName));
   }, [today, pick]);
   return (
