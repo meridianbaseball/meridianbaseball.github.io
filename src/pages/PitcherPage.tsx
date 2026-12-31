@@ -17,7 +17,6 @@ import { clock } from '../lib/schedule';
 import { shortName } from '../lib/sync';
 import { schedule } from '../plan/cycle';
 import { type Feel } from '../plan/plans';
-import { ShowSources } from '../plan/sources';
 import { PlanView, dayPlan, roleIn, withPen, wordFor } from '../plan/PlanPage';
 import { armStateOn, coachLine, entriesFrom, feelOf, holdFrom } from '../lib/soreness';
 import { shown, shownOr } from '../lib/armScale';
@@ -194,7 +193,7 @@ export function PitcherPage({ id }: { id: string }) {
           ? <CheckInForm athleteId={id} date={today} lastScale={arm.find((c) => c.date < today && typeof c.armScale === 'number')?.armScale ?? null} onDone={() => setCheckIn(false)} />
           : <p><button className="btn small" onClick={() => setCheckIn(true)}>Arm check-in</button></p>)}
         {turn && dayFeel !== 'pain' && <p className="today-line">{turn.kind === 'lesson' ? 'Two at a time' : 'His group'}{turn.start ? ` at ${clock(turn.start)}` : ''}{turn.lead ? ` with ${turn.lead}` : ''}.</p>}
-        {own && dayFeel !== 'pain' ? <OwnPlan lines={own.lines} note={own.note} sore={pick === 0 && dayFeel === 'sore'} /> : <ShowSources.Provider value={coach}><VideoContext.Provider value={videos}><EditsContext.Provider value={edits}><PlanView plan={withDrill(withPen(applyEdits(plan, edits, armNow.stage === 'full'), penLine(road, sel.date)), armNow, sel.role, a.working?.drill)} feel={dayFeel} day={null} onReset={() => setPick(0)} resetLabel="Back to today" hideReset quiet focus={focus} /></EditsContext.Provider></VideoContext.Provider></ShowSources.Provider>}
+        {own && dayFeel !== 'pain' ? <OwnPlan lines={own.lines} note={own.note} sore={pick === 0 && dayFeel === 'sore'} /> : <VideoContext.Provider value={videos}><EditsContext.Provider value={edits}><PlanView plan={withDrill(withPen(applyEdits(plan, edits, armNow.stage === 'full'), penLine(road, sel.date)), armNow, sel.role, a.working?.drill)} feel={dayFeel} day={null} onReset={() => setPick(0)} resetLabel="Back to today" hideReset quiet focus={focus} /></EditsContext.Provider></VideoContext.Provider>}
       </section>
 
       <div className="folds">

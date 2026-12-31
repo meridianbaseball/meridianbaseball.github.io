@@ -4,6 +4,8 @@ import { DEFAULT_VIDEOS, VideoContext, WatchVideo, searchUrl } from '../plan/vid
 import { SECTIONS, WHEN, newId, saveMove, sectionList, setRemoved, useMoves, type Moves, type Section } from '../plan/moves';
 import type { Exercise } from '../plan/plans';
 import { ensureCoach, playerAppOn } from '../lib/playerApp';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { SoreLevels } from '../components/PlanEditor';
 
 export function ExerciseVideos() {
   const on = playerAppOn();
@@ -16,8 +18,9 @@ export function ExerciseVideos() {
           : !m.loaded ? (m.error ? <><p className="error" role="alert">The list didn&rsquo;t load. Check your connection.</p><button className="btn" onClick={() => void m.reload()}>Try again</button></> : <p className="hint">Loading&hellip;</p>)
             : (
               <>
-                <p className="hint">Changes show in every player&rsquo;s app. A new name or video follows the exercise into every section.</p>
-                {SECTIONS.map((s) => <SectionPanel key={s.id} s={s} m={m} />)}
+                <p className="hint">Changes show in every player&rsquo;s app and on The plan. A new name or video follows the exercise everywhere.</p>
+                {SECTIONS.map((s) => <SectionPanel key={s.id} s={s} m={m} getClient={ensureCoach} />)}
+                <section className="moves" aria-label="Sore days"><h2>Sore days</h2><p className="hint">What a 3, 4 or 5 does. The same cards as on The plan.</p><SoreLevels m={m} getClient={ensureCoach} /></section>
               </>
             )}
       </div>
@@ -25,7 +28,8 @@ export function ExerciseVideos() {
   );
 }
 
-function SectionPanel({ s, m }: { s: (typeof SECTIONS)[number]; m: Moves }) {
+/** One section of the list, with add, edit and delete. The plan page uses it too, so there is one list behind both. */
+export function SectionPanel({ s, m, getClient }: { s: (typeof SECTIONS)[number]; m: Moves; getClient: () => Promise<SupabaseClient> }) {
   const { on, off } = sectionList(m.edits, s.id);
   /** The row being edited, or 'new'. */
   const [open, setOpen] = useState<string | null>(null);
@@ -36,8 +40,8 @@ function SectionPanel({ s, m }: { s: (typeof SECTIONS)[number]; m: Moves }) {
     setMsg('');
     try { await f(); await m.reload(); setOpen(null); setMsg(done); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   }
-  const remove = (x: Exercise, gone: boolean) => run(async () => setRemoved(await ensureCoach(), m.edits, s.id, x.id, gone), gone ? `${x.name} deleted.` : `${x.name} is back.`);
-  const save = (id: string, original?: string) => (d: Draft) => run(async () => saveMove(await ensureCoach(), m.edits, s.id, id, d, original), 'Saved.');
+  const remove = (x: Exercise, gone: boolean) => run(async () => setRemoved(await getClient(), m.edits, s.id, x.id, gone), gone ? `${x.name} deleted.` : `${x.name} is back.`);
+  const save = (id: string, original?: string) => (d: Draft) => run(async () => saveMove(await getClient(), m.edits, s.id, id, d, original), 'Saved.');
   return (
     <section className="moves" aria-labelledby={`moves-${s.id}`}>
       <h2 id={`moves-${s.id}`}>{s.title}</h2>

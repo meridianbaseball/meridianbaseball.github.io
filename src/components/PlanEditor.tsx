@@ -1,46 +1,63 @@
-// The sore arm plan, number by number, as he sees it, with an Edit button on 3, 4 and 5 for every coach.
-import { useCallback, useContext, useEffect, useState } from 'react';
+// The plan, number by number, as he sees it. Every coach can change the regular plan (the exercise list) and what a 3, 4 or 5 does.
+import { useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BANDS, builtIn, sorePlan, stateFromFeel } from '../lib/soreness';
 import { choices, itemThrows, noThrowing, problem, saveLevel, usePlanLevels, type LevelKey, type LevelRow, type SavedItem, type SavedLevel, type SavedStep } from '../lib/planLevels';
 import { EX } from '../plan/plans';
 import { StepList } from '../plan/StepList';
-import { VideoContext } from '../plan/videos';
-import { EditsContext, SECTIONS, addedTo, applyEdits, nameOf, useMoves, type Edit } from '../plan/moves';
+import { DEFAULT_VIDEOS, VideoContext, saveVideo, searchUrl, youtubeId } from '../plan/videos';
+import { PlanGuide } from './TrackPanel';
+import { EditsContext, SECTIONS, addedTo, applyEdits, nameOf, newId, renameEverywhere, useMoves, type Edit, type Moves } from '../plan/moves';
 import { OwnPlans, loadOwnPlans } from './OwnPlan';
 
 const NAMES: Record<LevelKey, string> = { '3': 'Catch day', '3pen': 'Bullpen day', '4': 'A 4', '5': 'A 5' };
 const KEYS: Record<string, LevelKey[]> = { '3': ['3', '3pen'], '4': ['4'], '5': ['5'] };
 
-/** `getClient` null: the coach login is off, so the plan shows but can't be changed. */
-export function SorePlanBoard({ getClient }: { getClient: (() => Promise<SupabaseClient>) | null }) {
-  const { rows, levels, reload } = usePlanLevels(getClient);
-  const { videos, edits } = useMoves(getClient);
+type Client = (() => Promise<SupabaseClient>) | null;
+
+/** Every number on one page. `getClient` null: the coach login is off, so the plan shows but can't be changed. */
+export function PlanBoard({ getClient }: { getClient: Client }) {
+  const m = useMoves(getClient);
   const [players, setPlayers] = useState<Awaited<ReturnType<typeof loadOwnPlans>> | null>(null);
   const loadPlayers = useCallback(async () => { if (getClient) setPlayers(await loadOwnPlans(await getClient())); }, [getClient]);
   useEffect(() => { loadPlayers().catch(() => undefined); }, [loadPlayers]);
-  const own = players?.filter((p) => p.trainer_program.length).length ?? 0;
   return (
-    <VideoContext.Provider value={videos}><EditsContext.Provider value={edits}>
-      <section aria-label="Sore arm plan">
-        <h2>Sore arm plan</h2>
-        <p className="hint">Starts on its own from his check-in number, and ends the same way.{getClient ? ' Change what a 3, 4 or 5 does and every pitcher\u2019s app follows.' : ' Turn on automatic saving in Settings to change it.'}</p>
-        {BANDS.map((b, i) => {
-          const keys = KEYS[b.range];
-          return (
-            <details key={b.range} className={`panel level l${i}`}>
-              <summary><span className="level-num">{b.range}</span><span className="grow"><strong>{b.name}</strong><span className="hint">{b.feels}</span></span>{b.range === '5' && own > 0 && <span className="pill">{own} on his own plan</span>}</summary>
-              <p>{b.today}</p>
-              {keys && <LevelBox keys={keys} rows={rows} levels={levels} getClient={getClient} reload={reload} />}
-              {b.range === '5' && getClient && <OwnPlans getClient={getClient} rows={players} reload={loadPlayers} />}
-              {b.range === 'Pain' && <p className="hint">This one stays as it is, so pain always means stop.</p>}
-            </details>
-          );
-        })}
-        <p className="hint">After pain, once the athletic trainer clears him: three easy throwing days, then his next bullpen. A missed bullpen is never made up, and a week with one repeats, so he may open the season with a shorter pitch count.</p>
-        <p className="hint">Sore in the same spot at two check-ins in a row, 3 or higher: athletic trainer, and he gets the built-in day until then.</p>
-      </section>
+    <VideoContext.Provider value={m.videos}><EditsContext.Provider value={m.edits}>
+      <p className="hint">Tap a number to see what he does that day.{getClient ? ' Change it there, and every pitcher\u2019s app and the Exercise videos page follow.' : ' Turn on automatic saving in Settings to change it.'}</p>
+      <LevelCard i={0}><PlanGuide m={m} getClient={getClient} /></LevelCard>
+      <SoreLevels m={m} getClient={getClient} five={getClient && <OwnPlans getClient={getClient} rows={players} reload={loadPlayers} />} own={players?.filter((p) => p.trainer_program.length).length ?? 0} />
+      <LevelCard i={4}>
+        <p>This one can&rsquo;t be changed, so pain always means stop.</p>
+        <p className="hint">Once the athletic trainer clears him: three easy throwing days, then his next bullpen. A missed bullpen is never made up.</p>
+      </LevelCard>
+      <p className="hint">Sore in the same spot at two check-ins in a row, 3 or higher: athletic trainer, and he gets the built-in day until then.</p>
     </EditsContext.Provider></VideoContext.Provider>
+  );
+}
+
+/** The 3, 4 and 5, here and at the bottom of the Exercise videos page: the same cards on the same saved plan. */
+export function SoreLevels({ m, getClient, five, own = 0 }: { m: Moves; getClient: Client; five?: ReactNode; own?: number }) {
+  const { rows, levels, reload } = usePlanLevels(getClient);
+  return (
+    <EditsContext.Provider value={m.edits}>
+      {[1, 2, 3].map((i) => (
+        <LevelCard key={i} i={i} tag={i === 3 && own > 0 ? `${own} on his own plan` : ''}>
+          <LevelBox keys={KEYS[BANDS[i].range]} rows={rows} levels={levels} getClient={getClient} reload={async () => { await Promise.all([reload(), m.reload()]); }} />
+          {i === 3 && five}
+        </LevelCard>
+      ))}
+    </EditsContext.Provider>
+  );
+}
+
+function LevelCard({ i, tag, children }: { i: number; tag?: string; children: ReactNode }) {
+  const b = BANDS[i];
+  return (
+    <details className={`panel level l${i}`}>
+      <summary><span className="level-num">{b.range}</span><span className="grow"><strong>{b.name}</strong><span className="hint">{b.feels}</span></span>{tag && <span className="pill">{tag}</span>}</summary>
+      <p>{b.today}</p>
+      {children}
+    </details>
   );
 }
 
@@ -74,28 +91,59 @@ function LevelBox({ keys, rows, levels, getClient, reload }: { keys: LevelKey[];
 const OWN = 'own';
 /** Exercises coaches added on the Exercise videos page, once each. */
 const teamAdded = (edits: Edit[], k: LevelKey) => [...new Map(SECTIONS.flatMap((s) => (noThrowing(k) && s.id === 'throw' ? [] : addedTo(edits, s.id))).map((x) => [x.id, x])).values()].filter((x) => !noThrowing(k) || !itemThrows(x));
+
+/** A name and a video belong to the exercise, so changing them here changes them everywhere. Held until he saves. */
+type Shared = Record<string, { name?: string; url?: string }>;
+
 function LevelEditor({ k, row, getClient, onClose }: { k: LevelKey; row?: LevelRow; getClient: () => Promise<SupabaseClient>; onClose: () => Promise<void> }) {
   // Held from when he tapped Edit, so a background refresh never moves the page under him.
   const [was] = useState(row?.updated_at ?? null);
-  const [d, setD] = useState<SavedLevel>(() => structuredClone(row?.data ?? builtIn(k)));
+  const [d, setD] = useState<SavedLevel>(() => {
+    const x = structuredClone(row?.data ?? builtIn(k));
+    // Every exercise gets an id, so it can have a video.
+    return { ...x, steps: x.steps.map((s) => ({ ...s, items: s.items.map((y) => (y.id ? y : { ...y, id: newId() })) })) };
+  });
+  const [shared, setShared] = useState<Shared>({});
+  const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [undo, setUndo] = useState(false);
   const edits = useContext(EditsContext);
+  const videos = useContext(VideoContext);
   const added = teamAdded(edits, k);
+  const isShared = (id: string) => !!EX[id] || edits.some((e) => e.exercise_id === id && e.added);
+  const nameNow = (x: SavedItem) => shared[x.id!]?.name ?? (isShared(x.id!) ? (EX[x.id!] && x.name && x.id !== 'wristCurls' ? x.name : nameOf(edits, x.id!, x.name ?? EX[x.id!]?.name ?? '')) : x.name ?? '');
   const options = [...choices(k).map((x) => ({ ...x, name: nameOf(edits, x.id, x.name) })), ...added].sort((a, b) => a.name.localeCompare(b.name));
   // Deleted from the team's list, so his app leaves it out here too.
-  const gone = (title: string, id?: string) => !!id && !!EX[id] && applyEdits({ headline: '', say: [], blocks: [{ title, items: [EX[id]] }] }, edits, false).blocks.length === 0;
+  const gone = (title: string, id: string) => !!EX[id] && applyEdits({ headline: '', say: [], blocks: [{ title, items: [EX[id]] }] }, edits, false).blocks.length === 0;
   const step = (i: number, s: Partial<SavedStep> | null) => setD({ ...d, steps: s ? d.steps.map((x, j) => (j === i ? { ...x, ...s } : x)) : d.steps.filter((_, j) => j !== i) });
   const item = (i: number, n: number, x: Partial<SavedItem> | null) => step(i, { items: x ? d.steps[i].items.map((y, j) => (j === n ? { ...y, ...x } : y)) : d.steps[i].items.filter((_, j) => j !== n) });
-  const up = (i: number, n: number) => { const l = [...d.steps[i].items]; [l[n - 1], l[n]] = [l[n], l[n - 1]]; step(i, { items: l }); };
+  const up = (i: number, n: number) => { const l = [...d.steps[i].items]; [l[n - 1], l[n]] = [l[n], l[n - 1]]; step(i, { items: l }); setOpen(null); };
+  const add = (i: number, v: string) => {
+    const t = added.find((x) => x.id === v);
+    const x: SavedItem = v === OWN ? { id: newId(), name: '', dose: '', how: '' } : t ? { id: v, name: t.name, dose: t.dose ?? '' } : { id: v };
+    step(i, { items: [...d.steps[i].items, x] });
+    if (v === OWN) setOpen(x.id!);
+  };
 
   async function save(data: SavedLevel | null) {
-    const bad = data && problem(k, data);
+    // The rules read the names he will see, not the ones the app came with.
+    const bad = data && (problem(k, { ...data, steps: data.steps.map((s) => ({ ...s, items: s.items.map((x) => ({ ...x, name: nameNow(x) })) })) })
+      ?? (Object.values(shared).some((x) => x.url?.trim() && !youtubeId(x.url)) ? 'Paste a link from youtube.com or youtu.be.' : null));
     if (bad) { setError(bad); return; }
     setBusy(true);
     setError('');
-    try { await saveLevel(await getClient(), k, data, was); await onClose(); } catch (e) { setError(navigator.onLine ? (e as Error).message : 'No connection. Try again when you have signal.'); setBusy(false); }
+    try {
+      const sb = await getClient();
+      const used = new Set(data?.steps.flatMap((s) => s.items.map((x) => x.id)));
+      for (const [id, x] of Object.entries(data ? shared : {})) {
+        if (!used.has(id)) continue;
+        if (x.name !== undefined) await renameEverywhere(sb, edits, id, x.name.trim());
+        if (x.url !== undefined) await saveVideo(sb, id, x.url.trim() && x.url.trim() !== DEFAULT_VIDEOS[id] ? x.url : null);
+      }
+      await saveLevel(sb, k, data, was);
+      await onClose();
+    } catch (e) { setError(navigator.onLine ? (e as Error).message : 'No connection. Try again when you have signal.'); setBusy(false); }
   }
 
   return (
@@ -108,23 +156,40 @@ function LevelEditor({ k, row, getClient, onClose }: { k: LevelKey; row?: LevelR
           <label>Time or note<input value={s.note} maxLength={200} onChange={(e) => step(i, { note: e.target.value })} /></label>
           <ul className="edit-items">
             {s.items.map((x, n) => {
-              const name = x.name ?? nameOf(edits, x.id ?? '', EX[x.id ?? '']?.name ?? '');
-              const label = name || `Exercise ${n + 1}`;
+              const id = x.id!;
+              const key = `${i}:${id}`;
+              const name = nameNow(x);
+              const label = name || 'new exercise';
+              const dose = x.dose ?? EX[id]?.dose ?? '';
+              const isOpen = open === key || open === id;
               return (
-                <li key={n}>
-                  {x.id ? <><strong>{name}</strong>{gone(s.title, x.id) && <p className="hint">Deleted on the Exercise videos page, so players don&rsquo;t see it.</p>}</> : <label>Exercise<input value={x.name ?? ''} maxLength={80} onChange={(e) => item(i, n, { name: e.target.value })} /></label>}
-                  <label>How much<input aria-label={`How much: ${label}`} value={x.dose ?? EX[x.id ?? '']?.dose ?? ''} maxLength={80} onChange={(e) => item(i, n, { dose: e.target.value })} /></label>
-                  <details><summary>How to do it</summary><textarea aria-label={`How to do it: ${label}`} rows={4} maxLength={800} value={x.how ?? EX[x.id ?? '']?.how ?? ''} onChange={(e) => item(i, n, { how: e.target.value })} /></details>
-                  <div className="row">
-                    {n > 0 && <button type="button" className="btn small" aria-label={`Move up ${label}`} onClick={() => up(i, n)}>Move up</button>}
+                <li key={id}>
+                  <div className="edit-line">
+                    <span className="grow"><strong>{name || 'New exercise'}</strong><span className="hint">{gone(s.title, id) ? 'Deleted on the Exercise videos page, so players don\u2019t see it.' : dose}</span></span>
+                    <button type="button" className="btn small" aria-expanded={isOpen} aria-label={`${isOpen ? 'Close' : 'Edit'} ${label}`} onClick={() => setOpen(isOpen ? null : key)}>{isOpen ? 'Close' : 'Edit'}</button>
                     <button type="button" className="btn small ghost danger-text" aria-label={`Remove ${label}`} onClick={() => item(i, n, null)}>Remove</button>
                   </div>
+                  {isOpen && (
+                    <div className="stack">
+                      <label>Name<input value={name} maxLength={80} onChange={(e) => {
+                        if (isShared(id)) { setShared({ ...shared, [id]: { ...shared[id], name: e.target.value } }); if (EX[id] && x.name !== undefined) item(i, n, { name: undefined }); } else item(i, n, { name: e.target.value });
+                      }} /></label>
+                      <label>How much<input value={dose} maxLength={80} onChange={(e) => item(i, n, { dose: e.target.value })} /></label>
+                      <label>How to do it<textarea rows={4} maxLength={800} value={x.how ?? EX[id]?.how ?? ''} onChange={(e) => item(i, n, { how: e.target.value })} /></label>
+                      <label>YouTube link<input inputMode="url" autoCapitalize="none" value={shared[id]?.url ?? videos[id] ?? DEFAULT_VIDEOS[id] ?? ''} onChange={(e) => setShared({ ...shared, [id]: { ...shared[id], url: e.target.value } })} /></label>
+                      {isShared(id) && <p className="hint">A new name or link changes this exercise everywhere. How much and how to do it change only here.</p>}
+                      <div className="row">
+                        {name.trim() && <a className="btn small" href={searchUrl(name)} target="_blank" rel="noreferrer">Find on YouTube</a>}
+                        {n > 0 && <button type="button" className="btn small" aria-label={`Move up ${label}`} onClick={() => up(i, n)}>Move up</button>}
+                      </div>
+                    </div>
+                  )}
                 </li>
               );
             })}
           </ul>
           <label>Add an exercise
-            <select value="" onChange={(e) => { const v = e.target.value; if (v) step(i, { items: [...s.items, v === OWN ? { name: '', dose: '', how: '' } : ((t) => (t ? { id: v, name: t.name, dose: t.dose ?? '' } : { id: v }))(added.find((t) => t.id === v))] }); }}>
+            <select value="" onChange={(e) => { if (e.target.value) add(i, e.target.value); }}>
               <option value="">Pick one</option>
               <option value={OWN}>Type my own</option>
               {options.filter((o) => !s.items.some((x) => x.id === o.id)).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
@@ -134,14 +199,16 @@ function LevelEditor({ k, row, getClient, onClose }: { k: LevelKey; row?: LevelR
         </fieldset>
       ))}
       <button type="button" className="btn" onClick={() => setD({ ...d, steps: [...d.steps, { title: '', note: '', items: [] }] })}>Add a step</button>
-      {error && <p className="error" role="alert">{error}</p>}
-      <div className="row save-row">
-        <button className="btn primary" disabled={busy}>{busy ? 'Saving\u2026' : 'Save for everyone'}</button>
-        <button type="button" className="btn ghost" disabled={busy} onClick={() => void onClose()}>Cancel</button>
-      </div>
       {row && (undo ? (
         <div className="row"><span>Put the original plan back for everyone?</span><button type="button" className="btn" disabled={busy} onClick={() => void save(null)}>Yes, put it back</button><button type="button" className="btn ghost" onClick={() => setUndo(false)}>Keep ours</button></div>
       ) : <button type="button" className="btn ghost" onClick={() => setUndo(true)}>Go back to the original</button>)}
+      <div className="save-row">
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="row">
+          <button className="btn primary" disabled={busy}>{busy ? 'Saving\u2026' : 'Save for everyone'}</button>
+          <button type="button" className="btn ghost" disabled={busy} onClick={() => void onClose()}>Cancel</button>
+        </div>
+      </div>
     </form>
   );
 }

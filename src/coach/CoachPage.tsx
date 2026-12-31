@@ -9,8 +9,7 @@ import { FirstGame } from '../components/FirstGame';
 import { firstGame } from '../lib/schedule';
 import { CoachStaff } from '../components/CoachStaff';
 import { CoachNoteBox } from '../components/CoachNote';
-import { PlanGuide } from '../components/TrackPanel';
-import { SorePlanBoard } from '../components/PlanEditor';
+import { PlanBoard } from '../components/PlanEditor';
 import { OwnPlanEditor } from '../components/OwnPlan';
 import { useTopOn } from '../components/common';
 import { SchedulePlanner } from '../components/SchedulePlanner';
@@ -157,7 +156,7 @@ function CoachHome({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
       {team && player && <PlayerDetail p={player} team={team} today={today} onChange={load} />}
       {!player && tab === 'schedule' && <FirstGame game={firstGame(sched.events)} today={today} />}
       {!player && tab === 'schedule' && <SchedulePlanner store={sched} today={today} getClient={staffClient} />}
-      {!player && tab === 'plan' && <><SorePlanBoard getClient={staffClient} /><section className="panel" aria-label="Regular plan"><h2>Regular plan</h2><p className="hint">Every pitcher, unless his arm is sore.</p><PlanGuide /></section></>}
+      {!player && tab === 'plan' && <PlanBoard getClient={staffClient} />}
       {!player && tab === 'staff' && <Staff me={me} />}
       {!player && (
         <nav className="tabs" aria-label="Sections">

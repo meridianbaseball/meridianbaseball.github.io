@@ -14,10 +14,10 @@ import { CATCH, EX, LIGHT_WARMUP, PAIN_PLAN, armLight, lightWarmup, feelFromChec
 import { addDays, planForRole, type Role } from '../plan/cycle';
 
 export const BANDS: Array<{ range: string; name: string; feels: string; today: string }> = [
-  { range: '1 to 2', name: 'Regular plan', feels: SCALE_WORDS[2], today: 'Everything on the regular plan.' },
+  { range: '1 to 2', name: 'Regular plan', feels: SCALE_WORDS[2], today: 'Every pitcher, unless his arm is sore.' },
   { range: '3', name: 'Easy catch', feels: SCALE_WORDS[3], today: 'He still throws, 20 to 25 easy. If it was a bullpen day it turns into an arm care day: easy catch, one light arm set, stretches, legs and hips. The bullpen is not made up.' },
   { range: '4', name: 'Recovery day', feels: SCALE_WORDS[4], today: 'No throwing. Then two easy throwing days before the regular plan is back.' },
-  { range: '5', name: 'Athletic trainer', feels: SCALE_WORDS[5], today: 'No throwing, and he tells the athletic trainer. Give him his own plan below once you know what the trainer wants. Until then he gets this.' },
+  { range: '5', name: 'Athletic trainer', feels: SCALE_WORDS[5], today: 'No throwing, and he tells the athletic trainer. Give him his own plan once you know what the trainer wants. Until then he gets this.' },
   { range: 'Pain', name: 'Stop', feels: 'Sharp, numb or tingling, or it changes how he throws.', today: 'Stop at any number and tell a coach. The athletic trainer sees him and runs the arm. We cover the rest of him.' },
 ];
 
