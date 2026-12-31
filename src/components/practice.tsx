@@ -210,17 +210,35 @@ export function ZoneDiagram({ size = 180 }: { size?: number }) {
   );
 }
 
+/** What each call means. Matches the board above: 6 inches from the set glove, then the 17 by 24 inch box. */
 export function ScoringKey() {
   return (
     <div className="key">
       <ZoneDiagram />
       <dl>
-        <div><dt>T Target</dt><dd>Ball center within 6″ of the original pocket, line included.</dd></div>
-        <div><dt>Z Zone</dt><dd>Outside the circle, inside the 17″ × 24″ box, line included.</dd></div>
-        <div><dt>O Out</dt><dd>Outside the box, or bounced.</dd></div>
-        <div><dt>? No call</dt><dd>View blocked or unsure. Still a pitch.</dd></div>
+        <div><dt>T Target</dt><dd>Within 6″ of where the glove was set. That is about half a glove, any direction.</dd></div>
+        <div><dt>Z Zone</dt><dd>Missed the target, still in the box: plate width, 18″ to 42″ off the ground.</dd></div>
+        <div><dt>O Out</dt><dd>Outside the box, or it bounced.</dd></div>
+        <div><dt>? No call</dt><dd>You couldn't see it or aren't sure. It still counts as a pitch.</dd></div>
       </dl>
-      <p className="hint">Pocket on the plate centerline, 30″ high, same depth every pitch. Judge the ball at arrival, before framing. 4″ over and 4″ up is T. 5″ over and 5″ up is Z. Visual estimates for practice, not umpire strikes.</p>
+      <p className="hint">The glove starts over the middle of the plate, 30″ high, every pitch. Judge from where the glove was set, not where it was caught. Go by the middle of the ball. On a line counts as in.</p>
+    </div>
+  );
+}
+
+const HELP_SEEN = 'calls.helpSeen';
+
+/** Sits right above the call buttons. Open the first time on a phone, then one tap away. */
+export function CallHelp() {
+  const [open, setOpen] = useState(() => !localStorage.getItem(HELP_SEEN));
+  const toggle = () => {
+    localStorage.setItem(HELP_SEEN, '1');
+    setOpen(!open);
+  };
+  return (
+    <div className="call-help">
+      <button type="button" className="btn call-help-btn" aria-expanded={open} onClick={toggle}>{open ? 'Got it, hide this' : 'Target, Zone or Out? See how to call it'}</button>
+      {open && <div className="panel"><ScoringKey /></div>}
     </div>
   );
 }
@@ -323,6 +341,8 @@ export function SummaryTable({ rows, previous }: { rows: PitchRecord[]; previous
   );
 }
 
+const CALL_MEANS: Record<(typeof CALLS)[number], string> = { T: 'within 6″', Z: 'in the box', O: 'outside it', '?': 'not sure' };
+
 export function CallButtons({ onCall, disabled }: { onCall: (c: (typeof CALLS)[number]) => void; disabled: boolean }) {
   return (
     <div className="calls">
@@ -330,6 +350,7 @@ export function CallButtons({ onCall, disabled }: { onCall: (c: (typeof CALLS)[n
         <button key={c} type="button" className={`call c-${c === '?' ? 'u' : c}`} disabled={disabled} onClick={() => onCall(c)} aria-label={`${c} ${CALL_LABEL[c]}`}>
           <span className="call-letter">{c}</span>
           <span className="call-label">{CALL_LABEL[c]}</span>
+          <span className="call-means">{CALL_MEANS[c]}</span>
         </button>
       ))}
     </div>

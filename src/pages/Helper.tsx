@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CallButtons, EFFORT, EffortSwitch, EndPanel, MotionSwitch, RubberPicker, MphField, PitchGrid, ScoringKey, firstMotion } from '../components/practice';
+import { CallButtons, EFFORT, EffortSwitch, EndPanel, MotionSwitch, RubberPicker, MphField, PitchGrid, CallHelp, firstMotion } from '../components/practice';
 import { BOX_LIMIT, CALL_LABEL, PITCH_TYPES, boiseDate, validMph } from '../lib/bullpen';
 import { encodeCard, loadCards, saveCards, type HelperCard } from '../lib/helper';
 import { helperRoster, helperTeam, pullRoster, pushPending, readHelperLink, type HelperName } from '../lib/sync';
@@ -166,7 +166,6 @@ function Charting({ card, name, working, onChange }: { card: HelperCard; name: s
   const [stopping, setStopping] = useState(false);
   const [ending, setEnding] = useState(false);
   const [note, setNote] = useState('');
-  const [showKey, setShowKey] = useState(false);
   const n = card.pitches.length;
   const full = n >= card.limit;
   const last = card.pitches[n - 1];
@@ -236,6 +235,7 @@ function Charting({ card, name, working, onChange }: { card: HelperCard; name: s
         {PITCH_TYPES.map((t) => <button key={t} className={`chip ${type === t ? 'on' : ''}`} aria-pressed={type === t} onClick={() => setType(t)}>{t}</button>)}
         <button className={`chip ${type === '' ? 'on' : ''}`} aria-pressed={type === ''} onClick={() => setType('')}>Unknown</button>
       </div>
+      <CallHelp />
       <CallButtons onCall={tap} disabled={full} />
       <MphField value={mph} onChange={setMph} forSeq={openSeq ?? n + 1} afterCall={openSeq !== null} onSave={saveMph} />
       {(last || msg) && (
@@ -245,10 +245,6 @@ function Charting({ card, name, working, onChange }: { card: HelperCard; name: s
         </div>
       )}
       <PitchGrid rows={rows} />
-      <div className="row lane-tools">
-        <button className="btn small" onClick={() => setShowKey(!showKey)}>Key</button>
-      </div>
-      {showKey && <div className="panel"><ScoringKey /></div>}
       {ending ? (
         <EndPanel
           n={n}
