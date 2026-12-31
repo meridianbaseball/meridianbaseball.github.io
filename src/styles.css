@@ -836,3 +836,7 @@ label.check input { width: 22px; min-height: 22px; margin: 0; }
 .move-acts .ex-video:has(iframe) { flex: 1 0 100%; }
 .move-acts .danger-text { margin-left: auto; }
 .btn.off { opacity: .5; }
+/* Settings: sign-in first, then the quieter first-time option; button rows never touch */
+.turn-on { margin-top: 14px; }
+#cloud .row + .row { margin-top: 8px; }
+.table td .linklike + .linklike { margin-left: 8px; }

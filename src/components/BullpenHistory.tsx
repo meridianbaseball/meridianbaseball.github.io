@@ -9,7 +9,7 @@ const pct = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)}%` : '�
 const mph = (s: Summary) => (s.reads ? `${s.meanMph!.toFixed(1)} avg · ${s.highMph} top` : '–');
 
 /** One row per day. Every card that day counts: his own phone's, helpers', paper. Updates as pitches are saved. */
-export function bullpenDays(pitches: PitchRecord[]): Array<{ date: string; summary: Summary }> {
+export function bullpenDays(pitches: PitchRecord[]): Array<{ date: string; summary: Summary; cards: string[] }> {
   const byDate = new Map<string, Map<string, PitchRecord[]>>();
   for (const p of pitches) {
     const d = byDate.get(p.date) ?? new Map<string, PitchRecord[]>();
@@ -18,7 +18,7 @@ export function bullpenDays(pitches: PitchRecord[]): Array<{ date: string; summa
   }
   return [...byDate.entries()]
     .sort((a, b) => b[0].localeCompare(a[0]))
-    .map(([date, cards]) => ({ date, summary: pool([...cards.values()]) }));
+    .map(([date, cards]) => ({ date, summary: pool([...cards.values()]), cards: [...cards.keys()] }));
 }
 
 export function BullpenHistory({ athleteId }: { athleteId: string }) {
@@ -55,9 +55,9 @@ export function BullpenHistory({ athleteId }: { athleteId: string }) {
           <table className="table">
             <thead><tr><th>Day</th><th>Pitches</th><th>Target</th><th>Zone</th><th>mph</th></tr></thead>
             <tbody>
-              {days.slice(0, 20).map(({ date, summary: s }) => (
+              {days.slice(0, 20).map(({ date, summary: s, cards }) => (
                 <tr key={date}>
-                  <td>{prettyDate(date)}</td>
+                  <td>{cards.map((c, i) => <button key={c} className="linklike" onClick={() => navigate(`/practice/card/${encodeURIComponent(c)}`)}>{i === 0 ? prettyDate(date) : `Card ${i + 1}`}</button>)}</td>
                   <td>{s.thrown}</td>
                   <td>{pct(s.targets, s.scored)}</td>
                   <td>{pct(s.zone, s.scored)}</td>

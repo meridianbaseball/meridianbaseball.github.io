@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/App';
 import { db } from '../src/db';
 import { clearAll, exportAll, importAll } from '../src/lib/backup';
+import { boiseDate, prettyDate } from '../src/lib/bullpen';
 import { seedFictional } from '../src/lib/seed';
 import { gradYearFromGrade, parseGradeAnswer } from '../src/lib/grade';
 import { FIELDS } from '../src/lib/intake';
@@ -117,51 +118,6 @@ function csv(rows: Record<string, string>[]): string {
 }
 const Q = (id: string) => FIELDS.find((f) => f.id === id)!.question;
 
-describe('throwing-history import', () => {
-  it('imports responses, keeps health separate, proposes stages and records approval', async () => {
-    await seedFictional(db);
-    render(<App />);
-    await go('/intake');
-    const user = userEvent.setup();
-    const data = csv([
-      { [Q('timestamp')]: '12/12/2026 9:00', [Q('fullName')]: 'Mason Brooks', [Q('lastThrow')]: 'Within 2 weeks', [Q('longestBreak')]: '2 to 3 months', [Q('daysPerWeek')]: '3 to 4', [Q('bullpens')]: '3 to 5', [Q('lastMound')]: 'Within 2 weeks', [Q('armFeel')]: 'Normal', [Q('restriction')]: 'None' },
-      { [Q('timestamp')]: '12/12/2026 9:05', [Q('fullName')]: 'Riley Newman', [Q('grade')]: 'Sophomore', [Q('throwingHand')]: 'Left', [Q('lastThrow')]: 'Within 2 weeks', [Q('longestBreak')]: '2 to 3 months', [Q('armFeel')]: 'Painful', [Q('painWhere')]: 'Elbow' },
-    ]);
-    const file = new File([data], 'responses.csv', { type: 'text/csv' });
-    await screen.findByText('Import responses');
-    const input = document.querySelector('input[type=file]') as HTMLInputElement;
-    await user.upload(input, file);
-    expect(await screen.findByText('Check the columns')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Import 2' }));
-    expect(await screen.findByText('Imported 2 responses.')).toBeTruthy();
-
-    const intakes = await db.intakes.toArray();
-    expect(intakes).toHaveLength(2);
-    const mason = intakes.find((r) => r.matchName === 'Mason Brooks')!;
-    expect(mason.athleteId).toBe('demo-mason-brooks');
-    expect(mason.proposal.stage).toBe(5);
-    expect(mason.fields.armFeel).toBeUndefined();
-    const riley = intakes.find((r) => r.matchName === 'Riley Newman')!;
-    expect(riley.proposal.hold).toBe(true);
-    const newAthlete = await db.athletes.get(riley.athleteId!);
-    expect(newAthlete).toMatchObject({ firstName: 'Riley', lastName: 'Newman', throws: 'L' });
-    expect(newAthlete?.gradYear).toBe(parseGradeAnswer('Sophomore'));
-    const health = await db.health.where('athleteId').equals(riley.athleteId!).first();
-    expect(health?.answers.painWhere).toBe('Elbow');
-
-    // Approve Mason's proposal.
-    const card = screen.getAllByText('Mason Brooks').map((e) => e.closest('section.intake')).find(Boolean) as HTMLElement;
-    await user.click(within(card).getByRole('button', { name: 'Approve' }));
-    await waitFor(async () => expect((await db.intakes.get(mason.id!))?.status).toBe('approved'));
-    expect((await db.intakes.get(mason.id!))?.approvedStage).toBe(5);
-
-    // Importing the same file again adds nothing.
-    await screen.findByText('Import responses');
-    await user.upload(document.querySelector('input[type=file]') as HTMLInputElement, file);
-    expect(await screen.findByRole('button', { name: 'Import 0' })).toBeTruthy();
-  });
-});
-
 describe('backup', () => {
   it('round-trips athletes, photos and progress', async () => {
     await seedFictional(db);
@@ -183,22 +139,16 @@ describe('practice bullpen', () => {
   it('charts any pitcher by name: switch, pause and resume, results on his page', async () => {
     await seedFictional(db);
     render(<App />);
-    await go('/practice');
+    await go('/practice'); // the old address opens Chart;
     const user = userEvent.setup();
 
     // One setting for everyone: 12 pitches each. Check-in is optional.
     const each = await screen.findByLabelText('Most pitches per pitcher');
     await user.clear(each);
     await user.type(each, '12');
-    const li = (await screen.findByRole('button', { name: /Chart Mason Brooks/ })).closest('li') as HTMLElement;
-    await user.click(within(li).getByRole('button', { name: 'Arm check-in' }));
-    await user.click(within(li).getByRole('button', { name: '3' }));
-    await user.click(within(li).getByRole('button', { name: 'Elbow' }));
-    await user.click(within(li).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(within(li).getByText('Ready')).toBeTruthy());
-
-    await user.click(screen.getByRole('button', { name: 'Chart pitchers' }));
     await user.click(await screen.findByRole('button', { name: /Mason Brooks/ }));
+    expect((await db.sessions.toArray())[0].ceiling).toBe(12); // the practice-wide number reaches his card
+    await user.click(await screen.findByRole('button', { name: 'Skip' }));
     await user.type(await screen.findByLabelText('Radar mph for this pitch'), '74');
     await user.click(screen.getByRole('button', { name: 'T Target' }));
     expect((await screen.findByRole('status')).textContent).toContain('Saved #1');
@@ -249,15 +199,15 @@ describe('practice bullpen', () => {
   it('pain at check-in turns live entry off; ending is still one button', async () => {
     await seedFictional(db);
     render(<App />);
-    await go('/practice');
+    await go('/athlete/demo-mason-brooks');
     const user = userEvent.setup();
-    const li = (await screen.findByRole('button', { name: /Chart Mason Brooks/ })).closest('li') as HTMLElement;
-    await user.click(within(li).getByRole('button', { name: 'Arm check-in' }));
-    await user.click(within(li).getByRole('button', { name: '4' }));
-    await user.click(within(li).getByRole('button', { name: 'Shoulder' }));
-    await user.click(within(li).getByRole('button', { name: 'Pain, not just soreness' }));
-    await user.click(within(li).getByRole('button', { name: 'Save' }));
-    await user.click(await screen.findByRole('button', { name: /Chart Mason Brooks/ }));
+    await user.click(await screen.findByRole('button', { name: 'Arm check-in' }));
+    await user.click(screen.getByRole('button', { name: '4' }));
+    await user.click(screen.getByRole('button', { name: 'Shoulder' }));
+    await user.click(screen.getByRole('button', { name: 'Pain, not just soreness' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Holds and follow-ups');
+    await go('/chart?p=demo-mason-brooks');
     expect(await screen.findByText('Live entry is off.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'T Target' })).toBeNull();
     expect(screen.getByRole('button', { name: 'End bullpen at 0' })).toBeTruthy();
@@ -278,6 +228,17 @@ describe('practice bullpen', () => {
     await user.click(screen.getByRole('button', { name: 'Stop & report' }));
     await waitFor(async () => expect((await db.concerns.toArray()).some((c) => c.kind === 'pain' && c.blocking)).toBe(true));
     expect(await screen.findByText(/Stopped and reported/)).toBeTruthy();
+
+    // The hold is on the Roster, and is cleared there with who cleared him.
+    await go('/roster');
+    const holds = (await screen.findByText('Holds and follow-ups')).closest('section') as HTMLElement;
+    await user.click(within(holds).getByRole('button', { name: 'Record return' }));
+    await user.click(within(holds).getByRole('button', { name: 'Save' }));
+    expect(await within(holds).findByText(/Record who cleared him/)).toBeTruthy();
+    await user.type(within(holds).getByRole('textbox'), 'Athletic trainer');
+    await user.click(within(holds).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByText('Holds and follow-ups')).toBeNull());
+    expect((await db.concerns.toArray())[0].resolvedNote).toBe('Athletic trainer');
   });
 
   it('cut short ends the card with a note and no hold', async () => {
@@ -305,7 +266,7 @@ describe('practice bullpen', () => {
     expect(await db.concerns.count()).toBe(0);
   });
 
-  it('a bullpen left without arm feel shows up on Practice until it is recorded', async () => {
+  it('a bullpen left without arm feel shows up on Chart until it is recorded', async () => {
     await seedFictional(db);
     localStorage.removeItem('chart.active');
     render(<App />);
@@ -315,7 +276,6 @@ describe('practice bullpen', () => {
     await user.click(await screen.findByRole('button', { name: 'Skip' }));
     await user.click(await screen.findByRole('button', { name: 'T Target' }));
     await screen.findByText(/Saved #1/);
-    await go('/practice');
     const box = (await screen.findByText('Still needs arm feel after throwing')).closest('section') as HTMLElement;
     expect(within(box).getByText(/1 pitches · not ended/)).toBeTruthy();
     await user.click(within(box).getByRole('button', { name: 'Record' }));
@@ -323,5 +283,46 @@ describe('practice bullpen', () => {
     await user.click(within(box).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByText('Still needs arm feel after throwing')).toBeNull());
     expect((await db.sessions.toArray())[0].status).toBe('finished');
+  });
+});
+
+describe('pages RJ removed and what Settings keeps', () => {
+  it('Practice and Throwing history are off the More list, and saved questionnaires stay on his page', async () => {
+    await seedFictional(db);
+    await db.intakes.add({ athleteId: 'demo-mason-brooks', matchName: '', importedAt: 'x', submittedAt: '', fields: {}, proposal: { stage: 2, hold: false, reasons: [], flags: [] }, status: 'proposed', approvedStage: null, approvedHold: false, approvedAt: null, fingerprint: 'f' });
+    render(<App />);
+    await go('/more');
+    expect(await screen.findByText('Settings')).toBeTruthy();
+    expect(screen.queryByText('Practice')).toBeNull();
+    expect(screen.queryByText('Throwing history')).toBeNull();
+    await go('/athlete/demo-mason-brooks/edit');
+    expect(await screen.findByText('Proposed start:')).toBeTruthy();
+  });
+
+  it('a bullpen card opens from his history', async () => {
+    await seedFictional(db);
+    localStorage.removeItem('chart.active');
+    render(<App />);
+    await go('/chart?p=demo-jack-thornton');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'T Target' }));
+    await screen.findByText(/Saved #1/);
+    await go('/athlete/demo-jack-thornton');
+    const day = prettyDate(boiseDate());
+    await user.click(await screen.findByRole('button', { name: day }));
+    expect(await screen.findByText(/charted live/)).toBeTruthy();
+  });
+
+  it('an empty phone offers sign in first; a saved phone has no delete-everything button', async () => {
+    render(<App />);
+    await go('/settings');
+    expect(await screen.findByRole('button', { name: 'Sign in and bring everything back' })).toBeTruthy();
+    expect(screen.queryByText('Delete everything')).toBeNull();
+    localStorage.setItem('cloud.on', '1');
+    await go('/roster');
+    await go('/settings');
+    expect(await screen.findByRole('button', { name: 'Save now' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Sign in and bring everything back' })).toBeNull();
+    localStorage.removeItem('cloud.on');
   });
 });
