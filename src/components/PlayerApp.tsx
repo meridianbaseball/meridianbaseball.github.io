@@ -1,3 +1,4 @@
+import { syncGames } from '../lib/gamedayStore';
 import { cloudOn, syncCloud } from '../lib/cloud';
 import { useEffect, useState } from 'react';
 import { db, displayName } from '../db';
@@ -26,6 +27,7 @@ export function PlayerSync() {
       busy = true;
       void (async () => {
         if (cloudOn()) await ensureCoach().then((sb) => syncCloud(db, sb)).catch(() => undefined);
+        await ensureCoach().then((sb) => syncGames(db, sb)).catch(() => undefined);
         await syncPlayers(db).catch(() => undefined);
       })().finally(() => { busy = false; });
     };
