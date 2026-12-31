@@ -4,8 +4,6 @@ import { navigate } from '../components/common';
 const ITEMS: Array<[string, string, string]> = [
   ['/schedule', 'Schedule', 'Games, team practice, pitchers and groups, all in one place for coaches and players'],
   ['/coaches', 'Coaches', 'Add a coach, send a sign-in link, rename or remove'],
-  ['/practice', 'Practice', 'Arm check-ins, holds, this practice\'s pitch limit and effort, paper and helper cards'],
-  ['/practice/messages', 'Player messages', 'Drafts to send through GameChanger'],
   ['/focus', 'The plan', 'The regular plan, the sore arm plan, and where each exercise comes from'],
   ['/program', 'Throwing program', 'What each pitcher throws this week, and where a late starter begins'],
   ['/videos', 'Exercise videos', 'Pick a YouTube video for each exercise; players see it in their app'],
@@ -14,8 +12,7 @@ const ITEMS: Array<[string, string, string]> = [
   ['/lifts', 'Lifts', 'Squat, hex bar and bench: where each pitcher is and his goal'],
   ['/arm-strength', 'Arm strength', 'Two rotations, a raise and grip every 2 to 4 weeks, each pitcher against himself'],
   ['/train', 'Names', 'Learn faces and names'],
-  ['/intake', 'Throwing history', 'Import the questionnaire'],
-  ['/settings', 'Settings', 'Backup, helper sync, fictional roster'],
+  ['/settings', 'Settings', 'Saving to the server, your coach login, an extra copy'],
 ];
 
 export function More() {

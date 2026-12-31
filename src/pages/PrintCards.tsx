@@ -14,7 +14,7 @@ export function PrintCards({ groupId }: { groupId: string | null }) {
     <div className="print-page">
       <div className="no-print row">
         <button className="btn primary" onClick={() => window.print()}>Print</button>
-        <button className="btn ghost" onClick={() => navigate(groupId ? `/practice/group/${groupId}` : '/practice')}>Back</button>
+        <button className="btn ghost" onClick={() => navigate(groupId ? `/practice/group/${groupId}` : '/chart')}>Back</button>
         <span className="hint">US Letter, portrait. Cut on the dashed lines.</span>
       </div>
       <div className="sheet">

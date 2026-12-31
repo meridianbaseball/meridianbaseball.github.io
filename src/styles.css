@@ -836,3 +836,7 @@ details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pil
 .working-add { margin: 8px 0; }
 label.check { display: flex; align-items: center; gap: 10px; }
 label.check input { width: 22px; min-height: 22px; margin: 0; }
+/* Settings: sign-in first, then the quieter first-time option; button rows never touch */
+.turn-on { margin-top: 14px; }
+#cloud .row + .row { margin-top: 8px; }
+.table td .linklike + .linklike { margin-left: 8px; }

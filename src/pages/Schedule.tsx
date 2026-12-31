@@ -35,7 +35,7 @@ function Planner() {
   return (
     <>
       <SchedulePlanner store={store} today={boiseDate()} getClient={ensureCoach} />
-      <button className="btn big" onClick={() => navigate('/coaches')}>Add a coach to the schedule</button>
+      <button className="btn big" onClick={() => navigate('/coaches')}>Add or manage coaches</button>
     </>
   );
 }
