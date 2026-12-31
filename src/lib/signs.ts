@@ -10,12 +10,17 @@ export type MediaKind = 'video' | 'image';
 export interface Media { path: string; kind: MediaKind }
 export interface Sign { id: string; meaning: string; look: string; aid: string; media: Media[]; v: number; shared: boolean; created_at: string }
 export interface Practice { player_id: string; sign_id: string; v: number; card: StoredFsrs | null; due: string | null; test_ok: boolean | null; tested_at: string | null }
+/** Finished rounds, counted by the server. practices, days and last_practice leave tests out. */
+export interface Totals { player_id: string; practices: number; practices_week: number; days: number; days_week: number; tests: number; last_practice: string | null }
+/** What teammates see of each other: the team's score and who practiced on the most days this week. Never anyone's own score or a low place. */
+export interface Board { right: number | null; answers: number | null; days: number; top: Array<{ name: string; days: number; me: boolean }> }
 export interface SignDraft { meaning: string; look: string; aid: string; keep: Media[]; add: Array<{ kind: MediaKind; blob: Blob }> }
 
 export const MAX_MEDIA = 3;
 export const MAX_BYTES = 25 * 1024 * 1024;
 const BUCKET = 'signs';
 const LINK_SECONDS = 3600;
+const PAGE = 1000;
 
 // Whole days only: a sign he got today comes back another day, not in ten minutes.
 const scheduler = fsrs({ enable_fuzz: true, request_retention: 0.92, enable_short_term: false });
@@ -55,6 +60,13 @@ export function score(signs: readonly Sign[], rows: readonly Practice[]): { righ
   return { right: mine.filter((x) => x.p!.test_ok).length, tested: mine.length, missed: mine.filter((x) => !x.p!.test_ok).map((x) => x.s), day: mine.map((x) => x.p!.tested_at!).sort().at(-1) ?? null };
 }
 
+/** The whole team's last test answers together. Only signs a player has been tested on count. */
+export function teamScore(signs: readonly Sign[], rows: readonly Practice[], ids: readonly string[]): { right: number; answers: number; tested: number; perfect: number } {
+  const all = ids.map((id) => score(signs, rows.filter((r) => r.player_id === id)));
+  const sum = (f: (x: ReturnType<typeof score>) => number) => all.reduce((n, x) => n + f(x), 0);
+  return { right: sum((x) => x.right), answers: sum((x) => x.tested), tested: sum((x) => (x.tested ? 1 : 0)), perfect: sum((x) => (signs.length > 0 && x.right === signs.length ? 1 : 0)) };
+}
+
 // ---------------------------------------------------------------------------
 // Server
 
@@ -62,11 +74,29 @@ export async function loadSigns(sb: SupabaseClient): Promise<Sign[]> {
   return (must(await sb.from('team_signs').select('id, meaning, look, aid, media, v, shared, created_at').order('created_at')) ?? []) as Sign[];
 }
 export async function loadPractice(sb: SupabaseClient, playerId?: string): Promise<Practice[]> {
-  const q = sb.from('sign_practice').select('player_id, sign_id, v, card, due, test_ok, tested_at');
-  return (must(await (playerId ? q.eq('player_id', playerId) : q)) ?? []) as Practice[];
+  // The server hands back 1,000 rows at most, and a whole team can have more.
+  const out: Practice[] = [];
+  for (;;) {
+    let q = sb.from('sign_practice').select('player_id, sign_id, v, card, due, test_ok, tested_at');
+    if (playerId) q = q.eq('player_id', playerId);
+    const page = (must(await q.order('player_id').order('sign_id').range(out.length, out.length + PAGE - 1)) ?? []) as Practice[];
+    out.push(...page);
+    if (page.length < PAGE) return out;
+  }
+}
+/** A round he finished: every sign in it answered. Stopping partway doesn't count. */
+export async function saveRound(sb: SupabaseClient, playerId: string, test: boolean, correct: number, total: number): Promise<void> {
+  must(await sb.from('sign_rounds').insert({ player_id: playerId, test, correct, total }));
+}
+export async function loadTotals(sb: SupabaseClient, playerId?: string): Promise<Totals[]> {
+  const q = sb.from('sign_round_totals').select('player_id, practices, practices_week, days, days_week, tests, last_practice');
+  return (must(await (playerId ? q.eq('player_id', playerId) : q)) ?? []) as Totals[];
 }
 export async function savePractice(sb: SupabaseClient, p: Practice): Promise<void> {
   must(await sb.from('sign_practice').upsert({ ...p, updated_at: new Date().toISOString() }, { onConflict: 'player_id,sign_id' }));
+}
+export async function loadBoard(sb: SupabaseClient): Promise<Board | null> {
+  return must(await sb.rpc('sign_board')) as Board | null;
 }
 /** Links to the private files that stop working after an hour. */
 export async function linksFor(sb: SupabaseClient, signs: readonly Sign[]): Promise<Record<string, string>> {

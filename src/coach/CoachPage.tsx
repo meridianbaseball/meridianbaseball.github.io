@@ -23,7 +23,7 @@ import { programFromServer } from '../lib/program';
 import { WorkingOn } from '../components/WorkingOn';
 import { fieldLabel, isPitcher, playsField } from '../lib/positions';
 import { PARTS, setPlayerPart, tabsFor, type CardTab } from '../lib/parts';
-import { SignsCoach } from '../components/SignsCoach';
+import { SignsCoach, SignsForPlayer } from '../components/SignsCoach';
 import { PartPanel, PartTabs } from '../components/PartPanel';
 import { setPlayerWorking } from '../lib/working';
 import { MyPitches, Pairings } from '../components/PitchBook';
@@ -269,6 +269,7 @@ function PlayerCard({ p, team, today, onChange, first }: { p: RemotePlayer; team
       <PartTabs tabs={tabs} value={now} onChange={setTab} />
       {now === 'pitch' ? <PlayerDetail p={p} team={team} today={today} onChange={onChange} />
         : <PartPanel key={now} part={now} value={p.parts?.[now]} today={today} onSave={async (w) => { await setPlayerPart(sb(), p.id, now, w); await onChange(); }} />}
+      {now === 'mind' && <SignsForPlayer getClient={staffClient} playerId={p.id} />}
       {now !== 'pitch' && !isPitcher(p) && <section className="panel"><h2>Note to him</h2><CoachNoteBox key={p.id + (p.coach_note_at ?? '')} note={p.coach_note ?? ''} at={p.coach_note_at} onSave={async (t) => { await setCoachNote(sb(), p.id, t); await onChange(); }} /></section>}
     </>
   );
