@@ -3,7 +3,7 @@ export function Brand({ slim = false, who }: { slim?: boolean; who?: string }) {
   return (
     <div className={`brand ${slim ? 'slim' : ''}`}>
       <img src="./logo.png" alt="Meridian" />
-      <span>Pitching Lab</span>
+      <span>Meridian Baseball</span>
       {who && <span className="brand-who">{who}</span>}
     </div>
   );

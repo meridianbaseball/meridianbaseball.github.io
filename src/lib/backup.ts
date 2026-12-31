@@ -120,7 +120,7 @@ export async function saveBackupFile(json: string, name: string): Promise<boolea
 /** Replaces everything on this device with the backup. */
 export async function importAll(db: LabDB, json: string): Promise<{ athletes: number }> {
   const data = JSON.parse(json);
-  if (data?.format !== FORMAT) throw new Error('This file is not a Meridian Pitching Lab backup.');
+  if (data?.format !== FORMAT) throw new Error('This file is not a Meridian Baseball backup.');
   if (data.version > VERSION) throw new Error('This backup comes from a newer version of the app.');
   const athletes: Athlete[] = (data.athletes ?? []).map((a: Athlete & { photo: string | null; pronunciationAudio: string | null }) => ({
     ...a,

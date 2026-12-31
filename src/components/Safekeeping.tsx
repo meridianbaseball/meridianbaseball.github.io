@@ -10,7 +10,7 @@ const WEEK = 7 * 24 * 3600 * 1000;
 /** Saves a backup through the share sheet (Save to Files, iCloud Drive, or email it to yourself). */
 export async function backupNow(): Promise<boolean> {
   const json = await exportAll(db);
-  const ok = await saveBackupFile(json, `pitching-lab-backup-${new Date().toISOString().slice(0, 10)}.json`);
+  const ok = await saveBackupFile(json, `meridian-baseball-backup-${new Date().toISOString().slice(0, 10)}.json`);
   if (ok) localStorage.setItem('lastBackup', new Date().toISOString());
   return ok;
 }
