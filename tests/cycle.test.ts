@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { carryFromYesterday, daysFromGamePlan, nextBullpen, planForRole, schedule, withCarry } from '../src/plan/cycle';
-import { bandSeries, dailySix, matFlow } from '../src/plan/plans';
+import { bandSeries, matFlow } from '../src/plan/plans';
 
 // 2026-12-19 is a Saturday, 2026-12-23 a Wednesday.
 describe('bullpen to bullpen', () => {
@@ -40,7 +40,7 @@ describe('bullpen to bullpen', () => {
     expect(plan.blocks.at(-1)?.title).toBe('From yesterday');
   });
 
-  it('recovery day has the mat flow; sore skips side plank and bird dog; Sunday has only the optional daily six and mat flow', () => {
+  it('recovery day has the mat flow; sore skips side plank and bird dog; Sunday has only the optional light bands and mat flow', () => {
     expect(planForRole('good', 'recover').blocks.some((b) => b.title === 'Mat flow')).toBe(true);
     const sore = planForRole('sore', 'recover').blocks.flatMap((b) => b.items).map((x) => x.id);
     expect(sore).toContain('deadBug');
@@ -48,12 +48,7 @@ describe('bullpen to bullpen', () => {
     expect(sore).not.toContain('birdDog');
     const off = planForRole('good', 'off');
     expect(off.headline).toMatch(/Day off\. No throwing/);
-    expect(off.blocks.flatMap((b) => b.items).every((x) => [...matFlow, ...dailySix.items].some((m) => m.id === x.id))).toBe(true);
-  });
-
-  it('dead bug every day right after the moving warm-up', () => {
-    const ids = planForRole('good', 'bullpen').blocks.flatMap((b) => b.items).map((x) => x.id);
-    expect(ids.indexOf('deadBug')).toBe(ids.indexOf('dynamic') + 1);
+    expect(off.blocks.flatMap((b) => b.items).every((x) => [...matFlow, ...bandSeries].some((m) => m.id === x.id))).toBe(true);
   });
 
   it('throwing drills only on a Good day', () => {
@@ -71,12 +66,12 @@ describe('bullpen to bullpen', () => {
     expect(JSON.stringify([planForRole('good', 'recover'), planForRole('tired', 'prep')])).not.toContain('\u2014');
   });
 
-  it('bullpen day runs the full warm-up in order: moving, mobility, full band series, then throwing warm-up', () => {
+  it('bullpen day runs the warm-up in order: moving, light bands, catch, and stretches only after throwing', () => {
     const ids = planForRole('good', 'bullpen').blocks.flatMap((b) => b.items).map((x) => x.id);
     const at = (id: string) => ids.indexOf(id);
     for (const b of bandSeries) expect(ids).toContain(b.id);
-    expect(at('dynamic')).toBeLessThan(at('openBooks'));
-    expect(at('openBooks')).toBeLessThan(at(bandSeries[0].id));
+    expect(at('dynamic')).toBeLessThan(at(bandSeries[0].id));
+    expect(at('sleeperStretch')).toBeGreaterThan(at('walkingWindup'));
     expect(at(bandSeries[bandSeries.length - 1].id)).toBeLessThan(at('catchPlay'));
     expect(at('catchPlay')).toBeLessThan(at('rocker'));
   });
@@ -134,9 +129,11 @@ describe('winter break', () => {
 });
 
 describe('squeeze carry', () => {
-  it('is in every full throwing-day warm-up, one carry per arm, and not on sore days', async () => {
-    const { planForRole } = await import('../src/plan/cycle');
-    for (const role of ['bullpen', 'prep'] as const) expect(planForRole('good', role).blocks[0].items.some((x) => x.id === 'squeezeCarry')).toBe(true);
+  it('finishes a leg day, and is never in a warm-up or on a sore day', async () => {
+    const { withTrack } = await import('../src/lib/track');
+    const wed = withTrack(planForRole('good', 'bullpen'), { main: 'command', second: null }, 'bullpen', 'good', null, '2027-01-06').plan;
+    expect(wed.blocks.find((b) => b.title === 'Lift, legs')!.items.at(-1)!.id).toBe('squeezeCarry');
+    for (const role of ['bullpen', 'prep'] as const) expect(planForRole('good', role).blocks[0].items.some((x) => x.id === 'squeezeCarry')).toBe(false);
     expect(JSON.stringify(planForRole('sore', 'bullpen'))).not.toContain('squeezeCarry');
   });
 });

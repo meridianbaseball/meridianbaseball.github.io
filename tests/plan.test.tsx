@@ -43,11 +43,11 @@ describe('arm plan content', () => {
     expect(planFor('tired', 'throw')!.headline).toMatch(/Catch play only/);
   });
 
-  it('every exercise has a dose, arm strength uses the Thrower\u2019s Ten 2 x 10, and no em dashes', () => {
+  it('every exercise has a dose, arm strength is 3 x 10 to 15, and no em dashes', () => {
     for (const f of FEELS) for (const d of DAYS) {
       const p = planFor(f.id, d.id)!;
       expect(p.blocks.flatMap((b) => b.items).every((x) => !!x.dose)).toBe(true);
-      for (const x of p.blocks.flatMap((b) => b.items)) if (['sideLyingEr', 'scaption', 'proneRowEr', 'd2Diagonal'].includes(x.id)) expect(x.dose).toBe('2 x 10');
+      for (const x of p.blocks.flatMap((b) => b.items)) if (['sideLyingEr', 'proneYT', 'oneArmRow', 'hammerTurns', 'wristCurls'].includes(x.id)) expect(x.dose).toMatch(/^3 x 10 to 15/);
       expect(allText(p)).not.toContain('\u2014');
     }
   });

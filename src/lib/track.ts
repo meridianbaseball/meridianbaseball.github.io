@@ -7,7 +7,7 @@
 // weighted balls are not here.
 import type { LabDB } from '../db';
 import type { Athlete, CheckIn, Concern, Track, TrackId } from '../types';
-import { DAILY_TITLE, EX, mobility, type Block, type Exercise, type Feel, type Plan } from '../plan/plans';
+import { ARM_STRENGTH, EX, STRENGTH_TITLE, mobility, type Block, type Exercise, type Feel, type Plan } from '../plan/plans';
 import { FIRST_PRACTICE, ROLE_SHORT, planForRole, type Role } from '../plan/cycle';
 import { shown } from './armScale';
 import { armHealth, median } from './armHealth';
@@ -140,7 +140,7 @@ const LIFT = 'Lift as planned. Your throwing focus is back next time you throw.'
 
 export function dayLine(id: TrackId, role: Role, step: Step | null): string | null {
   if (role === 'off') return null;
-  if (id === 'arm') return { bullpen: 'Smooth and easy. No radar and no full-effort throws.', strength: 'Arm strength is the main job today. Slow and clean.', recover: 'Do every part of today\u2019s arm care.', prep: 'Full warm-up, then throw easy.' }[role];
+  if (id === 'arm') return { bullpen: 'Smooth and easy. No radar and no full-effort throws.', strength: 'Arm strength is the main job today. Slow and clean.', recover: 'Arm strength is the main job today. Slow and clean.', prep: 'Full warm-up, then throw easy.' }[role];
   if (id === 'velo') {
     if (role === 'bullpen') return step && step.pct >= 100 ? 'Last 5 fastballs at full effort, radar on. They count in your pitch total.' : 'Stay at this week\u2019s effort. The lifting builds your speed now. Full effort comes later.';
     return { strength: 'Your biggest day. Jump and throw the med ball fast, then lift.', recover: EASY, prep: 'Stay fresh. Nothing hard before your bullpen.' }[role];
@@ -213,16 +213,6 @@ function penFor(lead: TrackId, step: Step | null): Exercise {
   return step && step.pct >= 100 ? { ...EX.penVelo, how: 'Mostly fastballs, then your changeup. Save full effort for the last 5 fastballs, radar on.' } : { ...EX.penVelo, how: 'Mostly fastballs, then your changeup. Stay at this week\u2019s effort the whole way.' };
 }
 
-/** Arm strength: every wrist and forearm move, fingers, push-and-hold and slow lowering for the shoulder. Arm health
- * keeps the two older shoulder and elbow exercises as well. */
-export function armStrengthFor(lead: TrackId, light: boolean): Exercise[] {
-  const extra = lead === 'arm' ? [EX.scaption, EX.elbowCurlPress] : [];
-  const list = [EX.wallHold, EX.slowEr, EX.d2Diagonal, EX.proneYT, EX.proneRowEr, ...extra, EX.forearmSix, EX.fingers];
-  if (!light) return list;
-  const one: Record<string, string> = { wallHold: '1 x 10 seconds each way', forearmSix: '1 x 10 each way', fingers: '1 x 8 each' };
-  return list.map((x) => ({ ...x, dose: one[x.id] ?? '1 x 10' }));
-}
-
 export type Phase = 'build' | 'strength' | 'season';
 /** More sets and reps first to build muscle and learn the lifts, then heavier, then hold it once practice starts. */
 export const PHASES: Array<{ id: Phase; label: string; from: string; dose: string; text: string }> = [
@@ -230,7 +220,7 @@ export const PHASES: Array<{ id: Phase; label: string; from: string; dose: strin
   { id: 'strength', label: 'Strength', from: '2027-01-31', dose: '4 x 5', text: 'January 31 to February 25. Heavier, same clean form.' },
   { id: 'season', label: 'Season', from: FIRST_PRACTICE, dose: '2 x 5', text: 'From the first practice. Fewer sets, keep the strength.' },
 ];
-/** The team's kettlebells are all 20 lb, so those two lifts get harder with reps, not weight. */
+/** The team's kettlebells are all 20 lb, so this lift gets harder with reps, not weight. */
 const KB_DOSE: Record<Phase, string> = { build: '3 x 10', strength: '3 x 12', season: '2 x 10' };
 export const phaseOn = (date: string) => [...PHASES].reverse().find((x) => date >= x.from)!;
 
@@ -240,7 +230,7 @@ function liftBlocks(role: Role, date: string): Block[] {
   if (role === 'bullpen' && date >= FIRST_PRACTICE) return [];
   const ph = phaseOn(date);
   const load = (x: Exercise, side = '') => ({ ...x, dose: `${ph.dose}${side}` });
-  const legsA = [load(EX.trapBar), load(EX.splitSquat, ' each leg')];
+  const legsA = [load(EX.trapBar), load(EX.splitSquat, ' each leg'), EX.squeezeCarry];
   const legsB = [load(EX.squat), { ...EX.singleLegRdl, dose: KB_DOSE[ph.id] + ' each leg' }, EX.core];
   const legs = (items: Exercise[], extra = '') => ({ title: 'Lift, legs', note: `About 25 minutes${extra}. ${ph.label} phase: leave 2 good reps in the tank.`, items });
   if (role === 'bullpen') return [
@@ -248,7 +238,7 @@ function liftBlocks(role: Role, date: string): Block[] {
     { title: 'Conditioning', note: 'About 5 minutes. Pitch to pitch: a quick burst, then recover.', items: [EX.sprints] },
   ];
   if (role === 'recover') return [
-    { title: 'Lift, upper body', note: `About 20 minutes. ${ph.label} phase.`, items: [EX.chinUps, { ...EX.oneArmRow, dose: KB_DOSE[ph.id] + ' each arm' }, EX.pushUps] },
+    { title: 'Lift, upper body', note: `About 12 minutes. ${ph.label} phase.`, items: [EX.chinUps, EX.pushUps] },
     { title: 'Conditioning', note: 'About 10 minutes, easy today.', items: [EX.easyCardio] },
   ];
   const midweek = weekday(date) === 2 || weekday(date) === 3;
@@ -263,8 +253,6 @@ function focusBlock(b: Block, lead: TrackId, role: Role, step: Step | null): Blo
   if (b.title === 'Throwing warm-up') return { ...b, items: [EX.catchPlay, ...drillsFor(lead, false, step)] };
   if (b.title === 'Easy throwing') return { ...b, items: [...b.items.filter((x) => !x.drill), ...drillsFor(lead, true, step)] };
   if (b.title === 'Throwing') return { ...b, items: [penFor(lead, step)] };
-  if (b.title.startsWith('Arm strength')) return { ...b, items: armStrengthFor(lead, role === 'recover') };
-  if (b.title === 'After throwing' && lead === 'arm') return { ...b, note: 'About 8 minutes. Ice only if you want it.', items: [...b.items, { ...EX.wallHold, dose: '2 x 10 seconds each way' }, { ...EX.fingers, dose: '1 x 8 each' }] };
   return b;
 }
 
@@ -280,7 +268,7 @@ export function withTrack(plan: Plan, t: Pick<Track, 'main' | 'second'> | null |
   const blocks: Block[] = [];
   const hard = intentWork(t, role, date, step);
   for (const b of plan.blocks) {
-    if (b.title === 'Lift') continue;
+    if (b.title === 'Lift' || b.title === STRENGTH_TITLE) continue;
     if (hard && b.title === 'Throwing warm-up') {
       const drills = drillsFor(lead, false, step);
       if (hard === 'longToss') blocks.push({ ...b, title: 'Long toss, all the way out', note: 'About 20 minutes. This is your hard throwing today.', items: [...drills, EX.maxLongToss] });
@@ -292,12 +280,18 @@ export function withTrack(plan: Plan, t: Pick<Track, 'main' | 'second'> | null |
       continue;
     }
     blocks.push(focusBlock(b, lead, role, step));
-    if (b === (plan.blocks.find((x) => x.title === DAILY_TITLE) ?? plan.blocks[0])) {
+    if (b === plan.blocks[0]) {
       if (catchAdded(role, step)) blocks.push({ title: 'Catch play', note: 'About 10 minutes, easy.', items: [CATCH] });
       if (lead === 'velo' && role === 'strength') blocks.push(POWER);
     }
   }
-  return { plan: { ...plan, say: role === 'strength' ? [] : plan.say, blocks: [...blocks, ...liftBlocks(role, date)] }, focus: hard ? { label: 'Velocity day', line: HARD_LINE[hard] } : line ? { label: trackLabel(lead), line } : null };
+  // Arm strength comes after the lifts, before conditioning. An arm health focus adds a third day, after Saturday's bullpen.
+  const after = liftBlocks(role, date);
+  if (plan.blocks.some((b) => b.title === STRENGTH_TITLE) || (lead === 'arm' && role === 'bullpen' && weekday(date) === 6)) {
+    const at = after.findIndex((b) => b.title === 'Conditioning');
+    after.splice(at < 0 ? after.length : at, 0, ARM_STRENGTH);
+  }
+  return { plan: { ...plan, say: role === 'strength' ? [] : plan.say, blocks: [...blocks, ...after] }, focus: hard ? { label: 'Velocity day', line: HARD_LINE[hard] } : line ? { label: trackLabel(lead), line } : null };
 }
 const HARD_LINE = { longToss: 'Throw it far, then keep your bullpen easy.', pulldowns: 'Six pulldowns as hard as you can, then keep your bullpen easy.' };
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { withPen } from '../src/plan/PlanPage';
 import { armState, armStateOn, holdFrom, sorePlan, soreWord, type Entry } from '../src/lib/soreness';
 import { SCALE, SCALE_WORDS, shown, toStored } from '../src/lib/armScale';
-import { armStrengthFor, drillsFor, phaseOn, withTrack, TRACKS } from '../src/lib/track';
+import { drillsFor, phaseOn, withTrack, TRACKS } from '../src/lib/track';
 import { planForRole, type Role } from '../src/plan/cycle';
 
 const e = (date: string, scale: number | null, flag = ''): Entry => ({ date, scale, flag });
@@ -85,7 +85,7 @@ describe('what is on those days', () => {
     for (const s of states) for (const r of roles) {
       const p = sorePlan(s, r)!;
       expect(p.blocks.some((b) => b.title === 'Throwing')).toBe(false);
-      for (const id of ids(p)) expect(['rocker', 'walkingWindup', 'proneYT', 'slowEr', 'landStrong', 'penVelo']).not.toContain(id);
+      for (const id of ids(p)) expect(['rocker', 'walkingWindup', 'proneYT', 'sideLyingEr', 'landStrong', 'penVelo']).not.toContain(id);
     }
   });
   it('names the day on the strip, and leaves normal days alone', () => {
@@ -104,8 +104,19 @@ describe('the workouts for each focus', () => {
     }
     expect(drillsFor('arsenal', false, { pct: 80, week: 1 }).map((x) => x.id)).not.toContain('mixedGrips');
   });
-  it('every focus trains all six forearm moves, fingers, holds and slow lowering', () => {
-    for (const t of TRACKS) for (const light of [true, false]) expect(armStrengthFor(t.id, light).map((x) => x.id)).toEqual(expect.arrayContaining(['forearmSix', 'fingers', 'wallHold', 'slowEr']));
+  it('arm strength is the same five moves on Monday and Thursday, after the lift, plus Saturday for arm health', () => {
+    const WEEK: Array<[string, Role]> = [['2027-01-11', 'strength'], ['2027-01-12', 'prep'], ['2027-01-13', 'bullpen'], ['2027-01-14', 'recover'], ['2027-01-15', 'prep'], ['2027-01-16', 'bullpen']];
+    for (const t of TRACKS) {
+      const on = WEEK.filter(([d, r]) => {
+        const p = withTrack(planForRole('good', r), { main: t.id, second: null }, r, 'good', { pct: 70, week: 2 }, d).plan;
+        const at = p.blocks.findIndex((b) => b.title === 'Arm strength');
+        if (at < 0) return false;
+        expect(p.blocks[at].items.map((x) => x.id)).toEqual(['sideLyingEr', 'proneYT', 'oneArmRow', 'hammerTurns', 'wristCurls']);
+        for (const early of ['Warm-up', 'Throwing', 'Catch play', 'Lift, upper body']) expect(p.blocks.findIndex((b) => b.title === early)).toBeLessThan(at);
+        return true;
+      }).map(([d]) => d.slice(8));
+      expect(on).toEqual(t.id === 'arm' ? ['11', '14', '16'] : ['11', '14']);
+    }
   });
   it('lifting moves from build to strength to season by date', () => {
     expect(['2027-01-05', '2027-01-30', '2027-01-31', '2027-02-26'].map((d) => phaseOn(d).id)).toEqual(['build', 'build', 'strength', 'season']);

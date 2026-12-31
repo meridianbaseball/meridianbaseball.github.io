@@ -1,6 +1,6 @@
 // Bullpen to bullpen: what each day between two bullpens is for. Plain date rules, no AI.
 // The plans themselves are the fixed, draft routine in plans.ts; this only decides which one each day gets.
-import { EX, PLANS_BY_FEEL, PAIN_PLAN, mobility, armWarmup, fullWarmup, dailySix, armStrength, matFlow, matFlowNoShoulder, type Block, type Exercise, type Feel, type Plan } from './plans';
+import { EX, PLANS_BY_FEEL, PAIN_PLAN, mobility, armWarmup, bandSeries, WARMUP, ARM_STRENGTH, matFlow, matFlowNoShoulder, afterThrowing, type Block, type Exercise, type Feel, type Plan } from './plans';
 
 export type Role = 'bullpen' | 'recover' | 'strength' | 'prep' | 'off';
 
@@ -93,19 +93,18 @@ const easyCatch = { ...EX.catchPlay, id: 'easyCatch', name: 'Easy catch play', h
 
 const RECOVER: Record<Exclude<Feel, 'pain'>, Plan> = {
   good: {
-    headline: 'Recovery day. Light arm care, no hard throwing.',
-    say: ['The goal is to feel fresh for your next bullpen.', 'Sleep at least 8 hours tonight.'],
+    headline: 'No hard throwing. Lift, then arm strength.',
+    say: ['Sleep at least 8 hours tonight.'],
     blocks: [
-      { title: 'Recovery', note: 'About 8 minutes, easy pace.', items: [EX.dynamic, ...mobility] },
-      dailySix,
-      { title: 'Arm strength, light', note: 'One easy set of each. Use the lightest weighted ball, 2 pounds or less. Hold it, never throw it.', items: armStrength.map((x) => ({ ...x, dose: '1 x 10' })) },
+      WARMUP,
+      ARM_STRENGTH,
       { title: 'Mat flow', note: 'About 8 minutes, slow and controlled.', items: matFlow },
     ],
   },
   tired: {
     headline: 'Recovery day. Easy on the arm.',
-    say: ['Use your lightest band. Tell your coach if it still feels tired at your next practice.'],
-    blocks: [{ title: 'Recovery', note: 'Lightest band.', items: [EX.lightEr, ...mobility] }, { title: 'Mat flow', note: 'About 8 minutes, slow and controlled.', items: matFlow }],
+    say: ['Tell your coach if it still feels tired at your next practice.'],
+    blocks: [{ title: 'Recovery', note: 'Easy pace. No bands or weights.', items: [EX.dynamic, ...mobility] }, { title: 'Mat flow', note: 'About 8 minutes, slow and controlled.', items: matFlow }],
   },
   sore: {
     headline: 'Recovery day. Mobility only.',
@@ -117,11 +116,11 @@ const RECOVER: Record<Exclude<Feel, 'pain'>, Plan> = {
 const PREP: Record<Exclude<Feel, 'pain'>, Plan> = {
   good: {
     headline: 'Get ready for your bullpen.',
-    say: ['Full arm care, then easy catch play. Nothing hard today.'],
+    say: ['Nothing hard today.'],
     blocks: [
-      { title: 'Warm-up', note: 'About 12 minutes. Same order as bullpen day.', items: fullWarmup },
-      dailySix,
+      WARMUP,
       { title: 'Easy throwing', note: 'Nothing hard today. Regular baseball only.', items: [easyCatch, EX.rocker, EX.walkingWindup] },
+      { title: 'After throwing', note: 'About 5 minutes.', items: afterThrowing },
     ],
   },
   tired: {
@@ -136,9 +135,9 @@ const PREP: Record<Exclude<Feel, 'pain'>, Plan> = {
   },
 };
 
-/** Sunday and other off days: no throwing. The daily six (normal arm only) and the mat flow are there if he wants them. */
+/** Sunday and other off days: no throwing. The light bands (normal arm only) and the mat flow are there if he wants them. */
 const OFF: Record<Exclude<Feel, 'pain'>, Plan> = {
-  good: { headline: 'Day off. No throwing.', say: [], blocks: [{ ...dailySix, title: `${dailySix.title}, if you want it` }, { title: 'Mat flow, if you want it', note: 'About 8 minutes. Optional.', items: matFlow }] },
+  good: { headline: 'Day off. No throwing.', say: [], blocks: [{ title: 'Light bands, if you want them', note: 'About 3 minutes. Optional.', items: bandSeries }, { title: 'Mat flow, if you want it', note: 'About 8 minutes. Optional.', items: matFlow }] },
   tired: { headline: 'Day off. No throwing and no arm work.', say: [], blocks: [{ title: 'Mat flow, if you want it', note: 'About 8 minutes. Optional.', items: matFlow }] },
   sore: { headline: 'Day off. Rest the arm.', say: [soreTwice], blocks: [{ title: 'Mat flow, if you want it', note: 'Optional. Skip side plank and bird dog.', items: matFlowNoShoulder }] },
 };
@@ -216,7 +215,7 @@ export function carryFromYesterday(yesterday: Role, yesterdayDone: string | null
   const dropped: string[] = [];
   if (hasStrength(yesterday) && !hasStrength(today)) {
     if (today === 'bullpen' || today === 'prep' || today === 'off' || feel === 'tired') dropped.push('arm strength');
-    else { items.push(...armStrength.map((x) => ({ ...x, dose: yesterday === 'recover' ? '1 x 10' : x.dose }))); names.push('arm strength'); }
+    else { items.push(...ARM_STRENGTH.items); names.push('arm strength'); }
   }
   if (hasMat(yesterday) && !hasMat(today)) {
     if (today === 'bullpen') dropped.push('mat flow');
