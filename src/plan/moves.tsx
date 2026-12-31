@@ -1,0 +1,141 @@
+// The exercise list the coaches edit: pre throw, throwing, post throw and pre game. The app starts from the lists in plans.ts
+// and lays the team's changes over them, so a rename, a new video, an added move or a deleted one reaches every player.
+// Names and videos belong to the exercise, so they follow it into every section. Adding and deleting is per section.
+import { createContext, useCallback, useEffect, useState } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { EX, armStrength, armWarmup, type Block, type Exercise, type Plan } from './plans';
+import { DEFAULT_VIDEOS, loadVideos, saveVideo, youtubeId, type Videos } from './videos';
+
+export type Section = 'pre' | 'throw' | 'post' | 'game';
+export interface Edit { section: Section | 'all'; exercise_id: string; name: string | null; dose: string; added: boolean; removed: boolean; created_at?: string }
+
+const PRE = [...armWarmup.flatMap((x) => (x.alt ? [x, EX[x.alt]] : [x])), EX.firmFrontLeg];
+/** A whole routine to watch on game day, not a step of its own. */
+export const ROUTINE: Exercise = { id: 'startRoutine', name: 'Trevor Bauer\u2019s routine', why: '', how: '' };
+export const SECTIONS: Array<{ id: Section; title: string; hint: string; base: Exercise[] }> = [
+  { id: 'pre', title: 'Pre throw', hint: 'Every day he throws.', base: PRE },
+  { id: 'throw', title: 'Throwing', hint: 'Counts and effort come from the throwing program. Deleting one takes those throws out of every player\u2019s day.', base: [EX.easyCatch, EX.catchPlay, EX.pen, EX.maxLongToss, EX.penArm] },
+  { id: 'post', title: 'Post throw', hint: 'After he throws, every throwing day.', base: [...armStrength, EX.sleeperStretch] },
+  { id: 'game', title: 'Pre game', hint: 'For the starting pitcher. Players see it on game days under Starting today.', base: [ROUTINE, ...PRE] },
+];
+/** When a move only comes up on some days. */
+export const WHEN: Partial<Record<Section, Record<string, string>>> = {
+  pre: { firmFrontLeg: 'Wednesday and Saturday', reverseThrowBall: 'His choice instead of the band' },
+  throw: { easyCatch: 'Catch days', catchPlay: 'Bullpen days, before the mound', pen: 'Bullpen days', maxLongToss: 'Long toss Saturdays in February', penArm: 'After long toss' },
+  game: { reverseThrowBall: 'His choice instead of the band', startRoutine: 'The whole routine, to watch' },
+};
+
+export const newId = () => `own-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+const rowFor = (edits: Edit[], s: Edit['section'], id: string) => edits.find((e) => e.section === s && e.exercise_id === id);
+export const isRemoved = (edits: Edit[], s: Section, id: string) => !!rowFor(edits, s, id)?.removed;
+export const nameOf = (edits: Edit[], id: string, fallback: string) => rowFor(edits, 'all', id)?.name ?? fallback;
+
+/** Moves a coach added to this section, oldest first. */
+export function addedTo(edits: Edit[], s: Section): Exercise[] {
+  return edits.filter((e) => e.section === s && e.added && !e.removed).sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? ''))
+    .map((e) => ({ id: e.exercise_id, name: e.name!, dose: e.dose || undefined, how: '', why: '' }));
+}
+/** What the coach's page lists for a section, and what was deleted from it. */
+export function sectionList(edits: Edit[], s: Section): { on: Exercise[]; off: Exercise[] } {
+  const base = SECTIONS.find((x) => x.id === s)!.base.map((x) => ({ ...x, name: nameOf(edits, x.id, x.name) }));
+  const gone = edits.filter((e) => e.section === s && e.added && e.removed).map((e) => ({ id: e.exercise_id, name: e.name!, dose: e.dose || undefined, how: '', why: '' }));
+  return { on: [...base.filter((x) => !isRemoved(edits, s, x.id)), ...addedTo(edits, s)], off: [...base.filter((x) => isRemoved(edits, s, x.id)), ...gone] };
+}
+
+const SECTION_OF: Record<string, Section> = { 'Warm up': 'pre', Throw: 'throw', 'After you throw': 'post', 'Arm work': 'post', 'Arm care': 'post', 'Loosen up': 'post' };
+
+/** One block with the team's changes. Null when nothing is left in it. */
+export function editBlock<B extends Block>(b: B, edits: Edit[], s: Section | null, opts: { remove?: boolean; add?: boolean } = {}): B | null {
+  const { remove = true, add = true } = opts;
+  const kept = b.items.filter((x) => !(s && remove && isRemoved(edits, s, x.id))).map((x) => {
+    const alt = x.alt && s && remove && isRemoved(edits, s, x.alt) ? undefined : x.alt;
+    // A step with its own wording, such as the bullpen before a start, keeps it.
+    const own = EX[x.id] && x.name !== EX[x.id].name && x.id !== 'wristCurls';
+    return { ...x, alt, name: own ? x.name : nameOf(edits, x.id, x.name) };
+  });
+  const more = s && add ? addedTo(edits, s).map((x) => ({ ...x, part: kept.at(-1)?.part })) : [];
+  const items = [...kept, ...more];
+  if (b.items.length && !items.length) return null;
+  // The minutes were for the original list.
+  const changed = more.length > 0 || kept.length !== b.items.length;
+  const note = changed && b.note ? b.note.replace(/^About \d+( to \d+)? minutes(, |\. ?|$)/, '').replace(/^./, (c) => c.toUpperCase()) || undefined : b.note;
+  return { ...b, note, items };
+}
+
+/**
+ * A day with the team's changes. `regular` is a normal arm on the regular plan: only then do added moves show and can throwing be
+ * taken out. On a sore or easy day back, deleted warm-up and arm moves are gone too, but the throwing steps stay as they are.
+ */
+export function applyEdits(plan: Plan, edits: Edit[], regular: boolean): Plan {
+  if (!edits.length || plan.stop) return plan;
+  const blocks = plan.blocks.flatMap((b) => {
+    const s = SECTION_OF[b.title] ?? null;
+    const out = editBlock(b, edits, s, { remove: regular || s !== 'throw', add: regular });
+    return out ? [out] : [];
+  });
+  return { ...plan, blocks };
+}
+
+export const EditsContext = createContext<Edit[]>([]);
+
+const COLS = 'section, exercise_id, name, dose, added, removed, created_at';
+export async function loadEdits(sb: SupabaseClient): Promise<Edit[]> {
+  const { data, error } = await sb.from('team_exercises').select(COLS);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as Edit[];
+}
+async function put(sb: SupabaseClient, e: Edit): Promise<void> {
+  const team = await sb.rpc('coach_team');
+  if (team.error) throw new Error(team.error.message);
+  const { created_at: _, ...row } = e;
+  const { error } = await sb.from('team_exercises').upsert({ team_id: team.data, ...row });
+  if (error) throw new Error(error.message);
+}
+const BAD_LINK = 'Paste a link from youtube.com or youtu.be.';
+/** Name first, video second. The link is checked before anything is saved. */
+export async function saveMove(sb: SupabaseClient, edits: Edit[], s: Section, id: string, d: { name: string; url: string; dose: string }, original?: string): Promise<void> {
+  const url = d.url.trim();
+  if (url && !youtubeId(url)) throw new Error(BAD_LINK);
+  const name = d.name.trim();
+  if (!name) throw new Error('Give it a name.');
+  if (original !== undefined) {
+    if (name !== nameOf(edits, id, original)) await put(sb, { section: 'all', exercise_id: id, name: name === original ? null : name, dose: '', added: false, removed: false });
+  } else await put(sb, { section: s, exercise_id: id, name, dose: d.dose.trim(), added: true, removed: false });
+  // Blank, or the video the app came with, means no pick of his own.
+  await saveVideo(sb, id, url && url !== DEFAULT_VIDEOS[id] ? url : null);
+}
+/** Deleting keeps the row, so a coach can put it back. */
+export async function setRemoved(sb: SupabaseClient, edits: Edit[], s: Section, id: string, removed: boolean): Promise<void> {
+  const row = rowFor(edits, s, id);
+  await put(sb, { section: s, exercise_id: id, name: row?.name ?? null, dose: row?.dose ?? '', added: row?.added ?? false, removed });
+}
+
+export interface Moves { videos: Videos; edits: Edit[]; error: string; loaded: boolean; reload: () => Promise<void> }
+const cached = <T,>(k: string, none: T): T => { try { return JSON.parse(localStorage.getItem(k) ?? 'null') ?? none; } catch { return none; } };
+/** The team's videos and exercise changes, with whichever client this page signs in with. Loads again each time the app comes back to the front. */
+export function useMoves(getClient: (() => Promise<SupabaseClient>) | null): Moves {
+  const [videos, setVideos] = useState<Videos>(() => cached('exercise.videos', {}));
+  const [edits, setEdits] = useState<Edit[]>(() => cached('exercise.edits', []));
+  const [error, setError] = useState('');
+  const [loaded, setLoaded] = useState(false);
+  const reload = useCallback(async () => {
+    if (!getClient) return;
+    try {
+      const sb = await getClient();
+      // Apart, so one failing never hides the other.
+      const [v, e] = await Promise.allSettled([loadVideos(sb), loadEdits(sb)]);
+      if (v.status === 'fulfilled') { setVideos(v.value); localStorage.setItem('exercise.videos', JSON.stringify(v.value)); }
+      if (e.status === 'fulfilled') { setEdits(e.value); localStorage.setItem('exercise.edits', JSON.stringify(e.value)); }
+      const bad = [v, e].find((x) => x.status === 'rejected') as PromiseRejectedResult | undefined;
+      setError(bad ? (bad.reason as Error).message : '');
+      setLoaded(!bad);
+    } catch (e) { setError((e as Error).message); }
+  }, [getClient]);
+  useEffect(() => {
+    void reload();
+    const on = () => { if (document.visibilityState === 'visible') void reload(); };
+    document.addEventListener('visibilitychange', on);
+    return () => document.removeEventListener('visibilitychange', on);
+  }, [reload]);
+  return { videos, edits, error, loaded, reload };
+}

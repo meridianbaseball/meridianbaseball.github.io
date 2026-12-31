@@ -1,9 +1,10 @@
 // A day as one short list: a line per step, tap to see its exercises. On his own phone each line ticks off.
-import { Fragment } from 'react';
+import { Fragment, useContext } from 'react';
 import { ExerciseFigure } from './figures';
 import { EX, PLAIN, type Block, type Exercise } from './plans';
 import { DRILL_STEP } from '../lib/working';
 import { SourceTag } from './sources';
+import { EditsContext, nameOf } from './moves';
 import { VideoMark, WatchVideo, useHasVideo } from './videos';
 
 /** "About 20 minutes" from the step's note, or how many exercises it has. */
@@ -46,19 +47,22 @@ export function StepList({ blocks, done, onTick, busy, checkedIn }: { checkedIn?
 
 export function ExerciseItems({ items }: { items: Exercise[] }) {
   const hasVideo = useHasVideo();
+  const edits = useContext(EditsContext);
+  // A move a coach added has no steps to read: a plain line, or its video.
+  const plain = (x: Exercise) => !hasVideo(x.id) && (PLAIN.has(x.id) || (!x.how && !EX[x.id]));
   return (
     <ol className="ex-list">
       {items.map((x, i) => (
         <Fragment key={x.id}>
         {x.part && x.part !== items[i - 1]?.part && <li className="ex-part">{x.part}</li>}
-        {(PLAIN.has(x.id) || !x.how) && !hasVideo(x.id) ? <li className="ex-item"><div className="ex-text"><strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}{x.how && <p className="hint">{x.how}</p>}</div><SourceTag id={x.id} /></li> : <li className="ex-item">
+        {plain(x) ? <li className="ex-item"><div className="ex-text"><strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}{x.how && <p className="hint">{x.how}</p>}</div><SourceTag id={x.id} /></li> : <li className="ex-item">
           <details className="ex-text">
-            <summary>{hasVideo(x.id) ? <span className="ex-play" aria-hidden="true">&#9654;</span> : <ExerciseFigure id={x.id} size={56} />}<strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}<span className="why">{x.why}</span><VideoMark id={x.id} /></summary>
-            <p className="hint">{x.how}</p>
+            <summary>{hasVideo(x.id) ? <span className="ex-play" aria-hidden="true">&#9654;</span> : <ExerciseFigure id={x.id} size={56} />}<strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}{x.why && <span className="why">{x.why}</span>}<VideoMark id={x.id} label={x.how ? undefined : 'Video'} /></summary>
+            {x.how && <p className="hint">{x.how}</p>}
             <WatchVideo id={x.id} />
             {x.alt && (
               <div className="ex-alt">
-                <strong>Or: {EX[x.alt].name}</strong><span className="dose">{EX[x.alt].dose}</span>
+                <strong>Or: {nameOf(edits, x.alt, EX[x.alt].name)}</strong><span className="dose">{EX[x.alt].dose}</span>
                 <p className="hint">{EX[x.alt].how}</p>
                 <WatchVideo id={x.alt} />
                 <SourceTag id={x.alt} />

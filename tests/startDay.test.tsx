@@ -28,6 +28,6 @@ describe('game day start routine', () => {
   it('has no max-distance throws, weighted balls or pulldowns', () => {
     const ids = START_ROUTINE.flatMap((b) => b.items.map((x) => x.id));
     for (const bad of ['maxLongToss', 'pulldowns']) expect(ids).not.toContain(bad);
-    expect(START_ROUTINE.map((b) => b.before)).toEqual([45, 36, 31, 28, 16, 5]);
+    expect(START_ROUTINE.map((b) => b.before)).toEqual([45, 36, 28, 16, 5]);
   });
 });

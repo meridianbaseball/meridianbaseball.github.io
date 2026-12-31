@@ -26,7 +26,7 @@ export function saysThrowing(text: string): boolean {
 /** In a sentence, only a clear order to throw counts: "the leg you throw with" is fine. */
 const ordersThrowing = (text: string) => /\b\d+ (easy |light )?(throws|pitches)\b|\bplay (easy |light |some )*catch\b|\blong toss\b|\bthrow (a|your|easy|light|some) /i.test(text);
 export const THROWING_IDS = new Set(['easyCatch', 'catchPlay', 'maxLongToss', 'pen', 'penArm', 'rocker', 'pivotPickoff', 'walkingWindup', 'reverseThrowBall', 'firmFrontLeg', 'medballRotation']);
-const itemThrows = (x: SavedItem) => (x.id && THROWING_IDS.has(x.id)) || saysThrowing(`${x.name ?? (x.id ? EX[x.id]?.name : '') ?? ''}. ${x.dose ?? ''}`) || ordersThrowing(x.how ?? '');
+export const itemThrows = (x: SavedItem) => (x.id && THROWING_IDS.has(x.id)) || saysThrowing(`${x.name ?? (x.id ? EX[x.id]?.name : '') ?? ''}. ${x.dose ?? ''}`) || ordersThrowing(x.how ?? '');
 
 /** Exercises a coach can pick for this number. Lifts are goals he tracks, not part of a day. */
 export function choices(k: LevelKey): Exercise[] {
@@ -69,7 +69,9 @@ export function toBlocks(k: LevelKey, l: SavedLevel): Block[] {
       if (noThrowing(k) && itemThrows(x)) return [];
       if (!x.id) return [{ id: `own-${k}-${i}-${j}`, name: x.name ?? '', dose: x.dose || undefined, how: x.how ?? '', why: '' }];
       const base = EX[x.id];
-      return base ? [{ ...base, part: x.part, ...(x.name !== undefined && { name: x.name }), ...(x.dose !== undefined && { dose: x.dose }), ...(x.how !== undefined && { how: x.how }) }] : [];
+      // One a coach added on the Exercise videos page: its id brings its video along.
+      if (!base) return x.name ? [{ id: x.id, name: x.name, dose: x.dose || undefined, how: x.how ?? '', why: '' }] : [];
+      return [{ ...base, part: x.part, ...(x.name !== undefined && { name: x.name }), ...(x.dose !== undefined && { dose: x.dose }), ...(x.how !== undefined && { how: x.how }) }];
     }),
   })).filter((b) => b.items.length > 0);
 }

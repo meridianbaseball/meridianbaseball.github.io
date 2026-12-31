@@ -88,7 +88,7 @@ const getClient = async () => sb;
 describe('the page coaches edit', () => {
   beforeEach(() => {
     localStorage.clear();
-    t = { plan_levels: [], exercise_videos: [], coaches: [{ user_id: 'c1', name: 'Coach Pine', is_owner: false }], players: [{ id: 'p1', first_name: 'Avery', last_name: 'Stone', trainer_program: [], trainer_note: '', active: true }] };
+    t = { plan_levels: [], exercise_videos: [], team_exercises: [], coaches: [{ user_id: 'c1', name: 'Coach Pine', is_owner: false }], players: [{ id: 'p1', first_name: 'Avery', last_name: 'Stone', trainer_program: [], trainer_note: '', active: true }] };
   });
   afterEach(() => cleanup());
   const card = async (name: string) => (await screen.findByText(name)).closest('details')!;
@@ -115,6 +115,22 @@ describe('the page coaches edit', () => {
     await user.click(four.getByRole('button', { name: 'Yes, put it back' }));
     await waitFor(() => expect(t.plan_levels).toHaveLength(0));
     expect(await four.findByText('Easy bike or brisk walk')).toBeTruthy();
+  });
+
+  it('follows the exercise list: a rename shows, a deleted move is gone, an added one can be picked', async () => {
+    const e = (section: string, exercise_id: string, m: R) => ({ section, exercise_id, name: null, dose: '', added: false, removed: false, ...m });
+    t.team_exercises = [e('all', 'openBooks', { name: 'Page turners' }), e('post', 'sleeperStretch', { removed: true }), e('post', 'own-x', { name: 'Wall slides', dose: '2 x 10', added: true }), e('throw', 'own-y', { name: 'Towel work', added: true })];
+    const user = userEvent.setup();
+    render(<SorePlanBoard getClient={getClient} />);
+    const four = within(await card('Recovery day'));
+    expect(await four.findByText('Page turners')).toBeTruthy();
+    expect(within(await card('Easy catch')).queryByText('Sleeper stretch')).toBeNull();
+    await user.click(four.getByRole('button', { name: 'Edit the 4' }));
+    expect(four.queryAllByRole('option', { name: 'Towel work' })).toHaveLength(0);
+    await user.selectOptions(four.getAllByLabelText('Add an exercise')[1], 'own-x');
+    await user.click(four.getByRole('button', { name: 'Save for everyone' }));
+    expect(await four.findByText('Wall slides')).toBeTruthy();
+    expect(four.getByText('2 x 10')).toBeTruthy();
   });
 
   it('does not write over another coach', async () => {
