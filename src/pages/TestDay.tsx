@@ -1,3 +1,4 @@
+import { isPitcher } from '../lib/positions';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { db, displayName } from '../db';
@@ -80,7 +81,7 @@ const BALL_KEY = 'testDay.ballLb';
 export function TestDayPage({ pick }: { pick?: string | null }) {
   const [date, setDate] = useState(boiseDate());
   const [ball, setBallState] = useState<number>(() => Number(localStorage.getItem(BALL_KEY)) || DEFAULT_BALL);
-  const athletes = useLiveQuery(async () => (await db.athletes.toArray()).filter((a) => !a.archived).sort((a, b) => Number(!!a.staff) - Number(!!b.staff) || displayName(a).localeCompare(displayName(b))), []);
+  const athletes = useLiveQuery(async () => (await db.athletes.toArray()).filter((a) => !a.archived && (a.staff || isPitcher(a))).sort((a, b) => Number(!!a.staff) - Number(!!b.staff) || displayName(a).localeCompare(displayName(b))), []);
   const tests = useLiveQuery(() => db.tests.toArray(), []);
   const checkins = useLiveQuery(() => db.checkins.where('date').equals(date).toArray(), [date]);
   const concerns = useLiveQuery(() => db.concerns.toArray(), []);

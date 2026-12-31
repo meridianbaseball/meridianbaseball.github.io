@@ -1,4 +1,5 @@
 // Every pitcher's three lifts on one screen: now and goal. A to-do list for strength, not a ranking: names stay in roster order.
+import { isPitcher } from '../lib/positions';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { db, displayName } from '../db';
@@ -10,7 +11,7 @@ import { logs } from '../lib/logs';
 import { ensureCoach, playerAppOn } from '../lib/playerApp';
 
 export function LiftsPage() {
-  const data = useLiveQuery(async () => ({ list: (await db.athletes.toArray()).filter((a) => !a.archived && !a.staff).sort((a, b) => displayName(a).localeCompare(displayName(b))), tests: await db.tests.toArray() }), []);
+  const data = useLiveQuery(async () => ({ list: (await db.athletes.toArray()).filter((a) => !a.archived && !a.staff && isPitcher(a)).sort((a, b) => displayName(a).localeCompare(displayName(b))), tests: await db.tests.toArray() }), []);
   const [server, setServer] = useState<{ ids: Map<string, string>; rows: LiftLog[] } | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {

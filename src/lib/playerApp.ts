@@ -5,7 +5,9 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { LabDB } from '../db';
 import { saveTrack } from './track';
 import { saveWorking } from './working';
-import type { Athlete, PitchRecord, PitchSession, TestDay, Track, Working } from '../types';
+import { isPitcher } from './positions';
+import { mergeParts, sameParts } from './parts';
+import type { Athlete, Parts, PitchRecord, PitchSession, TestDay, Track, Working } from '../types';
 import { boiseDate, pool, saveCheckIn } from './bullpen';
 import { best } from './testDay';
 import { SYNC_PUBLIC_KEY, SYNC_URL, ensureTeamKey } from './sync';
@@ -38,6 +40,10 @@ export interface RemotePlayer {
   track?: Track | null;
   /** The one thing he is working on, its cue and his drill. */
   working_on?: Working | null;
+  /** Where he plays. Missing or empty: a pitcher. */
+  positions?: string[];
+  /** Hitting, fielding and mental: one thing and a cue each. */
+  parts?: Parts | null;
   /** Open hold, and when a coach last recorded that he was cleared. */
   arm_hold?: Hold | null;
   trainer_program: string[];
@@ -148,9 +154,12 @@ export async function listPlayers(): Promise<RemotePlayer[]> {
   return must(await sb.from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_name, parent_ok_at, parent_ok_by, coach_note, coach_note_at, focus, trainer_program, trainer_note, active')) as RemotePlayer[];
 }
 
-export async function giveLogin(a: Pick<Athlete, 'id' | 'firstName' | 'preferredName' | 'lastName'>): Promise<Login> {
+export async function giveLogin(a: Pick<Athlete, 'id' | 'firstName' | 'preferredName' | 'lastName' | 'positions'>): Promise<Login> {
   const sb = await ensureCoach();
-  return callAccounts(sb, { action: 'create_player', local_id: a.id, first_name: (a.preferredName || a.firstName).trim(), last_name: a.lastName.trim() });
+  const login = await callAccounts(sb, { action: 'create_player', local_id: a.id, first_name: (a.preferredName || a.firstName).trim(), last_name: a.lastName.trim() });
+  // Before he first signs in, so a position player never opens on the pitchers' day. If it fails, the next sync sends it.
+  if (a.positions?.length) await sb.from('players').update({ positions: a.positions }).eq('local_id', a.id);
+  return login;
 }
 export async function newPassword(playerId: string): Promise<Login> {
   return callAccounts(await ensureCoach(), { action: 'reset_password', player_id: playerId });
@@ -235,7 +244,7 @@ export function testSummary(t: TestDay): TestSummary {
  */
 export async function syncPlayers(db: LabDB): Promise<SyncResult> {
   const sb = await ensureCoach();
-  const players = (must(await sb.from('players').select('id, local_id, focus, active, staff, arm_permission, profile_at, track, working_on')) as Array<Pick<RemotePlayer, 'id' | 'local_id' | 'focus' | 'active' | 'staff' | 'arm_permission' | 'profile_at' | 'track' | 'working_on'>>);
+  const players = (must(await sb.from('players').select('id, local_id, focus, active, staff, arm_permission, profile_at, track, working_on, positions, parts')) as Array<Pick<RemotePlayer, 'id' | 'local_id' | 'focus' | 'active' | 'staff' | 'arm_permission' | 'profile_at' | 'track' | 'working_on' | 'positions' | 'parts'>>);
   const byId = new Map(players.map((p) => [p.id, p]));
   const byLocal = new Map(players.map((p) => [p.local_id, p]));
   const today = boiseDate();
@@ -353,6 +362,14 @@ export async function syncPlayers(db: LabDB): Promise<SyncResult> {
       must(await sb.from('players').update({ working_on: a.working }).eq('id', p.id));
       out.focus++;
     }
+    // Where he plays goes up from this phone. Hitting, fielding and mental: the newest of each part wins, both ways.
+    const spots = a.positions?.length ? a.positions : ['P'];
+    if (JSON.stringify(spots) !== JSON.stringify(p.positions?.length ? p.positions : ['P'])) must(await sb.from('players').update({ positions: spots }).eq('id', p.id));
+    if (!sameParts(a.parts, p.parts)) {
+      const parts = mergeParts(a.parts, p.parts);
+      if (!sameParts(parts, a.parts)) await db.athletes.where('id').equals(a.id).modify((x) => { x.parts = mergeParts(x.parts, parts); x.updatedAt = new Date().toISOString(); });
+      if (!sameParts(parts, p.parts)) { must(await sb.from('players').update({ parts }).eq('id', p.id)); out.focus++; }
+    }
     // An open hold, or the day he was cleared, so his plan waits or eases him back into throwing.
     const hold = holdFrom(await db.concerns.where('athleteId').equals(a.id).toArray());
     const holdStamp = JSON.stringify(hold);
@@ -370,7 +387,7 @@ export async function syncPlayers(db: LabDB): Promise<SyncResult> {
   // Each pitcher's rest spacing, after his check-ins above are in. Sent only when it changes.
   const depth = await db.depth.get('main');
   for (const a of athletes) {
-    if (!a) continue;
+    if (!a || !isPitcher(a)) continue;
     const p = byLocal.get(a.id)!;
     const plan = await gamePlanFor(db, a, today, depth);
     const stamp = JSON.stringify(plan);
@@ -401,7 +418,7 @@ export const player = {
     const sb = client('player');
     const { data } = await sb.auth.getSession();
     if (!data.session) return null;
-    const row = must(await sb.from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_at, profile_at, coach_note, coach_note_at, focus, track, working_on, arm_hold, trainer_program, trainer_note, game_plan, active').eq('user_id', data.session.user.id).maybeSingle());
+    const row = must(await sb.from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_at, profile_at, coach_note, coach_note_at, focus, track, working_on, arm_hold, trainer_program, trainer_note, game_plan, positions, parts, active').eq('user_id', data.session.user.id).maybeSingle());
     if (!row) return null;
     const r = row as RemotePlayer;
     return { ...r, focus: r.focus ?? [], trainer_program: r.trainer_program ?? [], trainer_note: r.trainer_note ?? '' };

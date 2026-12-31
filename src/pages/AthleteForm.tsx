@@ -8,6 +8,7 @@ import { GRADES, gradeFromGradYear, gradYearFromGrade } from '../lib/grade';
 import { deleteAthlete } from '../lib/backup';
 import { STAGES } from '../lib/intake';
 import { PITCH_TYPES, prettyDate } from '../lib/bullpen';
+import { POSITIONS, isPitcher, playsField, togglePosition } from '../lib/positions';
 import type { Athlete, Hand, IntakeRecord, Level } from '../types';
 
 function blank(): Athlete {
@@ -19,11 +20,11 @@ function blank(): Athlete {
   };
 }
 
-export function AthleteForm({ id, staff = false }: { id: string; staff?: boolean }) {
+export function AthleteForm({ id, staff = false, field = false }: { id: string; staff?: boolean; field?: boolean }) {
   const isNew = id === 'new';
   const stored = useLiveQuery<Athlete | undefined | null>(async () => (isNew ? null : (await db.athletes.get(id)) ?? null), [id]);
   const intakes = useLiveQuery<IntakeRecord[]>(async () => (isNew ? [] : db.intakes.where('athleteId').equals(id).toArray()), [id]);
-  const [a, setA] = useState<Athlete | null>(isNew ? { ...blank(), staff } : null);
+  const [a, setA] = useState<Athlete | null>(isNew ? { ...blank(), staff, ...(field && { positions: [] }) } : null);
   const [picking, setPicking] = useState(false);
   const [message, setMessage] = useState('');
   const [confirmDup, setConfirmDup] = useState<string | null>(null);
@@ -31,7 +32,7 @@ export function AthleteForm({ id, staff = false }: { id: string; staff?: boolean
   const photoUrl = useObjectUrl(a?.photo);
 
   useEffect(() => {
-    if (!isNew && stored && !a) setA(stored);
+    if (!isNew && stored && !a) setA({ ...stored, positions: stored.positions?.length ? stored.positions : ['P'] });
   }, [stored, isNew, a]);
 
   if (!isNew && stored === undefined && !a) return <p className="hint">Loading.</p>;
@@ -46,6 +47,10 @@ export function AthleteForm({ id, staff = false }: { id: string; staff?: boolean
       setMessage('First and last name are required.');
       return;
     }
+    if (!a.staff && !a.positions.length) {
+      setMessage('Pick at least one position.');
+      return;
+    }
     const all = await db.athletes.toArray();
     const dup = findDuplicate(a, all);
     if (dup.kind === 'exact') {
@@ -57,7 +62,9 @@ export function AthleteForm({ id, staff = false }: { id: string; staff?: boolean
       setMessage(`There is already a ${displayName(dup.athlete)}. If this is a different player, press Save again.`);
       return;
     }
-    await db.athletes.put({ ...a, firstName: a.firstName.trim(), lastName: a.lastName.trim(), preferredName: a.preferredName.trim(), updatedAt: new Date().toISOString() });
+    // What coaches set on his card may have changed while this was open.
+    const now = isNew ? undefined : await db.athletes.get(a.id);
+    await db.athletes.put({ ...a, ...(now && { parts: now.parts, working: now.working, track: now.track }), firstName: a.firstName.trim(), lastName: a.lastName.trim(), preferredName: a.preferredName.trim(), updatedAt: new Date().toISOString() });
     navigate(isNew ? '/roster' : `/athlete/${encodeURIComponent(a.id)}`);
   }
   const back = () => navigate(isNew ? '/roster' : `/athlete/${encodeURIComponent(id)}`);
@@ -116,7 +123,27 @@ export function AthleteForm({ id, staff = false }: { id: string; staff?: boolean
         {a.gradYear && grade !== null && (grade < 9 || grade > 12) && <p className="hint">Class of {a.gradYear}</p>}
       </section>
 
-      <section className="panel">
+      {!a.staff && (
+        <section className="panel" aria-label="Positions">
+          <h2>Positions</h2>
+          <div className="chips">
+            {POSITIONS.map((p) => {
+              const on = a.positions.includes(p);
+              return <button key={p} type="button" className={`chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => set('positions', togglePosition(a.positions, p))}>{p}</button>;
+            })}
+          </div>
+          <p className="hint">P puts him with the pitchers. Anything else puts him with the position players. Pick both for a two-way player.</p>
+          {playsField(a) && (
+            <label>Bats
+              <select value={a.bats ?? ''} onChange={(e) => set('bats', e.target.value as Hand)}>
+                <option value="">Not set</option><option value="R">Right</option><option value="L">Left</option><option value="S">Both</option>
+              </select>
+            </label>
+          )}
+        </section>
+      )}
+
+      {(a.staff || isPitcher(a)) && a.positions.length > 0 && <section className="panel">
         <h2>Pitches he throws</h2>
         <div className="chips">
           {PITCH_TYPES.map((t) => {
@@ -125,7 +152,7 @@ export function AthleteForm({ id, staff = false }: { id: string; staff?: boolean
           })}
         </div>
         <p className="hint">These are the choices on his bullpen card. Tap Save when done.</p>
-      </section>
+      </section>}
 
 
       {!isNew && intakes && intakes.length > 0 && (

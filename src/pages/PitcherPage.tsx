@@ -1,9 +1,8 @@
-// One pitcher, at a glance: his week (the same plan his app shows), his lifts, then his records.
+// The pitching side of his card (PlayerPage has his name and the other parts): his week (the same plan his app shows), his lifts, then his records.
 // Editing his details is one tap away. Nothing here is a clearance; pain and holds always come first.
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
-import { db, displayName } from '../db';
-import { Photo, navigate } from '../components/common';
+import { db } from '../db';
 import { Holds } from '../components/Holds';
 import { CheckInForm } from '../components/practice';
 import { BullpenHistory } from '../components/BullpenHistory';
@@ -11,7 +10,6 @@ import { PlayerAppPanel } from '../components/PlayerApp';
 import { TestHistory } from './TestDay';
 import { ArmStrengthHistory } from './ArmStrength';
 import { boiseDate, prettyDate } from '../lib/bullpen';
-import { gradeFromGradYear, GRADES } from '../lib/grade';
 import { throwDates, turnsFor, useCoachEvents } from '../lib/coachSchedule';
 import { clock } from '../lib/schedule';
 import { shortName } from '../lib/sync';
@@ -146,24 +144,10 @@ export function PitcherPage({ id }: { id: string }) {
   const dayFeel: Feel = feelOf(armNow);
   const { plan, focus } = dayPlan(armNow, sel.role, rowOn(road, sel.date), sel.date, catchDay(road, sel.date), levels);
   const turn = turns.get(sel.date);
-  const grade = gradeFromGradYear(a.gradYear);
-  const gradeLabel = GRADES.find(([n]) => n === grade)?.[1];
   const label = (d: string, i: number) => (i === 0 ? 'Today' : new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }));
 
   return (
     <div>
-      <header className="page-head">
-        <button className="btn ghost" onClick={() => navigate('/roster')}>Roster</button>
-        <button className="btn" onClick={() => navigate(`/athlete/${encodeURIComponent(id)}/edit`)}>Edit</button>
-      </header>
-      <div className="row pitcher-head">
-        <Photo athlete={a} size={64} />
-        <div>
-          <h1>{displayName(a)}</h1>
-          <p className="hint">{[gradeLabel, a.level !== gradeLabel ? a.level : '', a.throws === 'L' ? 'Left' : a.throws === 'R' ? 'Right' : '', a.jersey ? `#${a.jersey}` : ''].filter(Boolean).join(' · ')}</p>
-        </div>
-      </div>
-      {a.staff && <p className="tag">Coach profile: kept out of the roster, rankings and depth chart</p>}
       <div className="seg" role="group" aria-label="View">
         <button className={`seg-b ${coach ? 'on' : ''}`} aria-pressed={coach} onClick={() => setPlayerView(false)}>Coach view</button>
         <button className={`seg-b ${coach ? '' : 'on'}`} aria-pressed={!coach} onClick={() => setPlayerView(true)}>What he sees</button>

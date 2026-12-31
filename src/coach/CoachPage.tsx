@@ -20,6 +20,9 @@ import { StartBox } from '../components/StartPicker';
 import { thisWeek } from '../components/RampPanel';
 import { programFromServer } from '../lib/program';
 import { WorkingOn } from '../components/WorkingOn';
+import { fieldLabel, isPitcher, playsField } from '../lib/positions';
+import { PARTS, setPlayerPart, tabsFor, type CardTab } from '../lib/parts';
+import { PartPanel, PartTabs } from '../components/PartPanel';
 import { setPlayerWorking } from '../lib/working';
 
 const sb = () => client('staff');
@@ -93,7 +96,7 @@ function CoachSignIn({ onDone }: { onDone: () => Promise<void> }) {
 }
 
 async function loadTeam(today: string): Promise<Team> {
-  const players = (must(await sb().from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_name, parent_ok_at, parent_ok_by, profile_at, coach_note, coach_note_at, focus, track, working_on, arm_hold, trainer_program, trainer_note, game_plan, staff, active').eq('active', true).order('first_name')) as RemotePlayer[])
+  const players = (must(await sb().from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_name, parent_ok_at, parent_ok_by, profile_at, coach_note, coach_note_at, focus, track, working_on, arm_hold, trainer_program, trainer_note, game_plan, positions, parts, staff, active').eq('active', true).order('first_name')) as RemotePlayer[])
     .map((p) => ({ ...p, focus: p.focus ?? [], trainer_program: p.trainer_program ?? [], trainer_note: p.trainer_note ?? '' }));
   const ids = players.map((p) => p.id);
   const from = shift(today, -42);
@@ -136,8 +139,9 @@ function CoachHome({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   const [error, setError] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [tab, setTab] = useState<'team' | 'schedule' | 'plan' | 'staff'>('schedule');
+  const [side, setSide] = useState<'pitch' | 'field'>('pitch');
   const sched = useScheduleStore(staffClient);
-  useTopOn(tab, open);
+  useTopOn(tab, open, side);
   const load = useCallback(async () => {
     try { setTeam(await loadTeam(today)); setError(''); } catch (e) { setError((e as Error).message); }
   }, [today]);
@@ -147,13 +151,21 @@ function CoachHome({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   return (
     <>
       <header className="page-head">
-        <h1>{player ? `${player.first_name} ${player.last_name}` : tab === 'schedule' ? 'Schedule' : tab === 'staff' ? 'Coaches' : tab === 'plan' ? 'The plan' : 'Pitchers'}</h1>
-        {player ? <button className="btn ghost" onClick={() => setOpen(null)}>All pitchers</button> : <button className="btn ghost" onClick={onSignOut}>Sign out</button>}
+        <h1>{player ? `${player.first_name} ${player.last_name}` : tab === 'schedule' ? 'Schedule' : tab === 'staff' ? 'Coaches' : tab === 'plan' ? 'The plan' : 'Players'}</h1>
+        {player ? <button className="btn ghost" onClick={() => setOpen(null)}>All players</button> : <button className="btn ghost" onClick={onSignOut}>Sign out</button>}
       </header>
       {error && <p className="error">{error}</p>}
       {!team && !error && <p className="hint">Loading&hellip;</p>}
-      {team && !player && tab === 'team' && <TeamTable team={team} today={today} onOpen={setOpen} />}
-      {team && player && <PlayerDetail p={player} team={team} today={today} onChange={load} />}
+      {team && !player && tab === 'team' && (
+        <>
+          <div className="seg" role="group" aria-label="Who">
+            <button className={`seg-b ${side === 'pitch' ? 'on' : ''}`} aria-pressed={side === 'pitch'} onClick={() => setSide('pitch')}>Pitchers</button>
+            <button className={`seg-b ${side === 'field' ? 'on' : ''}`} aria-pressed={side === 'field'} onClick={() => setSide('field')}>Position players</button>
+          </div>
+          {side === 'pitch' ? <TeamTable team={team} today={today} onOpen={setOpen} /> : <FieldTable players={team.players} onOpen={setOpen} />}
+        </>
+      )}
+      {team && player && <PlayerCard key={player.id} first={side} p={player} team={team} today={today} onChange={load} />}
       {!player && tab === 'schedule' && <FirstGame game={firstGame(sched.events)} today={today} />}
       {!player && tab === 'schedule' && <SchedulePlanner store={sched} today={today} getClient={staffClient} />}
       {!player && tab === 'plan' && <PlanBoard getClient={staffClient} />}
@@ -161,7 +173,7 @@ function CoachHome({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
       {!player && (
         <nav className="tabs" aria-label="Sections">
           <a href="#schedule" className={tab === 'schedule' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('schedule'); }}>Schedule</a>
-          <a href="#team" className={tab === 'team' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('team'); }}>Pitchers</a>
+          <a href="#team" className={tab === 'team' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('team'); }}>Players</a>
           <a href="#plan" className={tab === 'plan' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('plan'); }}>Plan</a>
           <a href="#staff" className={tab === 'staff' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('staff'); }}>Coaches</a>
         </nav>
@@ -171,7 +183,7 @@ function CoachHome({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
 }
 
 function TeamTable({ team, today, onOpen }: { team: Team; today: string; onOpen: (id: string) => void }) {
-  const rows = useMemo(() => team.players.filter((p) => !p.staff).map((p) => {
+  const rows = useMemo(() => team.players.filter((p) => !p.staff && isPitcher(p)).map((p) => {
     const flags = [...flagsFor(p, team, today), ...(placeIn(p, team, today).ask ? [{ kind: 'watch' as const, text: 'Where does he start?' }] : [])];
     const last = team.checkins.filter((c) => c.player_id === p.id).at(-1);
     const t = team.throws.filter((x) => x.player_id === p.id);
@@ -214,6 +226,45 @@ function TeamTable({ team, today, onOpen }: { team: Team; today: string; onOpen:
 }
 
 const pct = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)}% (${n} of ${d})` : '\u2014');
+
+/** Position players with a login, and what each is working on. */
+function FieldTable({ players, onOpen }: { players: RemotePlayer[]; onOpen: (id: string) => void }) {
+  const rows = players.filter((p) => !p.staff && playsField(p));
+  if (!rows.length) return <p className="hint">No position players have logins yet. The pitching coach gives them out from each player&rsquo;s page on his phone.</p>;
+  return (
+    <>
+      <p className="hint">Tap a player to set what he is working on.</p>
+      <table className="staff-table">
+        <thead><tr><th>Player</th><th>Position</th>{PARTS.map((x) => <th key={x.id}>{x.label}</th>)}</tr></thead>
+        <tbody>
+          {rows.map((p) => (
+            <tr key={p.id} className="go" onClick={() => onOpen(p.id)}>
+              <td><a href={`#p-${p.id}`} onClick={(e) => { e.preventDefault(); onOpen(p.id); }}><strong>{p.first_name} {p.last_name}</strong></a></td>
+              <td>{fieldLabel(p)}{isPitcher(p) && ', P'}</td>
+              {PARTS.map((x) => <td key={x.id}>{p.parts?.[x.id]?.what || <span className="hint">Not set</span>}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+/** His card: a tab for each part. Pitching is the page the pitching coaches have always had. */
+function PlayerCard({ p, team, today, onChange, first }: { p: RemotePlayer; team: Team; today: string; onChange: () => Promise<void>; first: 'pitch' | 'field' }) {
+  const tabs = tabsFor(p);
+  const [tab, setTab] = useState<CardTab>(() => (first === 'field' ? tabs.find(([id]) => id !== 'pitch')! : tabs[0])[0]);
+  if (p.staff) return <PlayerDetail p={p} team={team} today={today} onChange={onChange} />;
+  const now = tabs.some(([id]) => id === tab) ? tab : tabs[0][0];
+  return (
+    <>
+      <PartTabs tabs={tabs} value={now} onChange={setTab} />
+      {now === 'pitch' ? <PlayerDetail p={p} team={team} today={today} onChange={onChange} />
+        : <PartPanel key={now} part={now} value={p.parts?.[now]} today={today} onSave={async (w) => { await setPlayerPart(sb(), p.id, now, w); await onChange(); }} />}
+      {now !== 'pitch' && !isPitcher(p) && <section className="panel"><h2>Note to him</h2><CoachNoteBox key={p.id + (p.coach_note_at ?? '')} note={p.coach_note ?? ''} at={p.coach_note_at} onSave={async (t) => { await setCoachNote(sb(), p.id, t); await onChange(); }} /></section>}
+    </>
+  );
+}
 
 function PlayerDetail({ p, team, today, onChange }: { p: RemotePlayer; team: Team; today: string; onChange: () => Promise<void> }) {
   const checkins = team.checkins.filter((c) => c.player_id === p.id).slice().reverse();
