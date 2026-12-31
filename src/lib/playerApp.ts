@@ -244,7 +244,7 @@ export async function syncPlayers(db: LabDB): Promise<SyncResult> {
     out.checkins++;
   }
 
-  // Players' own throwing logs from the last 14 days, so Game readiness counts throwing days at home.
+  // Players' own throwing logs from the last 14 days, so his place in the throwing program counts throwing at home.
   // A bullpen or game he logs counts as an outing unless that day was charted here (then the chart counts).
   const logged = must(await sb.from('player_throws').select('*').gte('day', shiftDays(today, -14))) as ThrowLog[];
   for (const t of logged) {
@@ -325,7 +325,7 @@ export async function syncPlayers(db: LabDB): Promise<SyncResult> {
     if (!!a.staff !== !!p.staff) must(await sb.from('players').update({ staff: !!a.staff }).eq('id', p.id));
     // The parent OK lives on the server; this phone keeps a copy so saving to the server knows whose photo may go.
     if (!!a.parentOk !== !!p.arm_permission) await db.athletes.update(a.id, { parentOk: !!p.arm_permission });
-    // His main focus, once a coach has picked one.
+    // Velocity extras and where he starts in the throwing program, once a coach has set either.
     const track = a.track ? JSON.stringify(a.track) : null;
     if (track && sent[`k:${p.id}`] !== track) {
       must(await sb.from('players').update({ track: a.track }).eq('id', p.id));
@@ -346,7 +346,7 @@ export async function syncPlayers(db: LabDB): Promise<SyncResult> {
     out.focus++;
   }
 
-  // Each pitcher's game readiness plan, after his check-ins above are in. Sent only when it changes.
+  // Each pitcher's rest spacing, after his check-ins above are in. Sent only when it changes.
   const depth = await db.depth.get('main');
   for (const a of athletes) {
     if (!a) continue;

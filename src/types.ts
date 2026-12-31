@@ -5,7 +5,10 @@ export type Hand = 'R' | 'L' | 'S' | '';
 
 export type TrackId = 'arm' | 'velo' | 'command' | 'arsenal';
 /** His main focus, picked by a coach, and at most one second focus. The log keeps when each main focus started. */
-export interface Track { main: TrackId; second: TrackId | null; log: Array<{ main: TrackId; from: string }> }
+export interface Track { main: TrackId; second: TrackId | null; log: Array<{ main: TrackId; from: string }>; start?: Start | null }
+/** Where a coach started him in the throwing program, and when. None: he is on the team schedule. */
+export type StartId = 'pens' | 'catch' | 'some' | 'none';
+export interface Start { level: StartId; from: string; /** Bullpens only: about how many pitches in one lately. */ pitches?: number }
 
 export interface Athlete {
   id: string;
@@ -227,7 +230,7 @@ export interface PitchRecord {
   at: string;
 }
 
-/** 'outing' is a whole outing entered by hand (live hitters, a simulated game, a game): its pitches count toward game readiness. */
+/** 'outing' is a whole outing entered by hand (live hitters, a simulated game, a game): that day counts as a bullpen on his road. */
 export type OtherKind = 'catch' | 'warmup' | 'other' | 'outing';
 
 /** Catch play, warm-up and other throws, recorded once, separate from bullpen pitches. */

@@ -372,21 +372,12 @@ a.btn { text-decoration: none; }
 .depth-schedule .depth-role-head { color: var(--fg); margin-top: 6px; }
 
 /* Game readiness */
-.rlist { list-style: none; padding: 0; margin: 0; }
-.rrow { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid #e5e7eb; color: inherit; text-decoration: none; }
 .rrow-top { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
-.rbar { position: relative; height: 14px; background: #eef0f3; border-radius: 7px; margin: 6px 0 4px; overflow: hidden; }
-.rbar-fill { position: absolute; left: 0; top: 0; bottom: 0; background: #1f5fa8; border-radius: 7px; }
-.rbar-fill.full { background: #15803d; }
-.rbar-fill.holding { background: #b45309; }
-.rbar-fill.stopped { background: #9ca3af; }
-.rbar-next { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(45deg, #bfdbfe, #bfdbfe 4px, #eef0f3 4px, #eef0f3 8px); }
-.rbar-tick { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #111827; }
 .rstate { font-size: 0.8rem; padding: 2px 8px; border-radius: 10px; background: #dbeafe; color: #1e3a8a; white-space: nowrap; font-weight: 600; }
 .rstate.full { background: #dcfce7; color: #14532d; }
-.rstate.holding { background: #fef3c7; color: #78350f; }
+.rstate.behind { background: #fef3c7; color: #78350f; }
 .rstate.stopped { background: #fee2e2; color: #7f1d1d; }
-.rstate.catch-play { background: #f3f4f6; color: #374151; }
+.rstate.catch { background: #f3f4f6; color: #374151; }
 .rweek { list-style: none; padding: 0; margin: 0; }
 .rweek li { padding: 6px 0; border-bottom: 1px solid #f1f2f4; }
 .rweek li.outing { font-weight: 700; }
@@ -422,7 +413,6 @@ a.btn { text-decoration: none; }
 .road-more { grid-column: 2 / -1; font-size: 14px; } .road-more .hint { display: block; margin: 0; }
 .road-weeks .w-now { background: rgba(255, 203, 5, 0.12); border-radius: 12px; padding: 10px; margin: 0 -10px; }
 .road-weeks .w-missed b, .road-weeks .w-held b { color: #b26a00; }
-.panel.road .road-steps { margin: 0.25rem 0 0.5rem; padding-left: 1.2rem; }
 .panel.throw-line { margin: 0.5rem 0; }
 
 /* Rubber picker: the rubber itself, seen from behind the mound */
@@ -821,3 +811,9 @@ details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pil
 .week-line dt { font-weight: 700; display: flex; justify-content: space-between; gap: 8px; align-items: center; } .week-line dd { margin: 2px 0 0; } .week-line dd .hint { margin: 0; }
 .extras { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); } .extras p { margin: 2px 0 0; }
 .hurt.switch { flex: none; } .hurt.switch.on i { background: #2e7d32; }
+.prog > summary { display: flex; gap: 12px; align-items: center; cursor: pointer; list-style: none; } .prog > summary::-webkit-details-marker { display: none; }
+.prog .grow { flex: 1; min-width: 0; } .prog .grow .hint { display: block; margin: 2px 0 0; } .prog[open] > summary { margin-bottom: 10px; }
+.start-pick h3 { margin: 8px 0 4px; } .start-opts { display: grid; gap: 8px; margin: 10px 0; }
+.start-opt { font: inherit; text-align: left; display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--fg); cursor: pointer; }
+.start-opt span { font-size: 14px; color: var(--muted); } .start-opt.on { border: 2px solid var(--accent); padding: 11px 13px; }
+.road-weeks.road-catch li { grid-template-columns: 52px 1fr; font-size: 15px; }
