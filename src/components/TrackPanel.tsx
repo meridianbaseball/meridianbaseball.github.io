@@ -2,8 +2,9 @@
 import { useState } from 'react';
 import { db } from '../db';
 import type { Athlete, TrackId } from '../types';
-import { BASIS, STEPS, TRACKS, WEEK, dayType, saveTrack, secondAllowed, trackLabel, weekCounts, withTrack, type Suggestion, type WeekCounts } from '../lib/track';
-import { FIRST_PRACTICE, planForRole } from '../plan/cycle';
+import { BASIS, FOCUS_CHANGES, STEPS, TRACKS, WEEK, WEEK_LINE, saveTrack, secondAllowed, trackLabel, withTrack, type Suggestion } from '../lib/track';
+import { planForRole } from '../plan/cycle';
+import { KIND, ShowSources, SourceNote, WEEK_SOURCES } from '../plan/sources';
 import { StepList } from '../plan/StepList';
 import { BANDS } from '../lib/soreness';
 
@@ -43,37 +44,32 @@ export function TrackPanel({ a, s, today }: { a: Athlete; s: Suggestion | undefi
   );
 }
 
-const SQUARES: Array<[string, (c: WeekCounts) => number, string]> = [
-  ['Velocity', (c) => c.types.velo, 'velo'], ['Skill', (c) => c.types.skill, 'skill'], ['Recovery', (c) => c.types.recovery, 'recovery'], ['Off', (c) => c.types.off, 'off'],
-  ['Warm-up', (c) => c.armCare, 'body'], ['Arm strength', (c) => c.strength, 'body'],
-];
-
-/** One focus on one screen: its three steps, its week, and what it rests on. */
+/** One focus on one screen: what it changes, the week everyone shares, and where it all comes from. */
 export function TrackGuide({ main, second = null }: { main: TrackId; second?: TrackId | null }) {
   const t = { main, second };
-  const c = weekCounts(t);
   return (
-    <div className="guide">
-      <ol className="guide-steps">{STEPS[main].map(([title, text]) => <li key={title}><strong>{title}</strong><p>{text}</p></li>)}</ol>
-      <h3>His week</h3>
-      <ul className="squares">
-        {SQUARES.map(([label, n, kind], i) => (
-          <li key={label} className={i === 4 ? 'gap' : ''}><span>{label}</span><span className="sq-row" aria-hidden="true">{Array.from({ length: 7 }, (_, k) => <i key={k} className={k < n(c) ? `on ${kind}` : ''} />)}</span><strong>{n(c)}<span className="hint"> a week</span></strong></li>
-        ))}
-      </ul>
-      <p className="hint">Catch six days a week, hard throwing on Wednesday and Saturday, Sunday off.{main !== 'arm' && ` Full effort waits for the ramp: ${main === 'velo' ? 'max long toss at 90% and pulldowns at 95%' : 'max long toss at 90%'}, Saturdays only. Once practice starts, games are his hard days.`}</p>
-      <WeekDays t={t} />
-      <details className="ramp-more">
-        <summary>What it rests on</summary>
-        <p><strong>Studies:</strong> {BASIS[main].evidence}</p>
-        <p><strong>Coaching theory:</strong> {BASIS[main].theory}</p>
-        <p><strong>Drills that fit:</strong> {BASIS[main].drills}</p>
-      </details>
-    </div>
+    <ShowSources.Provider value>
+      <div className="guide">
+        <div className="focus-change"><strong>{FOCUS_CHANGES[main].real ? 'What this focus changes' : 'Nothing in his throwing changes'}</strong><p>{FOCUS_CHANGES[main].text}</p></div>
+        <h3>Everyone&rsquo;s week</h3>
+        <dl className="week-line">{WEEK_LINE.map(([d, x]) => <div key={d}><dt>{d}</dt><dd>{x}</dd></div>)}</dl>
+        <WeekDays t={t} />
+        <details className="ramp-more">
+          <summary>Where the week comes from</summary>
+          <dl className="week-line">{WEEK_SOURCES.map(([d, x]) => <div key={d}><dt>{d}<span className={`src-tag k-${x.kind}`}>{KIND[x.kind].label}</span></dt><dd><SourceNote s={x} /></dd></div>)}</dl>
+          <p><strong>What the labels mean</strong></p>
+          <dl className="week-line">{Object.values(KIND).map((k) => <div key={k.label}><dt>{k.label}</dt><dd className="hint">{k.means}</dd></div>)}</dl>
+        </details>
+        <details className="ramp-more">
+          <summary>Coaching {trackLabel(main).toLowerCase()}</summary>
+          <ol className="guide-steps">{STEPS[main].map(([title, text]) => <li key={title}><strong>{title}</strong><p>{text}</p></li>)}</ol>
+          <p><strong>Studies:</strong> {BASIS[main].evidence}</p>
+          <p><strong>Still a draft:</strong> {BASIS[main].draft}</p>
+        </details>
+      </div>
+    </ShowSources.Provider>
   );
 }
-
-const DAY_WORD = { velo: 'Velocity', skill: 'Skill', recovery: 'Recovery', off: 'Off' } as const;
 
 /** Every warm-up, drill, lift and arm care exercise in one focus's week, a day at a time, exactly as his app shows it at 100%. */
 function WeekDays({ t }: { t: { main: TrackId; second: TrackId | null } }) {
@@ -87,7 +83,7 @@ function WeekDays({ t }: { t: { main: TrackId; second: TrackId | null } }) {
       <div className="day-tabs" role="group" aria-label="Pick a day">
         {WEEK.map(([d], k) => <button key={d} className={`chip ${k === i ? 'on' : ''}`} aria-pressed={k === i} aria-label={name(d, 'long')} onClick={() => setI(k)}>{name(d, 'short')}</button>)}
       </div>
-      <p><strong>{role === 'bullpen' ? 'Bullpen' : DAY_WORD[dayType(t, role, date)]}</strong>{focus && <span className="hint"> {focus.line}</span>}</p>
+      <p><strong>{role === 'bullpen' ? 'Hard throwing' : role === 'off' ? 'Off' : 'Easy catch'}</strong>{focus && <span className="hint"> {focus.line}</span>}</p>
       <StepList blocks={plan.blocks} />
     </div>
   );

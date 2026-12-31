@@ -82,8 +82,10 @@ describe('pitcher page', () => {
     expect(screen.queryByText('Expected velocity')).toBeNull();
     expect(screen.getByText(/assumed: two 20-pitch bullpens a week/)).toBeTruthy();
     expect(screen.getByText('Road to the season')).toBeTruthy();
+    // Where each item comes from is for coaches only.
     screen.getByRole('button', { name: 'What he sees' }).click();
     await waitFor(() => expect(screen.queryByText('Arm health')).toBeNull());
+    expect(screen.queryAllByText('Where this comes from')).toHaveLength(0);
     expect(screen.queryByText('Lifts')).toBeNull();
     expect(screen.getByRole('tablist', { name: 'His week' })).toBeTruthy();
     expect(screen.getByText('Bullpen history')).toBeTruthy();

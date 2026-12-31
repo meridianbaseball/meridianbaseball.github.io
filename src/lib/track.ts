@@ -1,9 +1,9 @@
 // One main focus per pitcher, plus at most one second focus. Plain rules, no AI and no score.
 // The app only suggests, from records it already has. Nothing changes for a pitcher until a coach picks it.
 // Order (coaching judgment, not a tested rule): arm health, then velocity, then command, then arsenal.
-// A focus also sets his week: velocity, skill, recovery and off days, with arm strength on two of them.
+// Everyone's week has the same shape. FOCUS_CHANGES says exactly what each focus changes inside it.
 // All of it is fixed content. He plays catch six days a week (RJ, Dec 30), easy on four of them, and
-// full effort waits for the road. Pulldowns and max long toss are RJ's pick (Dec 30) for one velocity day a week, late in the road;
+// full effort waits for the road. Pulldowns and max long toss are RJ's pick (Dec 30) for one hard day a week, late in the road;
 // weighted balls are not here.
 import type { LabDB } from '../db';
 import type { Athlete, CheckIn, Concern, Track, TrackId } from '../types';
@@ -156,38 +156,23 @@ export function pitchMix(step: Step | null): string {
   return step.week < 7 ? 'Fastball and changeup, then about 5 easy breaking balls.' : 'All your pitches.';
 }
 
-export type DayType = 'velo' | 'skill' | 'recovery' | 'off';
-export const DAY_TYPES: Array<{ id: DayType; label: string }> = [
-  { id: 'velo', label: 'Velocity' }, { id: 'skill', label: 'Skill' }, { id: 'recovery', label: 'Recovery' }, { id: 'off', label: 'Off' },
-];
 const weekday = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay();
 
-/** What kind of throwing day it is. In a Wednesday and Saturday bullpen week: velocity gets 2 velocity days, command and
- * arsenal 1, arm health none; 2 recovery days and Sunday off for everyone; the rest are skill days. */
-export function dayType(t: Pick<Track, 'main'>, role: Role, date: string): DayType {
-  if (role === 'off') return 'off';
-  if (role === 'recover') return 'recovery';
-  if (role === 'prep') return weekday(date) <= 3 ? 'recovery' : 'skill';
-  if (role === 'strength') return 'skill';
-  if (t.main === 'arm') return 'skill';
-  return t.main === 'velo' || weekday(date) >= 4 ? 'velo' : 'skill';
-}
-
-/** Full-effort work on a Saturday velocity day: long toss from 90%, and pulldowns from 95% when velocity is his focus.
- * One kind a day, in place of a hard bullpen, never added to it. Once official practice starts, games are the velocity
+/** Full-effort work on a Saturday: long toss from 90%, and pulldowns from 95% when velocity is his focus.
+ * One kind a day, in place of a hard bullpen, never added to it. Once official practice starts, games are the hard
  * days and neither shows up. */
 export function intentWork(t: Pick<Track, 'main'>, role: Role, date: string, step: Step | null): 'longToss' | 'pulldowns' | null {
-  if (role !== 'bullpen' || !step || step.pct < 90 || weekday(date) < 4 || date >= FIRST_PRACTICE || dayType(t, role, date) !== 'velo') return null;
+  if (role !== 'bullpen' || !step || step.pct < 90 || weekday(date) < 4 || date >= FIRST_PRACTICE || t.main === 'arm') return null;
   return t.main === 'velo' && step.pct >= 95 ? 'pulldowns' : 'longToss';
 }
 /** No focus picked yet: he works on hitting his spots, the safest default. */
 const NO_FOCUS = { main: 'command' as TrackId, second: null };
-/** One word for the week strip. Velo = full effort that day: long toss, pulldowns or the whole bullpen. */
+/** One word for the week strip. Hard = full effort that day: long toss, pulldowns or the whole bullpen. */
 export function dayWord(track: Pick<Track, 'main'> | null | undefined, role: Role, date: string, step: Step | null): string {
   if (role !== 'bullpen') return ROLE_SHORT[role];
   const t = track ?? NO_FOCUS;
   const hard = intentWork(t, role, date, step);
-  return hard || (t.main !== 'arm' && fullEffort(step, date) === 'all') ? 'Velo' : ROLE_SHORT.bullpen;
+  return hard || (t.main !== 'arm' && fullEffort(step, date) === 'all') ? 'Hard' : ROLE_SHORT.bullpen;
 }
 // ---------------------------------------------------------------------------
 // The exercises. Sets, reps, drills and arm care below are Claude's draft for the strength coach, the athletic trainer and RJ.
@@ -246,12 +231,11 @@ export function withTrack(plan: Plan, track: Pick<Track, 'main' | 'second'> | nu
 const HARD_LINE = { longToss: 'Throw it far, then keep your bullpen easy.', pulldowns: 'Six pulldowns as hard as you can, then keep your bullpen easy.' };
 
 /** A full week on one focus, counted from the plans themselves: Wednesday and Saturday bullpens, Sunday off. */
-export interface WeekCounts { types: Record<DayType, number>; throwing: number; armCare: number; strength: number }
+export interface WeekCounts { throwing: number; armCare: number; strength: number }
 export const WEEK: Array<[string, Role]> = [['2027-02-08', 'strength'], ['2027-02-09', 'prep'], ['2027-02-10', 'bullpen'], ['2027-02-11', 'recover'], ['2027-02-12', 'prep'], ['2027-02-13', 'bullpen'], ['2027-02-14', 'off']];
 export function weekCounts(t: Pick<Track, 'main' | 'second'>, step: Step = { pct: 100, week: 8 }): WeekCounts {
-  const out: WeekCounts = { types: { velo: 0, skill: 0, recovery: 0, off: 0 }, throwing: 0, armCare: 0, strength: 0 };
+  const out: WeekCounts = { throwing: 0, armCare: 0, strength: 0 };
   for (const [d, role] of WEEK) {
-    out.types[dayType(t, role, d)]++;
     if (role === 'off') continue;
     const { blocks } = withTrack(planForRole('good', role), t, role, 'good', step, d).plan;
     if (blocks.some((b) => b.title === 'Throw')) out.throwing++;
@@ -316,35 +300,47 @@ export async function gaugesFor(db: LabDB, id: string, today: string): Promise<G
 // ---------------------------------------------------------------------------
 // For the coach: what each focus rests on, and drills from the approved list that fit.
 
-export const BASIS: Record<TrackId, { evidence: string; theory: string; drills: string }> = {
+export const WEEK_LINE: Array<[string, string]> = [
+  ['Monday to Saturday', 'Warm up, throw, then arm work.'],
+  ['Wednesday and Saturday', 'Hard throwing. The other four days are easy catch.'],
+  ['After he throws', 'One light set of each arm move, then the stretch. Full sets on Monday and Thursday.'],
+  ['Sunday', 'Off.'],
+];
+
+/** Exactly what each focus changes in his app, in plain words. Keep in step with withTrack, drillFor and the road. */
+export const FOCUS_CHANGES: Record<TrackId, { real: boolean; text: string }> = {
+  arm: { real: true, text: 'Every bullpen is smooth and easy with no radar, and his pitch count stops climbing at 85% effort until you change his focus. No full-effort long toss or pulldowns. Easy days get 5 rocker throws inside catch.' },
+  velo: { real: true, text: 'Six pulldowns replace long toss on Saturdays, from the week of February 14 until practice starts. Easy days get 5 pivot pickoffs inside catch.' },
+  command: { real: false, text: 'His throwing stays the standard plan. He only gets a daily reminder: eyes on the glove.' },
+  arsenal: { real: false, text: 'His throwing stays the standard plan. He only gets a daily reminder: same arm speed on every pitch.' },
+};
+
+/** What each focus rests on, and what is only a draft. */
+export const BASIS: Record<TrackId, { evidence: string; draft: string }> = {
   arm: {
     evidence: 'Regularly pitching with a tired arm went with far higher odds of elbow or shoulder surgery (Olsen 2006, 140 pitchers aged 14 to 20, looking back).',
-    theory: 'Repeating the throwing step until the arm settles, the soreness cutoffs, and slow lowering in the arm strength work. Draft for the athletic trainer.',
-    drills: 'None added. The athletic trainer\u2019s program replaces his plan when there is one.',
+    draft: 'Holding at 85% until the arm settles, and the soreness cutoffs.',
   },
   velo: {
-    evidence: 'Strength and resistance programs raised throwing velocity in most studies (Zhang 2023, review of 16). Med ball work alone did not show a clear gain. On pulldowns and max long toss the studies of arm stress are mixed.',
-    theory: 'One hard thing a day: pulldowns, max long toss or the end of a bullpen. Throw counts are a draft.',
-    drills: 'Front leg land strong, King of the Hill, pivot pickoffs.',
+    evidence: 'Strength programs raised throwing speed in most, not all, of the studies in a 2023 review of 16. Pulldowns come from Trevor Bauer. Studies of their arm stress disagree.',
+    draft: 'Six pulldowns and five pivot pickoffs.',
   },
   command: {
-    evidence: 'Thin. Mixed practice beat repeated practice for 30 college hitters (1994), but a 2024 review found almost no benefit in real sport settings. Eye tracking has been tried on 3 pitchers, with no link to strikes.',
-    theory: 'Eyes on the glove. Cheap, adds no throws, and his Target % shows whether it works for him.',
-    drills: 'Rocker throws, walking windups, pivot pickoffs.',
+    evidence: 'Thin. No study found that a reminder like this improves command in high school pitchers. His Target % shows whether it works for him.',
+    draft: 'The reminder.',
   },
   arsenal: {
-    evidence: 'Thin for high school. No study here shows one order of learning pitches is best.',
-    theory: 'Fastball and changeup first, curveball once the ramp allows it, same arm speed on all of them.',
-    drills: 'None needed. The work is in catch play and bullpens he already throws.',
+    evidence: 'Thin. No study found shows one order of learning pitches is best.',
+    draft: 'The reminder, and fastball and changeup before the curveball.',
   },
 };
 
-/** The three steps of each focus, in order. */
+/** What the coach works on with him for each focus, in order. Coaching ideas, not app changes. */
 export const STEPS: Record<TrackId, Array<[string, string]>> = {
   velo: [
     ['Fix one thing in the delivery', 'Look at his video, pick the one thing that costs him most, and give him one drill for it.'],
     ['Get stronger', 'Squat, hex bar and bench climb toward the goals on his Progress page. Three real meals and 8 hours of sleep. For most high school pitchers this is the biggest step.'],
-    ['Throw hard on purpose', 'Two velocity days a week once his ramp allows it: a hard bullpen, long toss as far as he can, pulldowns or a game. Radar on.'],
+    ['Throw hard on purpose', 'Wednesday and Saturday, once Road to the season allows it. Radar on.'],
   ],
   arsenal: [
     ['Two pitches for strikes', 'Fastball and changeup, same arm speed, both in the zone early in the count.'],

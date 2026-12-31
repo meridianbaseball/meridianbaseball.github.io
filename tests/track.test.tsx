@@ -7,7 +7,9 @@ import { boiseDate } from '../src/lib/bullpen';
 import { pitcherProgress, saveStandards } from '../src/lib/progress';
 import { ramp } from '../src/lib/ramp';
 import { seedFictional } from '../src/lib/seed';
-import { STEPS, TRACKS, armFirstDays, armReason, dayLine, dayWord, gaugesFor, leadFor, pickTrack, secondAllowed, staffTarget, suggestTrack, weekCounts, withTrack } from '../src/lib/track';
+import { EX } from '../src/plan/plans';
+import { SOURCES, WEEK_SOURCES } from '../src/plan/sources';
+import { FOCUS_CHANGES, STEPS, TRACKS, WEEK, armFirstDays, armReason, dayLine, dayWord, gaugesFor, leadFor, pickTrack, secondAllowed, staffTarget, suggestTrack, weekCounts, withTrack } from '../src/lib/track';
 import { planForRole, type Role } from '../src/plan/cycle';
 import type { CheckIn, PitchRecord, PitchSession } from '../src/types';
 
@@ -91,21 +93,25 @@ describe('what a day looks like', () => {
     }
     expect(withTrack(planForRole('pain', 'bullpen'), { main: 'velo', second: null }, 'bullpen', 'pain', null, D).focus).toBeNull();
   });
-  it('the week matches the day types: velocity 2/2/2/1, arsenal and command 1/3/2/1, arm health 0/4/2/1', () => {
-    const types = (main: 'velo' | 'arsenal' | 'command' | 'arm') => { const c = weekCounts({ main, second: null }); return [c.types.velo, c.types.skill, c.types.recovery, c.types.off, c.throwing, c.armCare, c.strength]; };
-    expect(types('velo')).toEqual([2, 2, 2, 1, 6, 6, 2]);
-    expect(types('arsenal')).toEqual([1, 3, 2, 1, 6, 6, 2]);
-    expect(types('command')).toEqual([1, 3, 2, 1, 6, 6, 2]);
-    expect(types('arm')).toEqual([0, 4, 2, 1, 6, 6, 2]);
+  it('everyone has the same week: six throwing days, full arm strength twice', () => {
+    for (const x of TRACKS) expect(weekCounts({ main: x.id, second: null })).toEqual({ throwing: 6, armCare: 6, strength: 2 });
+  });
+  it('a focus says it changes something only when the plan really changes', () => {
+    const week = (main: 'velo' | 'arsenal' | 'command' | 'arm' | null) => JSON.stringify(WEEK.map(([d, r]) => withTrack(planForRole('good', r), main && { main, second: null }, r, 'good', { pct: 95, week: 7 }, d).plan));
+    for (const x of TRACKS) expect(week(x.id) !== week(null)).toBe(FOCUS_CHANGES[x.id].real);
+  });
+  it('every item in the plan has a source, and links are https', () => {
+    for (const id of Object.keys(EX)) expect(SOURCES[id], id).toBeTruthy();
+    for (const x of [...Object.values(SOURCES), ...WEEK_SOURCES.map(([, y]) => y)]) { expect(x.text.length).toBeGreaterThan(20); if (x.url) expect(x.url).toMatch(/^https:/); if (x.kind === 'study' || x.kind === 'muscle') expect(x.url).toBeTruthy(); }
   });
   it('throws six days a week from the first step', () => {
     for (const week of [0, 2, 4]) expect(weekCounts({ main: 'velo', second: null }, { pct: 85, week }).throwing).toBe(6);
   });
   it('the strip names the kind of throwing', () => {
     expect(dayWord({ main: 'velo' }, 'bullpen', '2027-01-09', { pct: 80, week: 1 })).toBe('Bullpen');
-    expect(dayWord({ main: 'velo' }, 'bullpen', '2027-02-13', { pct: 90, week: 6 })).toBe('Velo');
-    expect(dayWord({ main: 'velo' }, 'bullpen', '2027-02-20', { pct: 95, week: 7 })).toBe('Velo');
-    expect(dayWord(null, 'bullpen', '2027-02-24', { pct: 100, week: 8 })).toBe('Velo');
+    expect(dayWord({ main: 'velo' }, 'bullpen', '2027-02-13', { pct: 90, week: 6 })).toBe('Hard');
+    expect(dayWord({ main: 'velo' }, 'bullpen', '2027-02-20', { pct: 95, week: 7 })).toBe('Hard');
+    expect(dayWord(null, 'bullpen', '2027-02-24', { pct: 100, week: 8 })).toBe('Hard');
     expect(dayWord({ main: 'arm' }, 'bullpen', '2027-02-27', { pct: 100, week: 8 })).toBe('Bullpen');
     expect(dayWord(null, 'strength', D, null)).toBe('Catch');
   });

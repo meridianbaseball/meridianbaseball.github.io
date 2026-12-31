@@ -756,13 +756,6 @@ details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pil
 .guide-steps { margin: 12px 0; padding-left: 24px; }
 .guide-steps li { margin-bottom: 10px; }
 .guide-steps p { margin: 2px 0 0; }
-.squares { list-style: none; padding: 0; margin: 8px 0; }
-.squares li { display: grid; grid-template-columns: 104px 1fr auto; align-items: center; gap: 8px; padding: 5px 0; }
-.squares li.gap { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 11px; }
-.sq-row { display: flex; gap: 3px; }
-.sq-row i { width: 15px; height: 15px; border-radius: 4px; border: 1px solid var(--line); box-sizing: border-box; }
-.sq-row i.on { border-color: transparent; background: #4f8fd6; }
-.sq-row i.velo { background: #ffcb05; } .sq-row i.recovery { background: #4caf50; } .sq-row i.off { background: #9aa7b8; } .sq-row i.body { background: var(--accent); }
 /* The sore-arm plan: what each number feels like, and the next few days */
 .scale-word { margin: 6px 0 10px; font-weight: 600; min-height: 1.4em; }
 .next-days dl, .bands { margin: 0; }
@@ -829,3 +822,12 @@ details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pil
 /* The play tile already says there is a video; the words stay for screen readers. */
 .steps .ex-text summary .vid-mark { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
 .steps .ex-text summary .why { margin-top: 2px; }
+/* Where it comes from: coach only */
+.src { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 14px; }
+.src summary { cursor: pointer; min-height: 28px; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); }
+.src-tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--line); color: var(--fg); white-space: nowrap; }
+.src-tag.k-study { background: #2e7d32; border-color: #2e7d32; color: #fff; } .src-tag.k-muscle { border-color: #2e7d32; } .src-tag.k-trusted { background: #ffcb05; border-color: #ffcb05; color: #00274c; } .src-tag.k-draft { border-style: dashed; }
+.src .hint { margin: 6px 0 0; }
+.focus-change { border-left: 4px solid #ffcb05; padding: 2px 0 2px 12px; margin: 12px 0; } .focus-change p { margin: 4px 0 0; }
+.week-line { margin: 8px 0; } .week-line > div { padding: 8px 0; border-top: 1px solid var(--line); } .week-line > div:first-child { border-top: 0; }
+.week-line dt { font-weight: 700; display: flex; justify-content: space-between; gap: 8px; align-items: center; } .week-line dd { margin: 2px 0 0; } .week-line dd .hint { margin: 0; }

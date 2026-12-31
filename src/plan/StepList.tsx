@@ -2,6 +2,7 @@
 import { Fragment } from 'react';
 import { ExerciseFigure } from './figures';
 import { EX, PLAIN, type Block, type Exercise } from './plans';
+import { SourceTag } from './sources';
 import { VideoMark, WatchVideo, useHasVideo } from './videos';
 
 /** "About 20 minutes" from the step's note, or how many exercises it has. */
@@ -48,7 +49,7 @@ export function ExerciseItems({ items }: { items: Exercise[] }) {
       {items.map((x, i) => (
         <Fragment key={x.id}>
         {x.part && x.part !== items[i - 1]?.part && <li className="ex-part">{x.part}</li>}
-        {PLAIN.has(x.id) && !hasVideo(x.id) ? <li className="ex-item"><div className="ex-text"><strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}<p className="hint">{x.how}</p></div></li> : <li className="ex-item">
+        {PLAIN.has(x.id) && !hasVideo(x.id) ? <li className="ex-item"><div className="ex-text"><strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}<p className="hint">{x.how}</p></div><SourceTag id={x.id} /></li> : <li className="ex-item">
           <details className="ex-text">
             <summary>{hasVideo(x.id) ? <span className="ex-play" aria-hidden="true">&#9654;</span> : <ExerciseFigure id={x.id} size={56} />}<strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}<span className="why">{x.why}</span><VideoMark id={x.id} /></summary>
             <p className="hint">{x.how}</p>
@@ -58,9 +59,11 @@ export function ExerciseItems({ items }: { items: Exercise[] }) {
                 <strong>Or: {EX[x.alt].name}</strong><span className="dose">{EX[x.alt].dose}</span>
                 <p className="hint">{EX[x.alt].how}</p>
                 <WatchVideo id={x.alt} />
+                <SourceTag id={x.alt} />
               </div>
             )}
           </details>
+          <SourceTag id={x.id} />
         </li>}
         </Fragment>
       ))}

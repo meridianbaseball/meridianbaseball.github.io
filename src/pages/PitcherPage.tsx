@@ -16,6 +16,7 @@ import { clock } from '../lib/schedule';
 import { shortName } from '../lib/sync';
 import { schedule } from '../plan/cycle';
 import { type Feel } from '../plan/plans';
+import { ShowSources } from '../plan/sources';
 import { PlanView, dayPlan, withPen } from '../plan/PlanPage';
 import { armStateOn, coachLine, entriesFrom, feelOf, holdFrom, soreWord } from '../lib/soreness';
 import { shown, shownOr } from '../lib/armScale';
@@ -167,7 +168,7 @@ export function PitcherPage({ id }: { id: string }) {
         </div>
         {coach && pick === 0 && <p className="today-line"><span className={`arm-dot ${health.status}`} />{hold ? 'Open hold: no throwing until cleared.' : todays ? `Arm ${typeof todays.armScale === 'number' ? `${shownOr(todays.armScale)} of 5` : 'checked in'} today. ${coachLine(armNow) ?? health.todo}` : `No check-in yet today.${coachLine(armNow) ? ` ${coachLine(armNow)}` : ''}`}</p>}
         {turn && dayFeel !== 'pain' && <p className="today-line">Two at a time{turn.start ? ` at ${clock(turn.start)}` : ''}{turn.lead ? ` with ${turn.lead}` : ''}.</p>}
-        <VideoContext.Provider value={videos}><PlanView plan={withPen(plan, penLine(road, sel.date))} feel={dayFeel} day={null} onReset={() => setPick(0)} resetLabel="Back to today" hideReset quiet focus={focus} /></VideoContext.Provider>
+        <ShowSources.Provider value={coach}><VideoContext.Provider value={videos}><PlanView plan={withPen(plan, penLine(road, sel.date))} feel={dayFeel} day={null} onReset={() => setPick(0)} resetLabel="Back to today" hideReset quiet focus={focus} /></VideoContext.Provider></ShowSources.Provider>
       </section>
 
       <div className="folds">
