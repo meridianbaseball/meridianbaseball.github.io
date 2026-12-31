@@ -7,7 +7,7 @@
 // weighted balls are not here.
 import type { LabDB } from '../db';
 import type { Athlete, CheckIn, Concern, Track, TrackId } from '../types';
-import { EX, hasArmStrength, type Block, type Exercise, type Feel, type Plan } from '../plan/plans';
+import { CHANGEUP_FINISH, EX, hasArmStrength, type Block, type Exercise, type Feel, type Plan } from '../plan/plans';
 import { FIRST_PRACTICE, ROLE_SHORT, planForRole, type Role } from '../plan/cycle';
 import { shown } from './armScale';
 import { armHealth, median } from './armHealth';
@@ -139,7 +139,7 @@ export function dayLine(id: TrackId, role: Role, step: Step | null, date = ''): 
   if (role === 'off') return null;
   if (id === 'arm') return { bullpen: 'Smooth and easy. No radar and no full-effort throws.', strength: 'Arm strength is the main job today. Slow and clean.', recover: 'Arm strength is the main job today. Slow and clean.', prep: 'Full warm-up, then throw easy.' }[role];
   if (id === 'velo') return role === 'bullpen' ? (fullEffort(step, date) === 'all' ? 'Fastballs at full effort today, radar on.' : fullEffort(step, date) ? 'Last 5 fastballs at full effort today, radar on.' : 'Stay at this week\u2019s effort. Full effort comes later.') : 'Easy catch. Save your arm for your next hard day.';
-  if (id === 'command') return role === 'bullpen' ? 'Find the glove early. Keep your eyes on it until the ball is gone.' : 'Pick a target on every throw, even the easy ones.';
+  if (id === 'command') return role === 'bullpen' ? 'Find the glove early. Keep your eyes on it until the ball is gone.' : 'Keep your eyes on the glove, even on easy throws.';
   return role === 'bullpen' ? 'Same arm speed on every pitch.' : 'Same arm speed on your changeup as your fastball.';
 }
 
@@ -192,27 +192,32 @@ export function dayWord(track: Pick<Track, 'main'> | null | undefined, role: Rol
 // ---------------------------------------------------------------------------
 // The exercises. Sets, reps, drills and arm care below are Claude's draft for the strength coach, the athletic trainer and RJ.
 
-/** One catch-play drill on a catch day, five throws inside the catch he already plays. The focus picks which one. */
-export function drillFor(lead: TrackId): Exercise {
+/** One catch-play drill on a catch day, five throws inside the catch he already plays. Velocity and arm health only:
+ * command and arsenal just play catch, which now ends with changeups for everyone (RJ, Dec 31). */
+export function drillFor(lead: TrackId): Exercise | null {
   if (lead === 'velo') return EX.pivotPickoff;
-  if (lead === 'command') return EX.movingTarget;
-  if (lead === 'arsenal') return EX.changeupCatch;
-  return { ...EX.rocker, dose: '5 throws' };
+  return lead === 'arm' ? { ...EX.rocker, dose: '5 throws' } : null;
 }
 /** Easy catch, building a little as he climbs the road. Smallest the day after hard throwing. Claude's draft counts. */
 export function catchFor(role: Role, step: Step | null): Exercise {
   const w = step?.week ?? 0;
   const n = role === 'recover' ? '20 to 25' : role === 'prep' ? '25 to 30' : w < 2 ? '25 to 30' : w < 4 ? '30 to 40' : '40 to 50';
-  return { ...EX.easyCatch, dose: `${n} throws`, how: 'Short and relaxed. Give yourself a target on every throw. Only as far as you can throw without strain.' };
+  return { ...EX.easyCatch, dose: `${n} throws`, how: `${EX.easyCatch.how} ${CHANGEUP_FINISH}` };
 }
 
-/** How he throws the bullpen the road already gives him: his focus, which pitches, and how hard. */
+/** Catch before the bullpen builds to that day's bullpen effort, from the road. */
+function catchBefore(lead: TrackId, step: Step | null, pulldowns = false): Exercise {
+  const to = pulldowns ? 'Build up until you are ready to throw hard.'
+    : lead === 'arm' ? 'Keep it smooth and easy, same as your bullpen.'
+      : step && step.pct > 90 ? 'Build up to about 90%, so you are ready for a full-effort bullpen.' : step ? `Build up to about ${step.pct}%, same as your bullpen.` : 'Build up to the same effort as your bullpen.';
+  return { ...EX.catchPlay, how: `Start easy and move back as your arm gets loose. ${to} ${CHANGEUP_FINISH}` };
+}
+/** The bullpen the road already gives him: which pitches and how hard, nothing else. */
 function penFor(lead: TrackId, step: Step | null, date: string): Exercise {
   if (lead === 'arm') return { ...EX.penArm, how: `${pitchMix(step)} ${EX.penArm.how}` };
-  const x = lead === 'command' ? EX.penCommand : lead === 'arsenal' ? EX.penArsenal : EX.penVelo;
   const full = fullEffort(step, date);
-  const effort = full === 'all' ? 'Full effort today, radar on.' : full === 'last5' ? 'Last 5 fastballs at full effort, radar on. They count in your total.' : 'Stay at this week\u2019s effort the whole way.';
-  return { ...x, how: `${pitchMix(step)} ${x.how} ${effort}` };
+  const effort = full === 'all' ? 'Full effort today, radar on.' : full === 'last5' ? 'About 90%, then your last 5 fastballs at full effort, radar on. They count in your total.' : step ? `About ${step.pct}% effort.` : EX.pen.how;
+  return { ...EX.pen, how: `${pitchMix(step)} ${effort}` };
 }
 
 export interface FocusToday { label: string; line: string }
@@ -228,12 +233,12 @@ export function withTrack(plan: Plan, track: Pick<Track, 'main' | 'second'> | nu
   const hard = intentWork(t, role, date, step);
   // A focus changes what is inside the throwing step. It never adds a step.
   const throwing = (b: Block): Block => {
-    if (role !== 'bullpen') return { ...b, items: role === 'recover' ? [catchFor(role, step)] : [catchFor(role, step), drillFor(lead)] };
-    if (!hard) return { ...b, items: [EX.catchPlay, penFor(lead, step, date)] };
+    if (role !== 'bullpen') return { ...b, items: role === 'recover' ? [catchFor(role, step)] : [catchFor(role, step), drillFor(lead)].filter((x) => x !== null) };
+    if (!hard) return { ...b, items: [catchBefore(lead, step), penFor(lead, step, date)] };
     const easyPen = { ...EX.penArm, how: `${pitchMix(step)} ${EX.penArm.how}`, dose: '15 pitches, about 80%' };
     return hard === 'longToss'
       ? { title: b.title, note: 'About 30 minutes. Long toss, then a short, easy bullpen.', items: [EX.maxLongToss, easyPen] }
-      : { title: b.title, note: 'About 30 minutes. Pulldowns, then a short, easy bullpen.', items: [EX.catchPlay, EX.pulldowns, easyPen] };
+      : { title: b.title, note: 'About 30 minutes. Pulldowns, then a short, easy bullpen.', items: [catchBefore(lead, step, true), EX.pulldowns, easyPen] };
   };
   const blocks = plan.blocks.map((b) => (b.title === 'Throw' ? throwing(b) : b));
   return { plan: { ...plan, blocks }, focus: hard ? { label: 'Hard throwing day', line: HARD_LINE[hard] } : track && line ? { label: trackLabel(lead), line } : null };
@@ -324,7 +329,7 @@ export const BASIS: Record<TrackId, { evidence: string; theory: string; drills: 
   },
   command: {
     evidence: 'Thin. Mixed practice beat repeated practice for 30 college hitters (1994), but a 2024 review found almost no benefit in real sport settings. Eye tracking has been tried on 3 pitchers, with no link to strikes.',
-    theory: 'Eyes on the glove and a moving target. Cheap, adds no throws, and his Target % shows whether it works for him.',
+    theory: 'Eyes on the glove. Cheap, adds no throws, and his Target % shows whether it works for him.',
     drills: 'Rocker throws, walking windups, pivot pickoffs.',
   },
   arsenal: {
@@ -347,7 +352,7 @@ export const STEPS: Record<TrackId, Array<[string, string]>> = {
     ['A pitch that goes the other way', 'Once those three land for strikes, add movement to the other side, such as a two-seam fastball.'],
   ],
   command: [
-    ['Change something every throw', 'New target, new pitch or new tempo each time, because no two game pitches are alike.'],
+    ['Know his number', 'Chart his bullpens. His Target % shows whether anything here is working.'],
     ['Eyes on the glove', 'Find the target early and stay on it until the ball is gone, in catch play too.'],
     ['Think only about the glove', 'Mechanics are for drills. On the mound his one thought is the target.'],
   ],

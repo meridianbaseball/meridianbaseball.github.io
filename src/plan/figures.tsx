@@ -109,8 +109,8 @@ FIGURES.bench = { label: 'On your back, lower to the chest and press', props: ['
 FIGURES.core = { ...FIGURES.sidePlank, label: 'Side plank' };
 for (const [id, from, label] of [
   ['bodySplitSquat', 'splitSquat', 'Body-weight split squat'], 
-  ['movingTarget', 'easyCatch', 'A new target every throw'], ['oneEye', 'easyCatch', 'One eye closed, easy throw'], ['changeupCatch', 'easyCatch', 'Changeup grip, same arm speed'], ['mixedGrips', 'easyCatch', 'A new pitch every throw'], ['landStrong', 'walkingWindup', 'Land on a firm front leg'],
-  ['maxLongToss', 'walkingWindup', 'Crow hop and throw it far'], ['pulldowns', 'walkingWindup', 'Run into it and throw on a line'], ['penVelo', 'catchPlay', 'Bullpen'], ['penCommand', 'catchPlay', 'Bullpen'], ['penArsenal', 'catchPlay', 'Bullpen'], ['penArm', 'catchPlay', 'Bullpen'],
+  ['oneEye', 'easyCatch', 'One eye closed, easy throw'], ['mixedGrips', 'easyCatch', 'A new pitch every throw'], ['landStrong', 'walkingWindup', 'Land on a firm front leg'],
+  ['maxLongToss', 'walkingWindup', 'Crow hop and throw it far'], ['pulldowns', 'walkingWindup', 'Run into it and throw on a line'], ['pen', 'catchPlay', 'Bullpen'], ['penArm', 'catchPlay', 'Bullpen'],
 ]) FIGURES[id] = { ...FIGURES[from], label };
 Object.assign(FIGURES, {
   singleLegRdl: { label: 'Stand on one leg, push the hips back, stand tall', props: ['dbR'], a: side, b: p(side, { H: [88, 50], N: [78, 53], Ls: [77, 54], Rs: [77, 54], Le: [77, 70], Lh: [76, 84], Re: [78, 70], Rh: [78, 86], Pv: [52, 60], Lk: [60, 84], Lf: [60, 107], Rk: [32, 62], Rf: [12, 64] }) },

@@ -1,7 +1,7 @@
 // A day as one short list: a line per step, tap to see its exercises. On his own phone each line ticks off.
 import { Fragment } from 'react';
 import { ExerciseFigure } from './figures';
-import { EX, type Block, type Exercise } from './plans';
+import { EX, PLAIN, type Block, type Exercise } from './plans';
 import { VideoMark, WatchVideo, useHasVideo } from './videos';
 
 /** "About 20 minutes" from the step's note, or how many exercises it has. */
@@ -48,7 +48,7 @@ export function ExerciseItems({ items }: { items: Exercise[] }) {
       {items.map((x, i) => (
         <Fragment key={x.id}>
         {x.part && x.part !== items[i - 1]?.part && <li className="ex-part">{x.part}</li>}
-        <li className="ex-item">
+        {PLAIN.has(x.id) && !hasVideo(x.id) ? <li className="ex-item"><div className="ex-text"><strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}<p className="hint">{x.how}</p></div></li> : <li className="ex-item">
           {!hasVideo(x.id) && <ExerciseFigure id={x.id} size={56} />}
           <details className="ex-text">
             <summary><strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}<span className="why">{x.why}</span><VideoMark id={x.id} /></summary>
@@ -62,7 +62,7 @@ export function ExerciseItems({ items }: { items: Exercise[] }) {
               </div>
             )}
           </details>
-        </li>
+        </li>}
         </Fragment>
       ))}
     </ol>

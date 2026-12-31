@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EX, armStrength, armWarmup, bandSeries } from '../src/plan/plans';
+import { EX, PLAIN, armStrength, armWarmup, bandSeries } from '../src/plan/plans';
 import { render } from '@testing-library/react';
 import { ExerciseItems } from '../src/plan/StepList';
 import { planForRole } from '../src/plan/cycle';
@@ -36,7 +36,7 @@ describe('arm care is two jobs', () => {
   });
   it('every exercise has a clip and a picture, except the ones that need only words', () => {
     const none = Object.keys(EX).filter((id) => !youtubeId(DEFAULT_VIDEOS[id] ?? ''));
-    expect(none.sort()).toEqual(['easyCardio']);
+    expect(none.sort()).toEqual(['easyCardio', ...PLAIN].sort());
     for (const id of Object.keys(DEFAULT_VIDEOS)) expect(id === 'startRoutine' || !!EX[id], id).toBe(true);
   });
   it('the ball reverse throw is an option on a normal arm only, never a step of its own', () => {
@@ -49,6 +49,11 @@ describe('arm care is two jobs', () => {
     expect(EX.reverseThrowBall.how).toMatch(/instead of the band, not both.*Easy effort/);
     const { getByText } = render(<ExerciseItems items={armWarmup} />);
     expect(getByText(/Or: Reverse throws with a ball/)).toBeTruthy();
+  });
+  it('ordinary throwing is one plain line, with no video and no drawing', () => {
+    const { container, getByText } = render(<ExerciseItems items={[EX.catchPlay, EX.pen]} />);
+    expect(container.querySelectorAll('.ex-fig, .vid-mark, details')).toHaveLength(0);
+    expect(getByText(EX.catchPlay.how)).toBeTruthy();
   });
   it('one picture per move: a move with a video shows no drawing', () => {
     const { container } = render(<ExerciseItems items={[EX.swoops, EX.easyCardio]} />);

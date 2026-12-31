@@ -12,7 +12,7 @@ export const START_ROUTINE: Array<Block & { before: number }> = [
   { before: 36, title: 'Bands, light', note: 'About 5 minutes. Easy, not a workout.', items: bandSeries.map((x) => ({ ...x, dose: '8 easy reps' })) },
   { before: 31, title: 'Med ball', note: 'About 3 minutes.', items: [{ ...EX.medballRotation, dose: '5 each side' }] },
   { before: 28, title: 'Catch play', note: 'About 12 minutes.', items: [{ ...EX.catchPlay, dose: 'Back, then in', how: 'Move back on an easy arc until your arm feels loose. Then work back in on a line. Last 5 throws firm, from about 60 feet. Not as far as you can today.' }] },
-  { before: 16, title: 'Bullpen', note: '20 to 25 pitches, then stop.', items: [{ ...EX.penCommand, name: 'Get ready for the first hitter', dose: '20 to 25 pitches', how: '8 fastballs to both sides. 6 changeups and curveballs. 6 from the stretch. Then pitch to a pretend first hitter.' }] },
+  { before: 16, title: 'Bullpen', note: '20 to 25 pitches, then stop.', items: [{ ...EX.pen, name: 'Get ready for the first hitter', dose: '20 to 25 pitches', how: '8 fastballs to both sides. 6 changeups and curveballs. 6 from the stretch. Then pitch to a pretend first hitter.' }] },
   { before: 5, title: 'Get set', note: 'Water, a few deep breaths, walk out.', items: [] },
 ];
 const AFTER: Block = { title: 'After you pitch', note: 'About 5 minutes.', items: PLAN_AFTER.items };
