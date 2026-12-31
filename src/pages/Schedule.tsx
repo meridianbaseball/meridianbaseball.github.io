@@ -33,7 +33,7 @@ function Planner() {
   useBringOver(store);
   return (
     <>
-      <AddCoaches onAdded={store.reload} />
+      <p><a className="btn ghost" href="#/coaches">Add or manage coaches</a></p>
       <SchedulePlanner store={store} today={boiseDate()} getClient={ensureCoach} />
     </>
   );
@@ -75,45 +75,3 @@ async function pitcherNames(): Promise<string[]> {
   });
 }
 
-/** Type a name, send one link. The link signs that coach in and opens the schedule. */
-function AddCoaches({ onAdded }: { onAdded: () => Promise<void> }) {
-  const [name, setName] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState<{ name: string; text: string } | null>(null);
-  const [error, setError] = useState('');
-  const [copied, setCopied] = useState(false);
-  async function share(text: string) {
-    setCopied(false);
-    try {
-      if (typeof navigator.share === 'function') await navigator.share({ text });
-      else { await navigator.clipboard.writeText(text); setCopied(true); }
-    } catch { /* share sheet closed */ }
-  }
-  return (
-    <details className="panel block">
-      <summary><h2>Add a coach</h2><span className="hint">Type a name and text the link</span></summary>
-      <form className="stack" onSubmit={async (e) => {
-        e.preventDefault();
-        setBusy(true); setError(''); setSent(null);
-        try {
-          const n = name.trim();
-          const login = await callAccounts(await ensureCoach(), { action: 'add_coach', name: n });
-          setSent({ name: n, text: coachInvite(login.username, login.password) });
-          setName('');
-          await onAdded();
-        } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
-      }}>
-        <label>Coach&rsquo;s name<input value={name} onChange={(e) => setName(e.target.value)} required maxLength={40} /></label>
-        <button className="btn primary" disabled={busy}>{busy ? 'Adding\u2026' : 'Add'}</button>
-      </form>
-      {sent && (
-        <div className="stack">
-          <p><strong>{sent.name}</strong> is in. Text the link only to them; it signs them in.</p>
-          <button className="btn primary big" onClick={() => void share(sent.text)}>Send {sent.name} the link</button>
-          {copied && <p className="ok" role="status">Copied.</p>}
-        </div>
-      )}
-      {error && <p className="error" role="alert">{error}</p>}
-    </details>
-  );
-}

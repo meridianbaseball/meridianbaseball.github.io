@@ -5,6 +5,8 @@ import { Photo, navigate } from '../components/common';
 import { BOX_LIMIT, boiseDate, getOrStartCard, getSettings, loadDay } from '../lib/bullpen';
 import type { Athlete } from '../types';
 import { LaneView } from './Lanes';
+import { NeedsArmFeel } from '../components/NeedsArmFeel';
+import { HelpersAndPaper, PracticeSetting } from '../components/PracticeTools';
 
 const ACTIVE = 'chart.active';
 
@@ -27,6 +29,7 @@ export function Chart({ pick }: { pick?: string | null }) {
   const [active, setActive] = useState<string | null>(() => pick ?? localStorage.getItem(ACTIVE));
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
+  const [settings, setSettings] = useState(getSettings);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -55,7 +58,7 @@ export function Chart({ pick }: { pick?: string | null }) {
   const byId = new Map(athletes.map((a) => [a.id, a]));
   const strip = todays.order.filter((id) => byId.has(id));
   if (active && byId.has(active) && !strip.includes(active)) strip.push(active);
-  const ceiling = getSettings().ceiling || BOX_LIMIT;
+  const ceiling = settings.ceiling || BOX_LIMIT;
   const choose = (id: string) => { setError(''); setPicking(false); setSessionId(null); setActive(id); };
 
   return (
@@ -76,13 +79,15 @@ export function Chart({ pick }: { pick?: string | null }) {
       </div>
 
       {(picking || !active) && <Picker athletes={athletes} todays={strip} onPick={choose} />}
+      {(picking || !active) && <PracticeSetting settings={settings} onChange={setSettings} />}
       {error && <p className="error" role="alert">{error}</p>}
       {!picking && lane && lane.session.athleteId === active && <LaneView key={lane.session.id} lane={lane} />}
 
       <div className="row lane-foot">
-        <button className="btn ghost" onClick={() => navigate('/practice')}>Practice home</button>
         {active && <button className="btn ghost" onClick={() => navigate(`/athlete/${encodeURIComponent(active)}`)}>His page</button>}
       </div>
+      <NeedsArmFeel date={today} />
+      <HelpersAndPaper athletes={athletes} />
     </div>
   );
 }
