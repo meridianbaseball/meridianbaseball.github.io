@@ -1,9 +1,8 @@
-// One pitcher, at a glance: his week (the same plan his app shows), his lifts, then his records.
+// The pitching side of his card (PlayerPage has his name and the other parts): his week (the same plan his app shows), his lifts, then his records.
 // Editing his details is one tap away. Nothing here is a clearance; pain and holds always come first.
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
-import { db, displayName } from '../db';
-import { Photo, navigate } from '../components/common';
+import { db } from '../db';
 import { Holds } from '../components/Holds';
 import { CheckInForm } from '../components/practice';
 import { BullpenHistory } from '../components/BullpenHistory';
@@ -11,13 +10,11 @@ import { PlayerAppPanel } from '../components/PlayerApp';
 import { TestHistory } from './TestDay';
 import { ArmStrengthHistory } from './ArmStrength';
 import { boiseDate, prettyDate } from '../lib/bullpen';
-import { gradeFromGradYear, GRADES } from '../lib/grade';
 import { throwDates, turnsFor, useCoachEvents } from '../lib/coachSchedule';
 import { clock } from '../lib/schedule';
 import { shortName } from '../lib/sync';
 import { schedule } from '../plan/cycle';
 import { type Feel } from '../plan/plans';
-import { ShowSources } from '../plan/sources';
 import { PlanView, dayPlan, roleIn, withPen, wordFor } from '../plan/PlanPage';
 import { armStateOn, coachLine, entriesFrom, feelOf, holdFrom } from '../lib/soreness';
 import { shown, shownOr } from '../lib/armScale';
@@ -147,24 +144,10 @@ export function PitcherPage({ id }: { id: string }) {
   const dayFeel: Feel = feelOf(armNow);
   const { plan, focus } = dayPlan(armNow, sel.role, rowOn(road, sel.date), sel.date, catchDay(road, sel.date), levels);
   const turn = turns.get(sel.date);
-  const grade = gradeFromGradYear(a.gradYear);
-  const gradeLabel = GRADES.find(([n]) => n === grade)?.[1];
   const label = (d: string, i: number) => (i === 0 ? 'Today' : new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }));
 
   return (
     <div>
-      <header className="page-head">
-        <button className="btn ghost" onClick={() => navigate('/roster')}>Roster</button>
-        <button className="btn" onClick={() => navigate(`/athlete/${encodeURIComponent(id)}/edit`)}>Edit</button>
-      </header>
-      <div className="row pitcher-head">
-        <Photo athlete={a} size={64} />
-        <div>
-          <h1>{displayName(a)}</h1>
-          <p className="hint">{[gradeLabel, a.level !== gradeLabel ? a.level : '', a.throws === 'L' ? 'Left' : a.throws === 'R' ? 'Right' : '', a.jersey ? `#${a.jersey}` : ''].filter(Boolean).join(' · ')}</p>
-        </div>
-      </div>
-      {a.staff && <p className="tag">Coach profile: kept out of the roster, rankings and depth chart</p>}
       <div className="seg" role="group" aria-label="View">
         <button className={`seg-b ${coach ? 'on' : ''}`} aria-pressed={coach} onClick={() => setPlayerView(false)}>Coach view</button>
         <button className={`seg-b ${coach ? '' : 'on'}`} aria-pressed={!coach} onClick={() => setPlayerView(true)}>What he sees</button>
@@ -194,7 +177,7 @@ export function PitcherPage({ id }: { id: string }) {
           ? <CheckInForm athleteId={id} date={today} lastScale={arm.find((c) => c.date < today && typeof c.armScale === 'number')?.armScale ?? null} onDone={() => setCheckIn(false)} />
           : <p><button className="btn small" onClick={() => setCheckIn(true)}>Arm check-in</button></p>)}
         {turn && dayFeel !== 'pain' && <p className="today-line">{turn.kind === 'lesson' ? 'Two at a time' : 'His group'}{turn.start ? ` at ${clock(turn.start)}` : ''}{turn.lead ? ` with ${turn.lead}` : ''}.</p>}
-        {own && dayFeel !== 'pain' ? <OwnPlan lines={own.lines} note={own.note} sore={pick === 0 && dayFeel === 'sore'} /> : <ShowSources.Provider value={coach}><VideoContext.Provider value={videos}><EditsContext.Provider value={edits}><PlanView plan={withDrill(withPen(applyEdits(plan, edits, armNow.stage === 'full'), penLine(road, sel.date)), armNow, sel.role, a.working?.drill)} feel={dayFeel} day={null} onReset={() => setPick(0)} resetLabel="Back to today" hideReset quiet focus={focus} /></EditsContext.Provider></VideoContext.Provider></ShowSources.Provider>}
+        {own && dayFeel !== 'pain' ? <OwnPlan lines={own.lines} note={own.note} sore={pick === 0 && dayFeel === 'sore'} /> : <VideoContext.Provider value={videos}><EditsContext.Provider value={edits}><PlanView plan={withDrill(withPen(applyEdits(plan, edits, armNow.stage === 'full'), penLine(road, sel.date)), armNow, sel.role, a.working?.drill)} feel={dayFeel} day={null} onReset={() => setPick(0)} resetLabel="Back to today" hideReset quiet focus={focus} /></EditsContext.Provider></VideoContext.Provider>}
       </section>
 
       <div className="folds">

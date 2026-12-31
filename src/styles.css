@@ -743,7 +743,6 @@ details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pil
 .step > summary::after { content: '\203A'; position: absolute; right: 4px; top: 0; font-size: 22px; opacity: .6; }
 .step[open] > summary::after { transform: rotate(90deg); }
 .step .ex-list { margin-top: 10px; }
-.draft-line { text-align: center; }
 /* Each focus on one screen */
 /* The sore-arm plan: what each number feels like, and the next few days */
 .scale-word { margin: 6px 0 10px; font-weight: 600; min-height: 1.4em; }
@@ -804,6 +803,7 @@ details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pil
 
 /* One card per move, full width of the panel, so each one stands on its own */
 .steps .ex-list { margin: 12px 0 4px -44px; }
+.start-day > .steps > .ex-list { margin-left: 0; }
 .steps .ex-list li.ex-item { display: block; margin: 0 0 12px; padding: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 1px 3px rgba(0, 0, 0, .06); }
 .steps .ex-text summary { position: relative; padding: 0 0 0 60px; min-height: 46px; }
 .steps .ex-text summary .ex-play, .steps .ex-text summary .ex-fig { position: absolute; left: 0; top: 2px; width: 46px; height: 46px; }
@@ -812,11 +812,6 @@ details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pil
 .steps .ex-text summary .vid-mark { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
 .steps .ex-text summary .why { margin-top: 2px; }
 /* Where it comes from: coach only */
-.src { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 14px; }
-.src summary { cursor: pointer; min-height: 28px; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); }
-.src-tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--line); color: var(--fg); white-space: nowrap; }
-.src-tag.k-study { background: #2e7d32; border-color: #2e7d32; color: #fff; } .src-tag.k-muscle { border-color: #2e7d32; } .src-tag.k-trusted { background: #ffcb05; border-color: #ffcb05; color: #00274c; } .src-tag.k-draft { border-style: dashed; }
-.src .hint { margin: 6px 0 0; }
 .week-line { margin: 8px 0; } .week-line > div { padding: 8px 0; border-top: 1px solid var(--line); } .week-line > div:first-child { border-top: 0; }
 .week-line dt { font-weight: 700; display: flex; justify-content: space-between; gap: 8px; align-items: center; } .week-line dd { margin: 2px 0 0; } .week-line dd .hint { margin: 0; }
 .prog > summary { display: flex; gap: 12px; align-items: center; cursor: pointer; list-style: none; } .prog > summary::-webkit-details-marker { display: none; }
@@ -870,6 +865,18 @@ label.check input { width: 22px; min-height: 22px; margin: 0; }
 .turn-on { margin-top: 14px; }
 #cloud .row + .row { margin-top: 8px; }
 .table td .linklike + .linklike { margin-left: 8px; }
+
+/* The level editor: one line per exercise, and Save always in reach above the bottom bar. */
+.edit-items li { display: block; }
+.edit-line { display: flex; align-items: center; gap: 8px; } .edit-line .grow .hint { display: block; margin: 0; }
+.save-row { position: sticky; bottom: calc(56px + env(safe-area-inset-bottom)); z-index: 2; background: var(--card); padding: 10px 0; border-top: 1px solid var(--line); }
+.level .moves { margin-top: 12px; }
+
+/* The parts of a player's card */
+.part-tabs { display: flex; gap: 4px; border-bottom: 2px solid var(--line); margin: 4px 0 14px; }
+.part-tabs button { flex: 1; font: inherit; font-weight: 700; font-size: 15px; padding: 10px 2px; min-height: 44px; border: 0; border-bottom: 3px solid transparent; margin-bottom: -2px; background: none; color: var(--fg); cursor: pointer; }
+.part-tabs button.on { border-bottom-color: var(--accent); }
+.panel.coach-note { margin: 0 0 14px; padding: 16px; border: 1px solid var(--line); font-size: inherit; color: var(--fg); }
 
 /* Gameday */
 .gd-game select { font-weight: 700; }

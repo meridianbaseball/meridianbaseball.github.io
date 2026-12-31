@@ -4,9 +4,6 @@
 // Doses: arm strength from the published Thrower's Ten (2 x 10 off-season, 1 x 10 once games start, hold 2 seconds at the top);
 // The warm-up runs easy to fast (raise, loosen, then speed; Pfeifer 2020). Warm-up and band counts are our starting point. Band colors and every dose are the athletic trainer's to change.
 
-/** 'draft' until RJ, the athletic trainer and the strength coach sign off. While draft, the page says so on every screen. */
-export const PLAN_STATUS: 'draft' | 'approved' = 'draft';
-
 export type Feel = 'good' | 'tired' | 'sore' | 'pain';
 export type DayKind = 'throw' | 'lift' | 'off';
 

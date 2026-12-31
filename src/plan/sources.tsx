@@ -1,8 +1,6 @@
-// Where each exercise and each part of the week comes from. Coaches only: a player never sees this.
+// Where each exercise and each part of the week comes from. Kept for us, not shown in the app (RJ, Dec 31).
 // Rules: a study is named only if its record or a published review of it was opened (last checked Dec 31, 2026), and it says what was
 // measured and in whom. The sets, reps and throw counts are a draft unless the line says otherwise.
-import { createContext, useContext } from 'react';
-
 export type SourceKind = 'study' | 'muscle' | 'trusted' | 'draft';
 export interface Source { kind: SourceKind; text: string; url?: string }
 export const KIND: Record<SourceKind, { label: string; means: string }> = {
@@ -73,19 +71,3 @@ export const WEEK_SOURCES: Array<[string, Source]> = [
   ['Sore at 3: easy catch, and arm care in place of a bullpen', { kind: 'draft', text: 'Your pick. No study tested it. Regularly pitching with a tired arm went with far higher odds of elbow or shoulder surgery (Olsen 2006, 140 pitchers aged 14 to 20, looking back), which is why the bullpen goes and only easy throws stay.' }],
   ['Arm work after every throw', { kind: 'draft', text: 'Your pick. PRO Athlete PT does it differently: heavier sets on hard days and none on recovery days. That is why four of our six days are one light set.' }],
 ];
-
-/** On in the coach's own view. Off everywhere a player looks, including "What he sees". */
-export const ShowSources = createContext(false);
-
-export function SourceNote({ s }: { s: Source }) {
-  return <p className="hint">{s.text}{s.url && <> <a href={s.url} target="_blank" rel="noreferrer">Open the source</a></>}</p>;
-}
-export function SourceTag({ id }: { id: string }) {
-  const s = SOURCES[id];
-  return useContext(ShowSources) && s ? (
-    <details className="src">
-      <summary>Where this comes from<span className={`src-tag k-${s.kind}`}>{KIND[s.kind].label}</span></summary>
-      <SourceNote s={s} />
-    </details>
-  ) : null;
-}

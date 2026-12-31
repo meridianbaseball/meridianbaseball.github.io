@@ -476,6 +476,11 @@ export function forPlayer(s: SharedSchedule | null, me: string): SharedSchedule 
   return s && { ...s, events: s.events.filter((e) => !e.ids || e.kind === 'open' || e.ids.includes(me)).map(({ ids, ...e }) => (ids?.includes(me) ? { ...e, mine: true } : e)) };
 }
 
+/** A position player's copy: no pitchers-only practices, and none of the pitchers' minute-by-minute plan. */
+export function withoutPitching(s: SharedSchedule | null): SharedSchedule | null {
+  return s && { ...s, events: s.events.filter((e) => e.kind === 'open' || e.who !== 'pitchers').map((e) => (e.blocks?.length ? { ...e, blocks: [], plan: '' } : e)) };
+}
+
 export function awayLine(a: Omit<Away, 'id'>): string {
   const days = a.from === a.to ? short(a.from) : `${short(a.from)} to ${short(a.to)}`;
   return `${a.who} out ${days}${a.freeBefore ? `, free before ${clock(a.freeBefore)}` : ''}`;

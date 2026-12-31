@@ -2,6 +2,7 @@
 // A sore arm changes the plan on its own, from his check-in number (soreness.ts). No AI and no score.
 // He plays catch six days a week (RJ, Dec 30), easy on four of them, and full effort waits for the road. Everyone gets max long
 // toss on the two Saturdays before practice starts. Weighted balls are not here.
+import { isPitcher } from './positions';
 import type { LabDB } from '../db';
 import type { CheckIn, Start, Track } from '../types';
 import { AFTER_LIGHT, AFTER_STRONG, CHANGEUP_FINISH, EASY_DAY, EX, hasArmStrength, type Block, type Exercise, type Feel, type Plan } from '../plan/plans';
@@ -142,7 +143,7 @@ function spread(ticks: Array<{ at: number; label: string } | null>): Gauge['tick
 
 export async function gaugesFor(db: LabDB, id: string, today: string): Promise<Gauge[]> {
   const [athletes, sessions, pitches, tests, checkins] = await Promise.all([
-    db.athletes.filter((a) => !a.archived && !a.staff).toArray(), db.sessions.toArray(), db.pitches.toArray(), db.tests.toArray(), db.checkins.where('athleteId').equals(id).toArray(),
+    db.athletes.filter((a) => !a.archived && !a.staff && isPitcher(a)).toArray(), db.sessions.toArray(), db.pitches.toArray(), db.tests.toArray(), db.checkins.where('athleteId').equals(id).toArray(),
   ]);
   const progress = new Map(athletes.map((a) => [a.id, pitcherProgress(a.id, sessions, pitches, [])]));
   const me = progress.get(id);

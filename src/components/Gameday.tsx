@@ -139,6 +139,8 @@ function Num({ value, onSave, label }: { value: number; onSave: (n: number) => v
 
 // ---------------------------------------------------------------------------
 
+/** Players entered only as an infielder or outfielder. */
+const GROUP: Partial<Record<Where, string>> = { '1B': 'IF', '2B': 'IF', '3B': 'IF', SS: 'IF', LF: 'OF', CF: 'OF', RF: 'OF' };
 type Where = Spot | 'starter' | 'closer';
 
 function LineupView({ rows, game, players, store, lineup }: { rows: Row[]; game: Game; players: GdPlayer[]; store: GamedayStore; lineup: Lineup | null }) {
@@ -210,7 +212,7 @@ function PickMan({ where, rows, players, lineup, lineups, onPick, onCancel }: { 
   const extra = [...new Set(lineups.flatMap((l) => Object.values(l.spots)).filter((m) => m && !m.id && !known.has(m.name.toLowerCase())).map((m) => m!.name))].sort();
   const men: Array<Man & { fits: boolean; r?: Row }> = mound
     ? rows.map((r) => ({ id: r.p.id, name: r.p.name, fits: r.here, r }))
-    : [...players.map((p) => ({ id: p.id, name: p.name, fits: p.positions.includes(where) || (where === 'DH' && p.field) })), ...extra.map((name) => ({ id: '', name, fits: true }))];
+    : [...players.map((p) => ({ id: p.id, name: p.name, fits: p.positions.includes(where) || p.positions.includes(GROUP[where] ?? '') || (where === 'DH' && p.field) })), ...extra.map((name) => ({ id: '', name, fits: true }))];
   men.sort((a, b) => Number(b.fits) - Number(a.fits) || (a.r && b.r ? Number(b.r.a.state === 'ready') - Number(a.r.a.state === 'ready') || byLeft(a.r, b.r) : 0) || a.name.localeCompare(b.name));
   const name = typed.trim().replace(/\s+/g, ' ');
   return (

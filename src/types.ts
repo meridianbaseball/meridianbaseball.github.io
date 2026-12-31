@@ -24,6 +24,10 @@ export interface Working {
 /** throws: every rep is a throw, so it comes out of that day's throws and is left off days he doesn't throw. */
 export interface DayDrill { id: string; name: string; how: string; dose: string; throws: boolean }
 
+/** The parts of his card besides pitching. */
+export type PartId = 'hit' | 'field' | 'mind';
+export type Parts = Partial<Record<PartId, Working>>;
+
 export interface Athlete {
   id: string;
   firstName: string;
@@ -35,6 +39,7 @@ export interface Athlete {
   level: Level;
   jersey: string;
   throws: Hand;
+  bats?: Hand;
   positions: string[];
   photo: Blob | null;
   pitches?: string[]; // pitches he throws, picked on his player page
@@ -47,6 +52,8 @@ export interface Athlete {
   /** His main development focus. Unset until a coach picks it. */
   track?: Track | null;
   working?: Working | null;
+  /** Hitting, fielding and mental: one thing and a cue each. */
+  parts?: Parts;
   fictional: boolean;
   /** A coach's own pitcher profile: for testing the player app and his own throwing. Kept out of the roster, rankings, depth chart and name trainer. */
   /** His parent's OK is on file (given in the player app or recorded by the coach). Until then his photo stays off the server. */

@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { client, player, type BullpenSummary, type RemoteCheckin, type RemotePlayer } from '../lib/playerApp';
 import { logs } from '../lib/logs';
-import { AFTER, AREAS, DAYS, FEELS, PLAN_STATUS, feelFromCheckIn, planFor, type DayKind, type Feel, type Plan } from './plans';
+import { AFTER, AREAS, DAYS, FEELS, feelFromCheckIn, planFor, type DayKind, type Feel, type Plan } from './plans';
 import { addDays, daysFromGamePlan, planForRole, schedule, type GamePlanDays, type Role } from './cycle';
 import { LogToday, MyProgress, TrainerTick, useTicks } from './PlayerLogs';
 import { VideoContext } from './videos';
@@ -25,7 +25,9 @@ import { useTopOn } from '../components/common';
 import { shrinkPhoto } from './photo';
 import { NextUp, TeamSchedule, useTeamSchedule } from '../components/ScheduleList';
 import { FirstGame } from '../components/FirstGame';
-import { firstGame, forPlayer, type SharedSchedule } from '../lib/schedule';
+import { isPitcher } from '../lib/positions';
+import { MyParts } from '../components/PartPanel';
+import { firstGame, forPlayer, withoutPitching, type SharedSchedule } from '../lib/schedule';
 import { WorkingLines } from '../components/WorkingOn';
 import { isSet, withDrill } from '../lib/working';
 import type { DayDrill } from '../types';
@@ -50,9 +52,11 @@ export function PlanPage() {
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
   const [later, setLater] = useState(() => localStorage.getItem(LATER) === boiseDay());
-  const askParent = me && !me.arm_permission && !later;
+  // The parent note and the photo step are written for pitchers, and nothing about a position player's arm is collected.
+  const pitcher = !!me && isPitcher(me);
+  const askParent = me && pitcher && !me.arm_permission && !later;
   const [profileLater, setProfileLater] = useState(() => localStorage.getItem(PROFILE_LATER) === boiseDay());
-  const askProfile = me && me.arm_permission && !me.profile_at && !profileLater;
+  const askProfile = me && pitcher && me.arm_permission && !me.profile_at && !profileLater;
   const { videos, edits } = useMoves(me ? playerClient : null);
   const { levels } = usePlanLevels(me ? playerClient : null);
 
@@ -64,7 +68,8 @@ export function PlanPage() {
       {me === undefined && <p className="hint">Loading&hellip;</p>}
       {me && askParent && <ParentOk me={me} onDone={refresh} onLater={() => { localStorage.setItem(LATER, boiseDay()); setLater(true); }} />}
       {me && askProfile && <MyProfile me={me} onDone={refresh} onLater={() => { localStorage.setItem(PROFILE_LATER, boiseDay()); setProfileLater(true); }} />}
-      {me && !askParent && !askProfile && <PlayerHome me={me} levels={levels} onParentOk={() => { localStorage.removeItem(LATER); setLater(false); }} onProfile={() => { localStorage.removeItem(PROFILE_LATER); setProfileLater(false); }} onSignOut={async () => { await player.signOut(); await refresh(); }} />}
+      {me && !pitcher && <FieldHome me={me} onSignOut={async () => { await player.signOut(); await refresh(); }} />}
+      {me && pitcher && !askParent && !askProfile && <PlayerHome me={me} levels={levels} onParentOk={() => { localStorage.removeItem(LATER); setLater(false); }} onProfile={() => { localStorage.removeItem(PROFILE_LATER); setProfileLater(false); }} onSignOut={async () => { await player.signOut(); await refresh(); }} />}
       {me === null && <SignIn onDone={refresh} />}
     </div>
     </EditsContext.Provider></VideoContext.Provider>
@@ -202,6 +207,40 @@ function PlayerHome({ me, levels, onSignOut, onParentOk, onProfile }: { me: Remo
   );
 }
 
+/** A position player's app: the schedule, his coach's note, and what he is working on in each part. No arm check-in and no throwing plan. */
+function FieldHome({ me, onSignOut }: { me: RemotePlayer; onSignOut: () => void }) {
+  const [tab, setTab] = useState<'today' | 'schedule'>('today');
+  const all = useTeamSchedule('player');
+  const data = useMemo(() => withoutPitching(forPlayer(all.data, me.local_id)), [all.data, me.local_id]);
+  useTopOn(tab);
+  const link = (id: typeof tab, label: string) => <a href={`#${id}`} className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab(id); }}>{label}</a>;
+  return (
+    <>
+      <header className="page-head"><h1>{tab === 'today' ? 'Today' : 'Schedule'}</h1><button className="btn ghost" onClick={onSignOut}>Sign out</button></header>
+      {tab === 'schedule' ? <TeamSchedule data={data} loading={all.loading} today={boiseDay()} /> : (
+        <>
+          <FirstGame game={firstGame(data?.events ?? [])} today={boiseDay()} />
+          <NextUp data={data} today={boiseDay()} onOpen={() => setTab('schedule')} />
+          <FromCoach me={me} />
+          <MyParts parts={me.parts} empty />
+        </>
+      )}
+      <nav className="tabs" aria-label="Sections">{link('today', 'Today')}{link('schedule', 'Schedule')}</nav>
+    </>
+  );
+}
+
+function FromCoach({ me }: { me: RemotePlayer }) {
+  if (!me.coach_note) return null;
+  return (
+    <section className="panel coach-note">
+      <h2>From your coach</h2>
+      <p className="big-line">{me.coach_note}</p>
+      {me.coach_note_at && <p className="hint">{new Date(me.coach_note_at).toLocaleDateString('en-US', { timeZone: 'America/Boise', weekday: 'short', month: 'short', day: 'numeric' })}</p>}
+    </section>
+  );
+}
+
 function Today({ me, levels, sched, onOpenSchedule, onParentOk, onProfile }: { me: RemotePlayer; levels: Levels; sched: SharedSchedule | null; onOpenSchedule: () => void; onParentOk: () => void; onProfile: () => void }) {
   const day = boiseDay();
   const [todays, setTodays] = useState<RemoteCheckin[] | null>(me.arm_permission ? null : []);
@@ -257,13 +296,7 @@ function Today({ me, levels, sched, onOpenSchedule, onParentOk, onProfile }: { m
     <>
       {countdown && <FirstGame game={firstGame(sched?.events ?? [])} today={day} />}
       <NextUp data={sched} today={day} onOpen={onOpenSchedule} />
-      {me.coach_note && (
-        <section className="panel coach-note">
-          <h2>From your coach</h2>
-          <p className="big-line">{me.coach_note}</p>
-          {me.coach_note_at && <p className="hint">{new Date(me.coach_note_at).toLocaleDateString('en-US', { timeZone: 'America/Boise', weekday: 'short', month: 'short', day: 'numeric' })}</p>}
-        </section>
-      )}
+      <FromCoach me={me} />
       {me.arm_permission && todays === null && <p className="hint">Loading&hellip;</p>}
       {me.arm_permission && todays && (!last || again) && (
         <CheckIn lastScale={null} onSave={async (c) => { await player.checkIn({ player_id: me.id, day, ...c }); setAgain(false); await load(); }} />
@@ -311,6 +344,7 @@ function Today({ me, levels, sched, onOpenSchedule, onParentOk, onProfile }: { m
           {me.focus.length === 1 ? <p className="big-line">{me.focus[0]}</p> : <ol className="big-list">{me.focus.map((f) => <li key={f}>{f}</li>)}</ol>}
         </section>
       )}
+      {planFeel !== 'pain' && <MyParts parts={me.parts} />}
       <LogToday me={me} />
       {road && !me.trainer_program.length && !(hist && !onRegular(armState(hist, hold, day))) && <RampPanel r={road} today={day} you />}
     </>
@@ -543,7 +577,6 @@ export function PlanView({ checkedIn, ticks, plan, feel, day, onReset, resetLabe
           {ticks?.error && <p className="error" role="alert">{ticks.error}</p>}
         </section>
       )}
-      {PLAN_STATUS === 'draft' && !plan.stop && <p className="hint draft-line">Draft routine, still being reviewed by your coaches.</p>}
       {!hideReset && <button className="btn big" onClick={onReset}>{resetLabel}</button>}
     </section>
   );

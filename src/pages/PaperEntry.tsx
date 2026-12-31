@@ -1,3 +1,4 @@
+import { isPitcher } from '../lib/positions';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { db, displayName } from '../db';
@@ -43,7 +44,7 @@ export function PaperEntry({ sessionId }: { sessionId: string | null }) {
   const saved = useLiveQuery(async () => (target ? db.pitches.where('sessionId').equals(target.id).toArray() : []), [target?.id]);
 
   if (!athletes || target === undefined || !saved) return null;
-  const sorted = [...athletes].sort((x, y) => x.lastName.localeCompare(y.lastName));
+  const sorted = athletes.filter((a) => a.staff || isPitcher(a)).sort((x, y) => x.lastName.localeCompare(y.lastName));
   const savedBySeq = new Map(saved.map((p) => [p.seq, p]));
   const who = target ? athletes.find((a) => a.id === target.athleteId) : athletes.find((a) => a.id === athleteId);
   const choices: string[] = who?.pitches?.length ? who.pitches : PITCH_TYPES;

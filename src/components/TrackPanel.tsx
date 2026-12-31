@@ -2,7 +2,9 @@
 import { useState } from 'react';
 import { WEEK, WEEK_LINE, regularDay } from '../lib/track';
 import { planForRole } from '../plan/cycle';
-import { KIND, ShowSources, SourceNote, WEEK_SOURCES } from '../plan/sources';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { SECTIONS, applyEdits, type Edit, type Moves, type Section } from '../plan/moves';
+import { SectionPanel } from '../pages/ExerciseVideos';
 import { StepList } from '../plan/StepList';
 import { type ArmState } from '../lib/soreness';
 
@@ -25,29 +27,35 @@ export function PlanPanel({ arm }: { arm: ArmState }) {
   );
 }
 
-/** The regular week on one screen, and where it all comes from. */
-export function PlanGuide() {
+/** The regular week, a day at a time, with the team's own changes in it. */
+export function PlanGuide({ m, getClient }: { m: Moves; getClient: (() => Promise<SupabaseClient>) | null }) {
+  const [change, setChange] = useState<Section | null>(null);
+  const picked = SECTIONS.find((s) => s.id === change);
   return (
-    <ShowSources.Provider value>
-      <div className="guide">
-        <dl className="week-line">{WEEK_LINE.map(([d, x]) => <div key={d}><dt>{d}</dt><dd>{x}</dd></div>)}</dl>
-        <WeekDays />
-        <details className="ramp-more">
-          <summary>Where the week comes from</summary>
-          <dl className="week-line">{WEEK_SOURCES.map(([d, x]) => <div key={d}><dt>{d}<span className={`src-tag k-${x.kind}`}>{KIND[x.kind].label}</span></dt><dd><SourceNote s={x} /></dd></div>)}</dl>
-          <p><strong>What the labels mean</strong></p>
-          <dl className="week-line">{Object.values(KIND).map((k) => <div key={k.label}><dt>{k.label}</dt><dd className="hint">{k.means}</dd></div>)}</dl>
-        </details>
-      </div>
-    </ShowSources.Provider>
+    <div className="guide">
+      <dl className="week-line">{WEEK_LINE.map(([d, x]) => <div key={d}><dt>{d}</dt><dd>{x}</dd></div>)}</dl>
+      <WeekDays edits={m.edits} />
+      {getClient && m.loaded && (
+        <>
+          <h3>Change it for everyone</h3>
+          <div className="chips">
+            {CHANGES.map(([id, label]) => <button key={id} type="button" className={`chip ${id === change ? 'on' : ''}`} aria-pressed={id === change} onClick={() => setChange(id === change ? null : id)}>{label}</button>)}
+          </div>
+          {picked && <SectionPanel key={picked.id} s={picked} m={m} getClient={getClient} />}
+        </>
+      )}
+      {getClient && !m.loaded && m.error && <p className="error" role="alert">The exercise list didn&rsquo;t load, so it can&rsquo;t be changed right now. Check your connection.</p>}
+    </div>
   );
 }
+const CHANGES: Array<[Section, string]> = [['pre', 'Warm up'], ['throw', 'Throw'], ['post', 'After you throw']];
 
 /** Every exercise in the week, a day at a time, exactly as the app shows it at 100%. */
-function WeekDays() {
+function WeekDays({ edits }: { edits: Edit[] }) {
   const [i, setI] = useState(2);
   const [date, role] = WEEK[i];
-  const { plan, focus } = regularDay(planForRole('good', role), role, 'good', { pct: 100, week: 8 }, date);
+  const { plan: base, focus } = regularDay(planForRole('good', role), role, 'good', { pct: 100, week: 8 }, date);
+  const plan = applyEdits(base, edits, true);
   const name = (d: string, o: 'short' | 'long') => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: o, timeZone: 'UTC' });
   return (
     <div className="week-days">

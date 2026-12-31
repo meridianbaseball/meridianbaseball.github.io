@@ -1,3 +1,4 @@
+import { isPitcher } from '../lib/positions';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { db, displayName, firstName } from '../db';
@@ -28,7 +29,8 @@ export function Trainer() {
   const byId = new Map(athletes.map((a) => [a.id, a]));
   const activeCards = cards.filter((c) => byId.has(c.athleteId));
   const learnedIds = new Set(activeCards.map((c) => c.athleteId));
-  const unlearned = athletes.filter((a) => !learnedIds.has(a.id));
+  // Pitchers first, then position players.
+  const unlearned = athletes.filter((a) => !learnedIds.has(a.id)).sort((x, y) => Number(isPitcher(y)) - Number(isPitcher(x)));
   const now = new Date();
   const due = activeCards.filter((c) => c.due <= now.getTime());
   const weekAgo = Date.now() - 7 * 864e5;
