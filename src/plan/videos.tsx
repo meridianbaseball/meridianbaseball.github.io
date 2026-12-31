@@ -24,6 +24,7 @@ const CLIP_IDS: Record<string, string> = {
   reverseThrow: 'LCQa3l7_3P0',
   forwardThrow: '13qR8K7sKh4',
   hammerTurns: 'sK8iCs9kIfA',
+  turnOverCurls: 'S7W55YN6J1g',
   wristCurls: 'shorts/rlDrkmZt7lU',
   sleeperStretch: 'ZqCu5qnlc1E',
   catchPlay: 'T5bQXpGpjYs',

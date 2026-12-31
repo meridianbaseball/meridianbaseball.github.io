@@ -123,6 +123,7 @@ Object.assign(FIGURES, {
   forwardThrow: { label: 'Slow throwing motion to your follow-through', band: [4, 34], a: p(side, { Re: [48, 34], Rh: [44, 17] }), b: p(side, { ...lunge, H: [68, 28], N: [65, 38], Ls: [65, 40], Rs: [65, 40], Re: [78, 48], Rh: [86, 62] }) },
   pivotPickoff: { label: 'Back to your partner, turn and throw', props: ['ball'], dur: 1.8, a: p(front, { Re: [84, 34], Rh: [84, 18], Le: [40, 40], Lh: [30, 34], Lk: [48, 86], Lf: [42, 107], Rk: [72, 86], Rf: [78, 107] }), b: p(throwB, { Lk: [70, 88], Lf: [80, 107], Rk: [50, 88], Rf: [42, 107] }) },
   hammerTurns: { label: 'Turn the bat palm down, then palm up', props: ['hammer', 'table'], a: p(side, { Re: [66, 62], Rh: [86, 62] }), b: p(side, { Re: [66, 62], Rh: [86, 62] }) },
+  turnOverCurls: { label: 'Curl up palms up, turn them down, lower slowly', props: ['dbR'], dur: 3, a: p(side, { Re: [62, 54], Rh: [66, 72] }), b: p(side, { Re: [62, 54], Rh: [76, 38] }) },
   wristCurls: { label: 'Roll the weight to your fingertips, close your hand, curl up', props: ['dbR', 'table'], a: p(side, { Re: [66, 62], Rh: [86, 66] }), b: p(side, { Re: [66, 62], Rh: [85, 54] }) },
   sleeperStretch: { label: 'Lie on your throwing side, ease the forearm toward the floor', a: p(sideLying, { Re: [40, 74], Rh: [52, 66], Le: [44, 82], Lh: [52, 68] }), b: p(sideLying, { Re: [40, 74], Rh: [56, 82], Le: [46, 74], Lh: [56, 80] }) },
 } satisfies Record<string, Fig>);
