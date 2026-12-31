@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { client, player, type BullpenSummary, type RemoteCheckin, type RemotePlayer } from '../lib/playerApp';
 import { logs } from '../lib/logs';
-import { DAILY_TITLE, dailySix, AREAS, DAYS, FEELS, PLAN_STATUS, feelFromCheckIn, planFor, type DayKind, type Feel, type Plan } from './plans';
-import { addDays, carryFromYesterday, daysFromGamePlan, FIRST_PRACTICE, freshGamePlan, planForRole, schedule, snapRoad, snapToThrowDay, withCarry, type GamePlanDays, type Role } from './cycle';
+import { AREAS, DAYS, FEELS, PLAN_STATUS, feelFromCheckIn, planFor, type DayKind, type Feel, type Plan } from './plans';
+import { addDays, daysFromGamePlan, FIRST_PRACTICE, freshGamePlan, planForRole, schedule, snapRoad, snapToThrowDay, type GamePlanDays, type Role } from './cycle';
 import { LogToday, MyDrills, TrainerTick, useTicks } from './PlayerLogs';
 import { VideoContext, useVideos } from './videos';
 import { ArmScale } from '../components/ArmScale';
@@ -304,7 +304,7 @@ function Today({ me, sched, onOpenSchedule, onParentOk, onProfile }: { me: Remot
         </section>
       )}
       <LogToday me={me} />
-      {road && !(hist && !canCarry(armState(hist, hold, day))) && <RampPanel r={road.r} topFb={road.topFb} you />}
+      {road && !(hist && !throwsToday(armState(hist, hold, day))) && <RampPanel r={road.r} topFb={road.topFb} you />}
     </>
   );
 }
@@ -437,19 +437,12 @@ export function Cycle({ kept, checkedIn, hist, hold, feel, lastBullpen, gamePlan
   const fromCoach = daysFromGamePlan(gamePlan, today);
   const days = fromCoach ?? schedule(today, lastBullpen, undefined, undefined, dates);
   const [pick, setPick] = useState(0);
-  const yesterday = addDays(today, -1);
-  const [yDone, setYDone] = useState<string | null | undefined>(undefined);
-  useEffect(() => {
-    if (fromCoach) return;
-    logs(client('player')).armCare([playerId], yesterday).then((r) => setYDone(r.find((x) => x.day === yesterday)?.done ?? null), () => setYDone(undefined));
-  }, [playerId, yesterday, !!fromCoach]);
-  const carry = !fromCoach && yDone !== undefined ? carryFromYesterday(schedule(yesterday, lastBullpen, undefined, 1, dates)[0].role, yDone, days[0].role, feel) : null;
   const sel = days[Math.min(pick, days.length - 1)];
   const label = (d: string, i: number) => (i === 0 ? 'Today' : new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }));
   const stateOn = (d: string): ArmState => (hist ? armStateOn(hist, hold, today, d) : d === today ? stateFromFeel(feel) : stateFromFeel('good'));
   const arm = stateOn(sel.date);
   const focused = dayPlan(arm, track, sel.role, step?.(sel.date) ?? null, sel.date);
-  const plan = withPen(pick === 0 && carry && canCarry(arm) ? withCarry(focused.plan, carry) : focused.plan, sel.throwing ? null : pen?.(sel.date) ?? null);
+  const plan = withPen(focused.plan, sel.throwing ? null : pen?.(sel.date) ?? null);
   const ticks = useTicks(playerId, days[0].role, pick === 0 ? plan.blocks.map((b) => b.title) : []);
   const doneN = ticks.done.length + (checkedIn ? 1 : 0);
   const streak = dayStreak(ticks.done.length ? new Set([...(kept ?? []), today]) : kept ?? new Set(), today);
@@ -470,21 +463,14 @@ export function Cycle({ kept, checkedIn, hist, hold, feel, lastBullpen, gamePlan
         </div>
         {pick > 0 && <p className="hint">If your arm feels good that day.</p>}
         {sel.throwing && arm.stage === 'full' && <p className="panel throw-line"><strong>{sel.throwing}</strong></p>}
-        <PlanView plan={plan} feel={feelOf(arm)} day={null} onReset={() => setPick(0)} resetLabel="Back to today" hideReset={pick === 0} quiet ticks={pick === 0 ? ticks : undefined} checkedIn={pick === 0 && checkedIn} focus={focused.focus} note={pick === 0 && canCarry(arm) ? carry?.line : null} />
-        {pick === 0 && arm.stage === 'full' && sel.role !== 'bullpen' && ticks.done.includes(DAILY_TITLE) && (
-          <details className="panel second-round">
-            <summary><strong>Want a second round?</strong></summary>
-            <p className="hint">Do the six again tonight, at least 6 hours after the first. Skip it if your arm feels tired or sore.</p>
-            <ExerciseItems items={dailySix.items} />
-          </details>
-        )}
+        <PlanView plan={plan} feel={feelOf(arm)} day={null} onReset={() => setPick(0)} resetLabel="Back to today" hideReset={pick === 0} quiet ticks={pick === 0 ? ticks : undefined} checkedIn={pick === 0 && checkedIn} focus={focused.focus} />
       </section>
     </>
   );
 }
 
-/** A missed set can only move onto a normal or lighter day, never onto a day where the arm comes first. */
-const canCarry = (s: ArmState) => s.stage === 'full' || s.stage === 'light';
+/** Throwing can go ahead, full or lighter. */
+const throwsToday = (s: ArmState) => s.stage === 'full' || s.stage === 'light';
 
 /** One day of his plan: the sore-arm plan when his arm comes first, otherwise the day with his focus in it. */
 export function dayPlan(arm: ArmState, track: Pick<Track, 'main' | 'second'> | null | undefined, role: Role, step: Step | null, date: string): { plan: Plan; focus: FocusToday | null } {
@@ -541,7 +527,7 @@ export function withPen(plan: Plan, line: string | null): Plan {
   return line ? { ...plan, blocks: plan.blocks.map((b) => (b.title === 'Throwing' ? { ...b, note: `${line.replace(/^Bullpen: /, '')} If anything starts to hurt, stop and tell your coach.` } : b)) } : plan;
 }
 
-export function PlanView({ checkedIn, ticks, plan, feel, day, onReset, resetLabel, hideReset, quiet, note, focus }: { checkedIn?: boolean; ticks?: ReturnType<typeof useTicks>; focus?: FocusToday | null; plan: Plan; feel: Feel; day: DayKind | null; onReset: () => void; resetLabel: string; hideReset?: boolean; quiet?: boolean; note?: string | null }) {
+export function PlanView({ checkedIn, ticks, plan, feel, day, onReset, resetLabel, hideReset, quiet, focus }: { checkedIn?: boolean; ticks?: ReturnType<typeof useTicks>; focus?: FocusToday | null; plan: Plan; feel: Feel; day: DayKind | null; onReset: () => void; resetLabel: string; hideReset?: boolean; quiet?: boolean }) {
   const dayLabel = day ? DAYS.find((d) => d.id === day)!.label : null;
   return (
     <section aria-live="polite">
@@ -550,7 +536,6 @@ export function PlanView({ checkedIn, ticks, plan, feel, day, onReset, resetLabe
         {focus && !plan.stop && <p className="focus-line"><span>{focus.label}</span><strong>{focus.line}</strong></p>}
         <p className="big-word">{plan.headline}</p>
         {plan.say.length > 0 && <ul className="say">{plan.say.map((s) => <li key={s}>{s}</li>)}</ul>}
-        {note && <p className="moved-line">{note}</p>}
       </div>
       {plan.next && (
         <section className="panel next-days">
@@ -564,6 +549,12 @@ export function PlanView({ checkedIn, ticks, plan, feel, day, onReset, resetLabe
           {ticks && <p className="hint">Tap a number when it’s done. Your coach sees this.</p>}
           {ticks?.error && <p className="error" role="alert">{ticks.error}</p>}
         </section>
+      )}
+      {!!plan.extra?.length && (
+        <details className="panel extra">
+          <summary><strong>Want more?</strong> <span className="hint">Optional</span></summary>
+          <ExerciseItems items={plan.extra} />
+        </details>
       )}
       {PLAN_STATUS === 'draft' && !plan.stop && <p className="hint draft-line">Draft routine, still being reviewed by your coaches.</p>}
       {!hideReset && <button className="btn big" onClick={onReset}>{resetLabel}</button>}

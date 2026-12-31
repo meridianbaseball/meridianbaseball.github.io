@@ -91,21 +91,18 @@ describe('what a day looks like', () => {
     expect(withTrack(planForRole('pain', 'bullpen'), { main: 'velo', second: null }, 'bullpen', 'pain', null, D).focus).toBeNull();
   });
   it('the week matches the day types: velocity 2/2/2/1, arsenal and command 1/3/2/1, arm health 0/4/2/1', () => {
-    const types = (main: 'velo' | 'arsenal' | 'command' | 'arm') => { const c = weekCounts({ main, second: null }); return [c.types.velo, c.types.skill, c.types.recovery, c.types.off, c.throwing, c.armCare, c.strength, c.conditioning]; };
-    expect(types('velo')).toEqual([2, 2, 2, 1, 6, 6, 4, 4]);
-    expect(types('arsenal')).toEqual([1, 3, 2, 1, 6, 6, 4, 4]);
-    expect(types('command')).toEqual([1, 3, 2, 1, 6, 6, 4, 4]);
-    expect(types('arm')).toEqual([0, 4, 2, 1, 6, 6, 4, 4]);
+    const types = (main: 'velo' | 'arsenal' | 'command' | 'arm') => { const c = weekCounts({ main, second: null }); return [c.types.velo, c.types.skill, c.types.recovery, c.types.off, c.throwing, c.armCare, c.strength]; };
+    expect(types('velo')).toEqual([2, 2, 2, 1, 6, 6, 2]);
+    expect(types('arsenal')).toEqual([1, 3, 2, 1, 6, 6, 2]);
+    expect(types('command')).toEqual([1, 3, 2, 1, 6, 6, 2]);
+    expect(types('arm')).toEqual([0, 4, 2, 1, 6, 6, 2]);
   });
   it('throwing days build from 4 to 6 with the road, and none are added before it starts', () => {
     expect([0, 2, 4].map((week) => weekCounts({ main: 'velo', second: null }, { pct: 85, week }).throwing)).toEqual([4, 5, 6]);
     expect(catchAdded('strength', null)).toBe(false);
   });
-  it('no lifting the day before a bullpen, and none on bullpen or game days once practice starts', () => {
-    const lifts = (r: Role, d: string) => withTrack(planForRole('good', r), { main: 'velo', second: null }, r, 'good', null, d).plan.blocks.filter((b) => b.title.startsWith('Lift')).length;
-    expect(lifts('prep', '2027-02-09')).toBe(0);
-    expect(lifts('bullpen', '2027-02-10')).toBe(1);
-    expect(lifts('bullpen', '2027-03-10')).toBe(0);
+  it('no lifting on a bullpen or game day, or the day before one', () => {
+    for (const r of ['prep', 'bullpen'] as const) for (const d of ['2027-02-10', '2027-03-10']) expect(withTrack(planForRole('good', r), { main: 'velo', second: null }, r, 'good', null, d).plan.blocks.map((b) => b.title)).not.toContain('Lift');
   });
   it('calls it a velocity day only at 100%', () => {
     expect(dayWord({ main: 'velo' }, 'bullpen', '2027-01-09', { pct: 80, week: 1 })).toBe('Bullpen');

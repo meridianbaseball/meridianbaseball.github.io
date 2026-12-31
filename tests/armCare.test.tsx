@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { EX, armStrength, armWarmup, bandSeries } from '../src/plan/plans';
+import { planForRole } from '../src/plan/cycle';
+import { withTrack } from '../src/lib/track';
+import { DEFAULT_VIDEOS, youtubeId } from '../src/plan/videos';
+
+const ids = (p: { blocks: Array<{ items: Array<{ id: string }> }> }) => p.blocks.flatMap((b) => b.items.map((x) => x.id));
+describe('arm care is two jobs', () => {
+  it('the warm-up is one moving set and four light bands, first on every throwing or lifting day', () => {
+    expect(armWarmup.map((x) => x.id)).toEqual(['dynamic', ...bandSeries.map((x) => x.id)]);
+    for (const r of ['bullpen', 'recover', 'strength', 'prep'] as const) expect(planForRole('good', r).blocks[0].items).toEqual(armWarmup);
+    for (const r of ['bullpen', 'prep', 'strength', 'recover'] as const) {
+      const { plan } = withTrack(planForRole('good', r), { main: 'velo', second: null }, r, 'good', { pct: 80, week: 4 } as never, '2027-02-10');
+      const throwing = ids(plan).findIndex((x) => /^(easyCatch|catchPlay|maxLongToss|pulldowns|pen[A-Z])/.test(x));
+      expect(ids(plan).indexOf('bandPunch')).toBeLessThan(throwing);
+    }
+  });
+  it('strength is never before throwing or the day before a bullpen, and only on a normal arm', () => {
+    for (const x of armStrength) {
+      for (const r of ['bullpen', 'prep', 'off'] as const) expect(ids(planForRole('good', r))).not.toContain(x.id);
+      for (const r of ['bullpen', 'recover', 'strength', 'prep', 'off'] as const) for (const f of ['tired', 'sore', 'pain'] as const) expect(ids(planForRole(f, r))).not.toContain(x.id);
+    }
+    for (const r of ['bullpen', 'recover', 'strength', 'prep', 'off'] as const) for (const x of bandSeries) expect(ids(planForRole('sore', r))).not.toContain(x.id);
+  });
+  it('every exercise has a clip and a picture, except the ones that need only words', () => {
+    const none = Object.keys(EX).filter((id) => !youtubeId(DEFAULT_VIDEOS[id] ?? ''));
+    expect(none.sort()).toEqual(['easyCardio', 'mixedGrips', 'movingTarget', 'oneEye', 'penArm', 'penArsenal', 'penCommand', 'penVelo', 'sprints']);
+    for (const id of Object.keys(DEFAULT_VIDEOS)) expect(id === 'startRoutine' || !!EX[id], id).toBe(true);
+  });
+  it('asks only for the gear the team has', () => {
+    expect(JSON.stringify(EX)).not.toMatch(/dumbbell|hammer(?!Turns)|cable (or|machine)|tube/i);
+  });
+  it('a weighted ball is only ever held: no throw, drill or bullpen names one', () => {
+    for (const x of Object.values(EX)) if (/weighted/i.test(x.how)) {
+      expect(['sideLyingEr', 'proneYT']).toContain(x.id);
+      expect(x.drill).toBeFalsy();
+    }
+  });
+});

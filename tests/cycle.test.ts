@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { carryFromYesterday, daysFromGamePlan, nextBullpen, planForRole, schedule, withCarry } from '../src/plan/cycle';
-import { bandSeries, dailySix, matFlow } from '../src/plan/plans';
+import { daysFromGamePlan, nextBullpen, planForRole, schedule, type Role } from '../src/plan/cycle';
+import { bandSeries } from '../src/plan/plans';
 
 // 2026-12-19 is a Saturday, 2026-12-23 a Wednesday.
 describe('bullpen to bullpen', () => {
@@ -24,36 +24,27 @@ describe('bullpen to bullpen', () => {
     expect(schedule('2026-12-22', '2026-11-01')[0].role).toBe('prep');
   });
 
-  it('a missed arm strength set or mat flow moves to today once, never onto a bullpen day, the day before one, or Sunday', () => {
-    expect(carryFromYesterday('recover', null, 'strength', 'good')?.line).toMatch(/^Yesterday.s mat flow moved to today/); // today already has arm strength
-    expect(carryFromYesterday('recover', 'all', 'strength', 'good')).toBeNull();
-    expect(carryFromYesterday('recover', 'some', 'strength', 'good')).toBeNull();
-    // Thursday missed, Friday gets ready for Saturday: mat flow moves, arm strength is skipped.
-    const fri = carryFromYesterday('recover', 'none', 'prep', 'good');
-    expect(fri?.moved?.items.map((x) => x.id)).toEqual(matFlow.map((x) => x.id));
-    expect(carryFromYesterday('strength', null, 'prep', 'good')?.line).toMatch(/arm strength is skipped/);
-    expect(carryFromYesterday('strength', null, 'bullpen', 'good')?.moved).toBeNull();
-    expect(carryFromYesterday('recover', null, 'bullpen', 'good')?.moved).toBeNull();
-    expect(carryFromYesterday('bullpen', null, 'recover', 'good')).toBeNull();
-    expect(carryFromYesterday('recover', null, 'strength', 'sore')).toBeNull();
-    const plan = withCarry(planForRole('good', 'strength'), carryFromYesterday('recover', null, 'strength', 'good'));
-    expect(plan.blocks.at(-1)?.title).toBe('From yesterday');
+  it('never lifts two days in a row, however many open days there are', () => {
+    const lift = (r: Role) => r === 'strength' || r === 'recover';
+    for (const from of ['2026-12-28', '2026-12-29', '2027-03-01']) {
+      const days = schedule(from, null, []);
+      expect(days.some((d) => lift(d.role))).toBe(true);
+      days.slice(1).forEach((d, i) => expect(lift(d.role) && lift(days[i].role), d.date).toBe(false));
+    }
+    // A day keeps its role as the week goes by.
+    expect(schedule('2026-12-29', null)[0].role).toBe(schedule('2026-12-28', null)[1].role);
   });
 
-  it('recovery day has the mat flow; sore skips side plank and bird dog; Sunday has only the optional daily six and mat flow', () => {
-    expect(planForRole('good', 'recover').blocks.some((b) => b.title === 'Mat flow')).toBe(true);
-    const sore = planForRole('sore', 'recover').blocks.flatMap((b) => b.items).map((x) => x.id);
-    expect(sore).toContain('deadBug');
+  it('asks for five things at most, nothing on Sunday, and folds the rest away as optional', () => {
+    for (const f of ['good', 'tired', 'sore'] as const) {
+      expect(planForRole(f, 'off').blocks).toEqual([]);
+      for (const r of ['bullpen', 'recover', 'strength', 'prep'] as const) expect(planForRole(f, r).blocks.length).toBeLessThanOrEqual(4);
+    }
+    expect(planForRole('good', 'off').headline).toMatch(/Day off\. No throwing/);
+    expect(planForRole('good', 'prep').extra?.length).toBeGreaterThan(0);
+    const sore = (planForRole('sore', 'off').extra ?? []).map((x) => x.id);
     expect(sore).not.toContain('sidePlank');
     expect(sore).not.toContain('birdDog');
-    const off = planForRole('good', 'off');
-    expect(off.headline).toMatch(/Day off\. No throwing/);
-    expect(off.blocks.flatMap((b) => b.items).every((x) => [...matFlow, ...dailySix.items].some((m) => m.id === x.id))).toBe(true);
-  });
-
-  it('dead bug every day right after the moving warm-up', () => {
-    const ids = planForRole('good', 'bullpen').blocks.flatMap((b) => b.items).map((x) => x.id);
-    expect(ids.indexOf('deadBug')).toBe(ids.indexOf('dynamic') + 1);
   });
 
   it('throwing drills only on a Good day', () => {
@@ -71,12 +62,12 @@ describe('bullpen to bullpen', () => {
     expect(JSON.stringify([planForRole('good', 'recover'), planForRole('tired', 'prep')])).not.toContain('\u2014');
   });
 
-  it('bullpen day runs the full warm-up in order: moving, mobility, full band series, then throwing warm-up', () => {
+  it('bullpen day runs the warm-up in order: moving, light bands, catch, and stretches only after throwing', () => {
     const ids = planForRole('good', 'bullpen').blocks.flatMap((b) => b.items).map((x) => x.id);
     const at = (id: string) => ids.indexOf(id);
     for (const b of bandSeries) expect(ids).toContain(b.id);
-    expect(at('dynamic')).toBeLessThan(at('openBooks'));
-    expect(at('openBooks')).toBeLessThan(at(bandSeries[0].id));
+    expect(at('dynamic')).toBeLessThan(at(bandSeries[0].id));
+    expect(at('sleeperStretch')).toBeGreaterThan(at('rocker'));
     expect(at(bandSeries[bandSeries.length - 1].id)).toBeLessThan(at('catchPlay'));
     expect(at('catchPlay')).toBeLessThan(at('rocker'));
   });
@@ -120,7 +111,7 @@ describe('days from the coach\u2019s game readiness plan', () => {
 
   it('an off day still gets its own plan, and pain still stops it', () => {
     expect(planForRole('good', 'off').headline).toMatch(/Day off/);
-    for (const f of ['good', 'tired', 'sore'] as const) for (const r of ['bullpen', 'recover', 'strength', 'prep', 'off'] as const) expect(planForRole(f, r).blocks.flatMap((b) => b.items).length).toBeGreaterThan(0);
+    for (const f of ['good', 'tired', 'sore'] as const) for (const r of ['bullpen', 'recover', 'strength', 'prep'] as const) expect(planForRole(f, r).blocks.flatMap((b) => b.items).length).toBeGreaterThan(0);
     expect(planForRole('pain', 'off').stop).toBe(true);
   });
 });
@@ -128,24 +119,17 @@ describe('days from the coach\u2019s game readiness plan', () => {
 describe('winter break', () => {
   it('has no team throwing days until Saturday, January 2', () => {
     const days = schedule('2026-12-30', null);
-    expect(days.map((d) => d.role)).toEqual(['strength', 'strength', 'prep', 'bullpen', 'off', 'strength', 'prep']);
+    expect(days.map((d) => d.role)).toEqual(['strength', 'prep', 'prep', 'bullpen', 'off', 'strength', 'prep']);
     expect(days[3].date).toBe('2027-01-02');
   });
 });
 
-describe('squeeze carry', () => {
-  it('is in every full throwing-day warm-up, one carry per arm, and not on sore days', async () => {
-    const { planForRole } = await import('../src/plan/cycle');
-    for (const role of ['bullpen', 'prep'] as const) expect(planForRole('good', role).blocks[0].items.some((x) => x.id === 'squeezeCarry')).toBe(true);
-    expect(JSON.stringify(planForRole('sore', 'bullpen'))).not.toContain('squeezeCarry');
-  });
-});
-
 describe('lift day', () => {
-  it('lists the strength lifts with body-weight goals by level', async () => {
-    const { lifts, EX } = await import('../src/plan/plans');
-    expect(lifts.map((x) => x.id)).toEqual(['trapBar', 'squat', 'splitSquat', 'chinUps', 'pushUps', 'core']);
-    expect(EX.trapBar.how).toContain('1.25x, 1.5x, 1.75x and 2x your body weight');
-    expect(EX.squat.how).toContain('1.75x to 2x your body weight');
+  it('is five moves with the gear the team has, then four for the arm', () => {
+    const p = planForRole('good', 'strength');
+    expect(p.blocks.map((b) => b.title)).toEqual(['Warm-up', 'Lift', 'Arm strength', 'Stretch']);
+    expect(p.blocks[1].items.map((x) => x.id)).toEqual(['medballRotation', 'splitSquat', 'singleLegRdl', 'pushUps', 'oneArmRow']);
+    expect(p.blocks[2].items).toHaveLength(4);
+    expect(JSON.stringify(p)).not.toMatch(/trap bar|barbell|chin-up/i);
   });
 });

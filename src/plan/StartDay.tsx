@@ -2,7 +2,7 @@
 // mound), without the max-distance long toss and with a shorter bullpen. Claude's draft for RJ, the trainer and the strength coach.
 import { useState } from 'react';
 import { addMinutes, clock, type SchedEvent } from '../lib/schedule';
-import { EX, afterThrowing, bandSeries, type Block } from './plans';
+import { EX, STRETCH, bandSeries, type Block } from './plans';
 import { ExerciseItems } from './StepList';
 import { WatchVideo } from './videos';
 
@@ -15,7 +15,7 @@ export const START_ROUTINE: Array<Block & { before: number }> = [
   { before: 16, title: 'Bullpen', note: '20 to 25 pitches, then stop.', items: [{ ...EX.penCommand, name: 'Get ready for the first hitter', dose: '20 to 25 pitches', how: '8 fastballs to both sides. 6 changeups and curveballs. 6 from the stretch. Then pitch to a pretend first hitter.' }] },
   { before: 5, title: 'Get set', note: 'Water, a few deep breaths, walk out.', items: [] },
 ];
-const AFTER: Block = { title: 'After you pitch', note: 'About 5 minutes.', items: afterThrowing };
+const AFTER: Block = { title: 'After you pitch', note: 'About 5 minutes.', items: STRETCH.items };
 
 /** Shown on game days only. Nobody warms up to start on an arm that is not at its normal. */
 export function StartDay({ events, day, armOk }: { events: Array<Pick<SchedEvent, 'id' | 'kind' | 'date' | 'start' | 'level' | 'title'>>; day: string; armOk: boolean }) {

@@ -7,7 +7,7 @@
 // weighted balls are not here.
 import type { LabDB } from '../db';
 import type { Athlete, CheckIn, Concern, Track, TrackId } from '../types';
-import { DAILY_TITLE, EX, mobility, type Block, type Exercise, type Feel, type Plan } from '../plan/plans';
+import { EX, STRENGTH_TITLE, type Block, type Exercise, type Feel, type Plan } from '../plan/plans';
 import { FIRST_PRACTICE, ROLE_SHORT, planForRole, type Role } from '../plan/cycle';
 import { shown } from './armScale';
 import { armHealth, median } from './armHealth';
@@ -135,24 +135,21 @@ export function leadFor(t: Pick<Track, 'main' | 'second'>, role: Role): TrackId 
 /** The step of Road to the season he is on that day: percent effort and week. Null when unknown. */
 export interface Step { pct: number; week: number }
 
-const EASY = 'Easy today. Sleep 8 hours or more tonight.';
 const LIFT = 'Lift as planned. Your throwing focus is back next time you throw.';
 
 export function dayLine(id: TrackId, role: Role, step: Step | null): string | null {
   if (role === 'off') return null;
-  if (id === 'arm') return { bullpen: 'Smooth and easy. No radar and no full-effort throws.', strength: 'Arm strength is the main job today. Slow and clean.', recover: 'Do every part of today\u2019s arm care.', prep: 'Full warm-up, then throw easy.' }[role];
+  if (id === 'arm') return { bullpen: 'Smooth and easy. No radar and no full-effort throws.', strength: 'Arm strength is the main job today. Slow and clean.', recover: 'Arm strength is the main job today. Slow and clean.', prep: 'Full warm-up, then throw easy.' }[role];
   if (id === 'velo') {
     if (role === 'bullpen') return step && step.pct >= 100 ? 'Last 5 fastballs at full effort, radar on. They count in your pitch total.' : 'Stay at this week\u2019s effort. The lifting builds your speed now. Full effort comes later.';
-    return { strength: 'Your biggest day. Jump and throw the med ball fast, then lift.', recover: EASY, prep: 'Stay fresh. Nothing hard before your bullpen.' }[role];
+    return { strength: 'Your biggest day. Throw the med ball as hard as you can, then lift.', recover: LIFT, prep: 'Stay fresh. Nothing hard before your bullpen.' }[role];
   }
-  if (id === 'command') return { bullpen: 'Find the glove early. Keep your eyes on it until the ball is gone.', strength: LIFT, recover: EASY, prep: 'Pick a target on every throw, even the easy ones.' }[role];
+  if (id === 'command') return { bullpen: 'Find the glove early. Keep your eyes on it until the ball is gone.', strength: LIFT, recover: LIFT, prep: 'Pick a target on every throw, even the easy ones.' }[role];
   return {
     bullpen: step && step.week >= 3 ? 'Mix your pitches. Never the same one three times in a row, same arm speed on all of them.' : 'After your first 5 fastballs, switch between fastball and changeup. Same arm speed.',
-    strength: LIFT, recover: EASY, prep: 'Same arm speed on your changeup as your fastball.',
+    strength: LIFT, recover: LIFT, prep: 'Same arm speed on your changeup as your fastball.',
   }[role];
 }
-
-const POWER: Block = { title: 'Power', note: 'Fresh and fast, full rest between sets. Two hands on the ball, never one.', items: [EX.broadJump, EX.medballRotation] };
 
 export type DayType = 'velo' | 'skill' | 'recovery' | 'off';
 export const DAY_TYPES: Array<{ id: DayType; label: string }> = [
@@ -186,7 +183,7 @@ export function intentWork(t: Pick<Track, 'main'>, role: Role, date: string, ste
 export function dayWord(t: Pick<Track, 'main'> | null | undefined, role: Role, date: string, step: Step | null): string {
   if (!t || role === 'off') return ROLE_SHORT[role];
   if (role === 'bullpen') return dayType(t, role, date) === 'velo' && ((!!step && step.pct >= 100) || intentWork(t, role, date, step)) ? 'Velo' : 'Bullpen';
-  if (role === 'strength' && !catchAdded(role, step)) return 'Lift';
+  if (role === 'strength' || role === 'recover') return 'Lift';
   return dayType(t, role, date) === 'skill' ? 'Skill' : 'Easy';
 }
 const CATCH = { ...EX.easyCatch, how: 'Short and relaxed. Give yourself a target on every throw. Only as far as you can throw without strain.' };
@@ -194,15 +191,12 @@ const CATCH = { ...EX.easyCatch, how: 'Short and relaxed. Give yourself a target
 // ---------------------------------------------------------------------------
 // The exercises. Sets, reps, drills and arm care below are Claude's draft for the strength coach, the athletic trainer and RJ.
 
-/** Two catch-play drills a day, five throws each, inside the catch play he already does. Bullpen days work on the focus;
- * easy days pair one movement drill with one target drill. */
-export function drillsFor(lead: TrackId, easy: boolean, step: Step | null): Exercise[] {
-  const rocker = { ...EX.rocker, dose: '5 throws' };
-  const walk = { ...EX.walkingWindup, dose: '5 throws' };
-  if (lead === 'velo') return easy ? [EX.pivotPickoff, EX.movingTarget] : [walk, EX.landStrong];
-  if (lead === 'command') return easy ? [EX.oneEye, EX.movingTarget] : [walk, EX.movingTarget];
-  if (lead === 'arsenal') return easy ? [EX.changeupCatch, EX.movingTarget] : [EX.changeupCatch, step && step.week >= 3 ? EX.mixedGrips : walk];
-  return easy ? [rocker, EX.movingTarget] : [rocker, walk];
+/** One catch-play drill a day, five throws inside the catch play he already does. The focus picks which one. */
+export function drillFor(lead: TrackId, easy: boolean, step: Step | null): Exercise {
+  if (lead === 'velo') return easy ? EX.pivotPickoff : { ...EX.walkingWindup, dose: '5 throws' };
+  if (lead === 'command') return easy ? EX.oneEye : EX.movingTarget;
+  if (lead === 'arsenal') return !easy && step && step.week >= 3 ? EX.mixedGrips : EX.changeupCatch;
+  return { ...EX.rocker, dose: '5 throws' };
 }
 
 /** How he throws the bullpen the road already gives him. Full effort only at 100%. */
@@ -213,61 +207,6 @@ function penFor(lead: TrackId, step: Step | null): Exercise {
   return step && step.pct >= 100 ? { ...EX.penVelo, how: 'Mostly fastballs, then your changeup. Save full effort for the last 5 fastballs, radar on.' } : { ...EX.penVelo, how: 'Mostly fastballs, then your changeup. Stay at this week\u2019s effort the whole way.' };
 }
 
-/** Arm strength: every wrist and forearm move, fingers, push-and-hold and slow lowering for the shoulder. Arm health
- * keeps the two older shoulder and elbow exercises as well. */
-export function armStrengthFor(lead: TrackId, light: boolean): Exercise[] {
-  const extra = lead === 'arm' ? [EX.scaption, EX.elbowCurlPress] : [];
-  const list = [EX.wallHold, EX.slowEr, EX.d2Diagonal, EX.proneYT, EX.proneRowEr, ...extra, EX.forearmSix, EX.fingers];
-  if (!light) return list;
-  const one: Record<string, string> = { wallHold: '1 x 10 seconds each way', forearmSix: '1 x 10 each way', fingers: '1 x 8 each' };
-  return list.map((x) => ({ ...x, dose: one[x.id] ?? '1 x 10' }));
-}
-
-export type Phase = 'build' | 'strength' | 'season';
-/** More sets and reps first to build muscle and learn the lifts, then heavier, then hold it once practice starts. */
-export const PHASES: Array<{ id: Phase; label: string; from: string; dose: string; text: string }> = [
-  { id: 'build', label: 'Build', from: '', dose: '3 x 8', text: 'Through January 30. More reps, build muscle and learn the lifts.' },
-  { id: 'strength', label: 'Strength', from: '2027-01-31', dose: '4 x 5', text: 'January 31 to February 25. Heavier, same clean form.' },
-  { id: 'season', label: 'Season', from: FIRST_PRACTICE, dose: '2 x 5', text: 'From the first practice. Fewer sets, keep the strength.' },
-];
-/** The team's kettlebells are all 20 lb, so those two lifts get harder with reps, not weight. */
-const KB_DOSE: Record<Phase, string> = { build: '3 x 10', strength: '3 x 12', season: '2 x 10' };
-export const phaseOn = (date: string) => [...PHASES].reverse().find((x) => date >= x.from)!;
-
-/** Lifting four days a week: legs after bullpens, upper body the day after and on Monday. Nothing the day before a
- * bullpen. Once official practice starts, bullpen and game days carry no lifting. */
-function liftBlocks(role: Role, date: string): Block[] {
-  if (role === 'bullpen' && date >= FIRST_PRACTICE) return [];
-  const ph = phaseOn(date);
-  const load = (x: Exercise, side = '') => ({ ...x, dose: `${ph.dose}${side}` });
-  const legsA = [load(EX.trapBar), load(EX.splitSquat, ' each leg')];
-  const legsB = [load(EX.squat), { ...EX.singleLegRdl, dose: KB_DOSE[ph.id] + ' each leg' }, EX.core];
-  const legs = (items: Exercise[], extra = '') => ({ title: 'Lift, legs', note: `About 25 minutes${extra}. ${ph.label} phase: leave 2 good reps in the tank.`, items });
-  if (role === 'bullpen') return [
-    legs(weekday(date) >= 4 ? legsB : legsA, ', after you throw'),
-    { title: 'Conditioning', note: 'About 5 minutes. Pitch to pitch: a quick burst, then recover.', items: [EX.sprints] },
-  ];
-  if (role === 'recover') return [
-    { title: 'Lift, upper body', note: `About 20 minutes. ${ph.label} phase.`, items: [EX.chinUps, { ...EX.oneArmRow, dose: KB_DOSE[ph.id] + ' each arm' }, EX.pushUps] },
-    { title: 'Conditioning', note: 'About 10 minutes, easy today.', items: [EX.easyCardio] },
-  ];
-  const midweek = weekday(date) === 2 || weekday(date) === 3;
-  return [
-    midweek ? legs(legsA) : { title: 'Lift, upper body and turn', note: `About 20 minutes. ${ph.label} phase.`, items: [EX.chinUps, EX.pushUps, load(EX.cableChop, ' each side'), EX.core] },
-    { title: 'Conditioning', note: 'About 16 minutes. Inning to inning: work hard, then rest.', items: [EX.intervals] },
-  ];
-}
-
-/** The day's own blocks with his focus's drills, bullpen and arm care in place of the general ones. */
-function focusBlock(b: Block, lead: TrackId, role: Role, step: Step | null): Block {
-  if (b.title === 'Throwing warm-up') return { ...b, items: [EX.catchPlay, ...drillsFor(lead, false, step)] };
-  if (b.title === 'Easy throwing') return { ...b, items: [...b.items.filter((x) => !x.drill), ...drillsFor(lead, true, step)] };
-  if (b.title === 'Throwing') return { ...b, items: [penFor(lead, step)] };
-  if (b.title.startsWith('Arm strength')) return { ...b, items: armStrengthFor(lead, role === 'recover') };
-  if (b.title === 'After throwing' && lead === 'arm') return { ...b, note: 'About 8 minutes. Ice only if you want it.', items: [...b.items, { ...EX.wallHold, dose: '2 x 10 seconds each way' }, { ...EX.fingers, dose: '1 x 8 each' }] };
-  return b;
-}
-
 export interface FocusToday { label: string; line: string }
 
 /** His plan for the day with his focus in it. Only a Good arm gets focus work; pain and soreness always come first. */
@@ -276,46 +215,37 @@ export function withTrack(plan: Plan, t: Pick<Track, 'main' | 'second'> | null |
   if (feel !== 'good') return { plan, focus: { label: trackLabel(t.main), line: 'Take care of your arm today. Focus work waits.' } };
   const lead = leadFor(t, role);
   const line = dayLine(lead, role, step);
-  if (role === 'prep') return { plan: { ...plan, blocks: plan.blocks.map((b) => focusBlock(b, lead, role, step)) }, focus: line ? { label: trackLabel(lead), line } : null };
-  const blocks: Block[] = [];
   const hard = intentWork(t, role, date, step);
-  for (const b of plan.blocks) {
-    if (b.title === 'Lift') continue;
-    if (hard && b.title === 'Throwing warm-up') {
-      const drills = drillsFor(lead, false, step);
-      if (hard === 'longToss') blocks.push({ ...b, title: 'Long toss, all the way out', note: 'About 20 minutes. This is your hard throwing today.', items: [...drills, EX.maxLongToss] });
-      else blocks.push({ ...b, items: [EX.catchPlay, ...drills] }, { title: 'Pulldowns', note: 'About 10 minutes. This is your hard throwing today.', items: [EX.pulldowns] });
-      continue;
-    }
-    if (hard && b.title === 'Throwing') {
-      blocks.push({ title: 'Easy bullpen', note: '15 pitches at about 80%. The hard throws are done.', items: [{ ...(lead === 'velo' ? EX.penArm : penFor(lead, step)), dose: '15 pitches, about 80%' }] });
-      continue;
-    }
-    blocks.push(focusBlock(b, lead, role, step));
-    if (b === (plan.blocks.find((x) => x.title === DAILY_TITLE) ?? plan.blocks[0])) {
-      if (catchAdded(role, step)) blocks.push({ title: 'Catch play', note: 'About 10 minutes, easy.', items: [CATCH] });
-      if (lead === 'velo' && role === 'strength') blocks.push(POWER);
-    }
-  }
-  return { plan: { ...plan, say: role === 'strength' ? [] : plan.say, blocks: [...blocks, ...liftBlocks(role, date)] }, focus: hard ? { label: 'Velocity day', line: HARD_LINE[hard] } : line ? { label: trackLabel(lead), line } : null };
+  const drill = drillFor(lead, role !== 'bullpen', step);
+  const easyPen = { ...(lead === 'velo' ? EX.penArm : penFor(lead, step)), dose: '15 pitches, about 80%' };
+  // A focus changes what is inside the throwing step. It never adds a step.
+  const throwing = (b: Block): Block => {
+    if (hard === 'longToss') return { title: 'Long toss, then easy bullpen', note: 'About 30 minutes. Long toss is your hard throwing today.', items: [EX.maxLongToss, easyPen] };
+    if (hard === 'pulldowns') return { title: 'Pulldowns, then easy bullpen', note: 'About 30 minutes. Pulldowns are your hard throwing today.', items: [EX.catchPlay, EX.pulldowns, easyPen] };
+    return { ...b, items: [EX.catchPlay, drill, penFor(lead, step)] };
+  };
+  const blocks = plan.blocks.flatMap((b) => {
+    if (b.title === 'Throwing') return [throwing(b)];
+    if (b.title === 'Easy throwing') return [{ ...b, items: [...b.items.filter((x) => !x.drill), drill] }];
+    if (b.title === 'Warm-up' && catchAdded(role, step)) return [b, { title: 'Catch play', note: 'About 10 minutes, easy.', items: [CATCH] }];
+    return [b];
+  });
+  return { plan: { ...plan, blocks }, focus: hard ? { label: 'Velocity day', line: HARD_LINE[hard] } : line ? { label: trackLabel(lead), line } : null };
 }
 const HARD_LINE = { longToss: 'Throw it far, then keep your bullpen easy.', pulldowns: 'Six pulldowns as hard as you can, then keep your bullpen easy.' };
 
 /** A full week on one focus, counted from the plans themselves: Wednesday and Saturday bullpens, Sunday off. */
-export interface WeekCounts { types: Record<DayType, number>; throwing: number; armCare: number; strength: number; conditioning: number; mobility: number }
+export interface WeekCounts { types: Record<DayType, number>; throwing: number; armCare: number; strength: number }
 export const WEEK: Array<[string, Role]> = [['2027-02-08', 'strength'], ['2027-02-09', 'prep'], ['2027-02-10', 'bullpen'], ['2027-02-11', 'recover'], ['2027-02-12', 'prep'], ['2027-02-13', 'bullpen'], ['2027-02-14', 'off']];
 export function weekCounts(t: Pick<Track, 'main' | 'second'>, step: Step = { pct: 100, week: 8 }): WeekCounts {
-  const out: WeekCounts = { types: { velo: 0, skill: 0, recovery: 0, off: 0 }, throwing: 0, armCare: 0, strength: 0, conditioning: 0, mobility: 0 };
-  const MOVE = new Set(mobility.map((x) => x.id));
+  const out: WeekCounts = { types: { velo: 0, skill: 0, recovery: 0, off: 0 }, throwing: 0, armCare: 0, strength: 0 };
   for (const [d, role] of WEEK) {
     out.types[dayType(t, role, d)]++;
     if (role === 'off') continue;
     const { blocks } = withTrack(planForRole('good', role), t, role, 'good', step, d).plan;
     if (role === 'bullpen' || role === 'prep' || catchAdded(role, step)) out.throwing++;
     if (blocks.some((b) => b.items.some((x) => x.band))) out.armCare++;
-    if (blocks.some((b) => b.title.startsWith('Lift'))) out.strength++;
-    if (blocks.some((b) => b.title === 'Conditioning')) out.conditioning++;
-    if (blocks.some((b) => b.items.some((x) => MOVE.has(x.id)))) out.mobility++;
+    if (blocks.some((b) => b.title === STRENGTH_TITLE)) out.strength++;
   }
   return out;
 }
@@ -378,12 +308,12 @@ export async function gaugesFor(db: LabDB, id: string, today: string): Promise<G
 export const BASIS: Record<TrackId, { evidence: string; theory: string; drills: string }> = {
   arm: {
     evidence: 'Regularly pitching with a tired arm went with far higher odds of elbow or shoulder surgery (Olsen 2006, 140 pitchers aged 14 to 20, looking back).',
-    theory: 'Repeating the throwing step until the arm settles, the soreness cutoffs, push-and-hold and slow-lowering work, and finger strength. Draft for the athletic trainer.',
+    theory: 'Repeating the throwing step until the arm settles, the soreness cutoffs, and slow lowering in the arm strength work. Draft for the athletic trainer.',
     drills: 'None added. The athletic trainer\u2019s program replaces his plan when there is one.',
   },
   velo: {
     evidence: 'Strength and resistance programs raised throwing velocity in most studies (Zhang 2023, review of 16). Med ball work alone did not show a clear gain. On pulldowns and max long toss the studies of arm stress are mixed.',
-    theory: 'Jumps and med ball before lifting, more reps first and heavier later, and one hard thing a day: pulldowns, max long toss or the end of a bullpen. Sets and reps are a draft for the strength coach.',
+    theory: 'Med ball before lifting, and one hard thing a day: pulldowns, max long toss or the end of a bullpen. Sets and reps are a draft for the strength coach.',
     drills: 'Front leg land strong, King of the Hill, pivot pickoffs.',
   },
   command: {
@@ -402,7 +332,7 @@ export const BASIS: Record<TrackId, { evidence: string; theory: string; drills: 
 export const STEPS: Record<TrackId, Array<[string, string]>> = {
   velo: [
     ['Fix one thing in the delivery', 'Look at his video, pick the one thing that costs him most, and give him one drill for it.'],
-    ['Get stronger', 'Four lifting days, three real meals and 8 hours of sleep. For most high school pitchers this is the biggest step.'],
+    ['Get stronger', 'Two lifting days he never skips, three real meals and 8 hours of sleep. For most high school pitchers this is the biggest step.'],
     ['Throw hard on purpose', 'Two velocity days a week once his ramp allows it: a hard bullpen, long toss as far as he can, pulldowns or a game. Radar on.'],
   ],
   arsenal: [
@@ -417,7 +347,7 @@ export const STEPS: Record<TrackId, Array<[string, string]>> = {
   ],
   arm: [
     ['Take the stress down', 'Lighter, smoother throws and no radar while the arm settles. Any pain goes to the athletic trainer.'],
-    ['Build the arm', 'Shoulder, forearm and grip work every throwing day, slow and clean.'],
+    ['Build the arm', 'Shoulder and forearm strength twice a week, slow and clean.'],
     ['Recover on purpose', '8 hours of sleep, real meals and water, every day.'],
   ],
 };

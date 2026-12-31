@@ -7,13 +7,13 @@
 // Plain date rules, no AI. It never clears anyone, and a missed bullpen is never made up.
 import { SCALE_WORDS } from './armScale';
 import type { CheckIn, Concern } from '../types';
-import { EX, PAIN_PLAN, armWarmup, feelFromCheckIn, matFlowNoShoulder, mobility, throwWarmup, type Block, type Feel, type Plan } from '../plan/plans';
+import { EX, PAIN_PLAN, armWarmup, feelFromCheckIn, mobility, STRETCH, type Block, type Feel, type Plan } from '../plan/plans';
 import { addDays, planForRole, type Role } from '../plan/cycle';
 
 export const BANDS: Array<{ range: string; name: string; feels: string; today: string }> = [
   { range: '1 to 2', name: 'Full plan', feels: SCALE_WORDS[2], today: 'Everything on his plan.' },
   { range: '3', name: 'Lighter day', feels: SCALE_WORDS[3], today: 'Lightest band and easy catch. No bullpen, no hard throws, no arm weights. Legs are fine.' },
-  { range: '4 to 5', name: 'Recovery day', feels: SCALE_WORDS[4], today: 'No throwing and no bands. Easy bike, mobility and floor work. Then two easy throwing days before the full plan is back.' },
+  { range: '4 to 5', name: 'Recovery day', feels: SCALE_WORDS[4], today: 'No throwing and no bands. Easy bike and mobility. Then two easy throwing days before the full plan is back.' },
   { range: 'Pain', name: 'Stop', feels: 'Sharp, numb or tingling, or it changes how he throws.', today: 'Stop at any number and tell a coach. The athletic trainer sees him and runs the arm. We cover the rest of him.' },
 ];
 
@@ -91,22 +91,21 @@ export function holdFrom(concerns: readonly Concern[]): Hold {
 const BIKE: Block = { title: 'Easy bike or walk', note: 'About 10 minutes, easy.', items: [EX.easyCardio] };
 const LEGS_NO_ARM: Block = { title: 'Legs, body weight', note: 'About 10 minutes. Nothing in your hands.', items: [EX.bodySplitSquat, EX.singleLegBridge] };
 const MOBILITY: Block = { title: 'Mobility', note: 'About 8 minutes. No bands.', items: mobility };
-const COOL: Block = { title: 'After throwing', note: 'About 5 minutes.', items: [EX.lightEr, EX.stretchAgain] };
 
 const BACK_DAYS: Array<{ headline: string; warm: Block; throwing: Block }> = [
   {
     headline: 'First day back. Short, easy catch.',
-    warm: { title: 'Warm-up', note: 'About 15 minutes. Lightest band.', items: armWarmup },
+    warm: { title: 'Warm-up', note: 'About 7 minutes. Lightest band.', items: armWarmup },
     throwing: { title: 'Easy catch', note: '20 to 25 throws, no farther than 60 feet.', items: [{ ...EX.easyCatch, dose: '20 to 25 throws', how: 'No farther than 60 feet. Smooth and easy, no spin work and no drills. If it gets sorer as you throw, stop and tell your coach.' }] },
   },
   {
     headline: 'Second day back. Catch play, a little farther.',
-    warm: { title: 'Warm-up', note: 'About 15 minutes, same order every time.', items: throwWarmup },
+    warm: { title: 'Warm-up', note: 'About 7 minutes. Light bands, one set.', items: armWarmup },
     throwing: { title: 'Catch play', note: '30 to 35 throws, no farther than 90 feet.', items: [{ ...EX.easyCatch, dose: '30 to 35 throws', how: 'Move back slowly to 90 feet, then work back in. Still easy. If it gets sorer as you throw, stop and tell your coach.' }] },
   },
   {
     headline: 'Third day back. Normal catch play.',
-    warm: { title: 'Warm-up', note: 'About 15 minutes, same order every time.', items: throwWarmup },
+    warm: { title: 'Warm-up', note: 'About 7 minutes. Light bands, one set.', items: armWarmup },
     throwing: { title: 'Catch play', note: '40 to 45 throws. No mound yet.', items: [{ ...EX.easyCatch, dose: '40 to 45 throws', how: 'Out to 120 feet if it feels easy, then back in on a line. No mound yet.' }] },
   },
 ];
@@ -137,7 +136,7 @@ export function sorePlan(s: ArmState, role: Role): Plan | null {
   if (s.stage === 'sore') return {
     headline: 'Recovery day. No throwing.',
     say: s.twice ? ['Two days in a row at 4 or 5. See the athletic trainer before you throw again.'] : ['Sleep 8 hours, eat three real meals and drink water. That is most of the work today.'],
-    blocks: [BIKE, MOBILITY, { title: 'Mat flow', note: 'About 8 minutes, slow. No weight on your arm.', items: matFlowNoShoulder }, ...(role === 'strength' ? [LEGS_NO_ARM] : [])],
+    blocks: [BIKE, MOBILITY, ...(role === 'strength' ? [LEGS_NO_ARM] : [])],
     nextTitle: 'Tomorrow, by your number',
     next: s.twice ? [['Next', 'Athletic trainer first. Then two easy throwing days, then your full plan.']] : NEXT_SORE,
     rest: true,
@@ -148,7 +147,7 @@ export function sorePlan(s: ArmState, role: Role): Plan | null {
   return {
     headline: d.headline,
     say: s.afterPain ? ['If the athletic trainer gave you different steps, do those.'] : [],
-    blocks: [d.warm, d.throwing, COOL, ...(role === 'strength' ? [LEGS_NO_ARM] : [])],
+    blocks: [d.warm, d.throwing, STRETCH, ...(role === 'strength' ? [LEGS_NO_ARM] : [])],
     nextTitle: 'Next',
     next: [['1 or 2', after > 0 ? 'The next easy day, a little farther.' : 'Your full plan. A missed bullpen is not made up.'], ['3 or more', 'Tell your coach. You go lighter, not farther.']],
   };
