@@ -2,7 +2,7 @@
 // it never builds a workout on the spot. Every day is three steps (RJ, Dec 30): warm up, throw, after you throw. Lifts are goals
 // he tracks (src/lib/lifts.ts), not a workout here. Source: "Meridian arm care routine (draft for trainer review)".
 // Doses: arm strength from the published Thrower's Ten (2 x 10 off-season, 1 x 10 once games start, hold 2 seconds at the top);
-// warm-up and band counts are our starting point. Band colors and every dose are the athletic trainer's to change.
+// The warm-up runs easy to fast (raise, loosen, then speed; Pfeifer 2020). Warm-up and band counts are our starting point. Band colors and every dose are the athletic trainer's to change.
 
 /** 'draft' until RJ, the athletic trainer and the strength coach sign off. While draft, the page says so on every screen. */
 export const PLAN_STATUS: 'draft' | 'approved' = 'draft';
@@ -23,14 +23,20 @@ export const DAYS: Array<{ id: DayKind; label: string; hint: string }> = [
   { id: 'off', label: 'Off day', hint: 'No throwing' },
 ];
 
-export interface Exercise { id: string; name: string; how: string; /** What it does for him, one line. */ why: string; dose?: string; band?: boolean; /** A throwing drill: only on a Good day. */ drill?: boolean }
+export interface Exercise { id: string; name: string; how: string; /** What it does for him, one line. */ why: string; dose?: string; /** Small heading inside a longer list. */ part?: string; band?: boolean; /** A throwing drill: only on a Good day. */ drill?: boolean }
 
 export const EX: Record<string, Exercise> = {
   openBooks: { id: 'openBooks', dose: '10 each side', name: 'Open books', why: 'Loosens your upper back so your arm does not have to do all the turning.', how: 'Lie on your side, knees bent, and rotate your top arm open. Both sides.' },
   hip9090: { id: 'hip9090', dose: '10 switches', name: '90/90 hip switches', why: 'Loosens your hips so you can stride and turn.', how: 'Sit with both knees bent at 90 degrees and rotate side to side. Both sides.' },
   shoulderStretch: { id: 'shoulderStretch', dose: '30 seconds, 2 times', name: 'Back-of-shoulder stretch', why: 'Eases tightness behind your shoulder.', how: 'Cross-body stretch on your throwing arm. Gentle, no pain.' },
   balanceReach: { id: 'balanceReach', dose: '5 each leg', name: 'Single-leg balance reach', why: 'Steadies the leg you push off and the leg you land on.', how: 'Stand on one leg and reach out with the other foot. Both legs.' },
-  dynamic: { id: 'dynamic', dose: 'About 3 minutes', name: 'Moving warm-up', why: 'Gets you warm so your first throw is not a cold one.', how: 'Light jog, skips, walking lunges with a twist, leg swings and big arm circles until you break a sweat.' },
+  // The pre-throw warm-up (RJ, Dec 30): get warm, loosen up, run, then the arm. Easy to fast, so the floor work comes before the sprints.
+  jog: { id: 'jog', part: 'Get moving', dose: '2 minutes', name: 'Easy jog', why: 'Warm muscles stretch and move better.', how: 'Easy enough to talk. By the end you should be starting to sweat.' },
+  swoops: { id: 'swoops', part: 'Get moving', dose: '20 yards', name: 'Swoops', why: 'Loosens your hamstrings and calves for your stride.', how: 'Step out with one heel, toes up, leg almost straight. Push your hips back and swoop both hands down past your toes, then stand and step to the other leg. Keep your back flat.' },
+  karaoke: { id: 'karaoke', part: 'Get moving', dose: '20 yards each way', name: 'Karaoke', why: 'Gets your hips turning while your shoulders stay quiet, like your delivery.', how: 'Move sideways, crossing your back leg in front, then behind. Turn your hips and keep your chest facing the same way. Face the same way coming back.' },
+  skaters: { id: 'skaters', part: 'Get moving', dose: '5 each side, easy', name: 'Side skaters', why: 'Wakes up your groin and the hip you push off with.', how: 'Push off one leg sideways and land softly on the other, knee bent. Hold it for a second, then push back. Smooth, not as far as you can.' },
+  buildUps: { id: 'buildUps', part: 'Get moving', dose: '2 x 30 yards', name: 'Build-up sprints', why: 'Tells your body it is about to move fast.', how: 'Start easy and get faster the whole way. Finish the first one at about 80%, the second at about 90%. Never all-out. Slow down gradually and walk back.' },
+  squeezeCarry: { id: 'squeezeCarry', part: 'Get your arm ready', dose: '30 seconds, once', name: 'Squeeze carry', why: 'Turns on your grip and forearm, the muscles that help support your elbow.', how: 'A 20 lb kettlebell in each hand. Squeeze until your knuckles go white, stand tall and walk. Only one? Do 30 seconds each hand. No kettlebell at home? Use anything heavy with a handle. One time only, so your grip is fresh to throw.' },
   // Arm care is two jobs (RJ, Dec 30): a light band warm-up that wakes the arm up, and a short strength set with weights.
   rowRotate: { id: 'rowRotate', dose: '1 x 10, light', name: 'Band row, then rotate up', why: 'Wakes up the back of your shoulder, the part that slows your arm down.', how: 'Band at shoulder height. Pull your elbow back at shoulder height, then turn your hand up to the ceiling. Reverse it slowly.', band: true },
   reverseThrow: { id: 'reverseThrow', dose: '1 x 10, light', name: 'Band reverse throw', why: 'Practices slowing your arm down, before you ask it to at full speed.', how: 'Face the band. Go from your follow-through back up to your throwing position. Take 3 seconds on the way down, that is the part that slows your arm.', band: true },
@@ -73,9 +79,14 @@ export const EX: Record<string, Exercise> = {
 export const mobility = [EX.openBooks, EX.hip9090, EX.shoulderStretch, EX.balanceReach];
 /** The four light band moves, in order: back and front of the shoulder and the shoulder blade. */
 export const bandSeries = [EX.rowRotate, EX.reverseThrow, EX.forwardThrow, EX.bandPunch];
+const ARM_PART = 'Get your arm ready';
+/** Jog, then loosen up, then run. */
+export const moveWarmup = [EX.jog, EX.swoops, EX.karaoke, EX.skaters, { ...EX.hip9090, part: EX.jog.part }, EX.buildUps];
+/** A tired arm, or one just back from being sore, skips the hard squeeze. */
+export const lightWarmup = [...moveWarmup, ...bandSeries.map((x) => ({ ...x, part: ARM_PART }))];
 /** The whole warm-up, before every throwing day. */
-export const armWarmup = [EX.dynamic, ...bandSeries];
-export const WARMUP: Block = { title: 'Warm up', note: 'About 7 minutes. Light bands, one set. You should feel warm, not tired.', items: armWarmup };
+export const armWarmup = [...lightWarmup, EX.squeezeCarry];
+export const WARMUP: Block = { title: 'Warm up', note: 'About 12 minutes. Light bands, one set. You should feel warm, not tired.', items: armWarmup };
 /** After every throwing day: one stretch. */
 export const AFTER: Block = { title: 'After you throw', note: 'About 5 minutes.', items: [EX.sleeperStretch] };
 /** Twice a week, never the day of or the day before hard throwing, the arm strength moves come before the stretch. */
@@ -116,7 +127,7 @@ export const PAIN_PLAN: Plan = {
 
 const REST: Block = { title: 'Loosen up', note: 'About 6 minutes. No bands.', items: mobility };
 const CATCH: Block = { title: 'Throw', note: 'About 10 minutes, easy.', items: [EX.easyCatch] };
-const LIGHT_WARMUP: Block = { ...WARMUP, note: 'About 7 minutes. Lightest band today.' };
+const LIGHT_WARMUP: Block = { ...WARMUP, note: 'About 11 minutes. Lightest band today.', items: lightWarmup };
 const TIRED: Plan = { headline: 'Catch play only today.', say: ['No bullpen and no hard throws unless your coach says otherwise.', tellCoach], blocks: [LIGHT_WARMUP, CATCH, AFTER] };
 const SORE: Plan = { headline: 'No hard throwing today.', say: ['Tell your coach before practice. Your coach decides whether you play light catch.', soreTwice], blocks: [REST] };
 const OFF: Plan = { headline: 'Day off. No throwing.', say: [], blocks: [] };

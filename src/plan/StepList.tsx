@@ -1,4 +1,5 @@
 // A day as one short list: a line per step, tap to see its exercises. On his own phone each line ticks off.
+import { Fragment } from 'react';
 import { ExerciseFigure } from './figures';
 import type { Block, Exercise } from './plans';
 import { VideoMark, WatchVideo } from './videos';
@@ -43,8 +44,10 @@ export function StepList({ blocks, done, onTick, busy, checkedIn }: { checkedIn?
 export function ExerciseItems({ items }: { items: Exercise[] }) {
   return (
     <ol className="ex-list">
-      {items.map((x) => (
-        <li key={x.id} className="ex-item">
+      {items.map((x, i) => (
+        <Fragment key={x.id}>
+        {x.part && x.part !== items[i - 1]?.part && <li className="ex-part">{x.part}</li>}
+        <li className="ex-item">
           <ExerciseFigure id={x.id} size={56} />
           <details className="ex-text">
             <summary><strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}<span className="why">{x.why}</span><VideoMark id={x.id} /></summary>
@@ -52,6 +55,7 @@ export function ExerciseItems({ items }: { items: Exercise[] }) {
             <WatchVideo id={x.id} />
           </details>
         </li>
+        </Fragment>
       ))}
     </ol>
   );
