@@ -4,15 +4,63 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export type Videos = Record<string, string>;
-/** Built-in clips for the daily arm six, until a coach saves his own pick for that exercise. */
-export const DEFAULT_VIDEOS: Videos = {
-  rowRotate: 'https://www.youtube.com/watch?v=dxCewM-qD5E',
-  reverseThrow: 'https://www.youtube.com/watch?v=LCQa3l7_3P0',
-  forwardThrow: 'https://www.youtube.com/watch?v=13qR8K7sKh4',
-  bandPunch: 'https://www.youtube.com/watch?v=ph3tbbjhpLk',
-  hammerTurns: 'https://www.youtube.com/watch?v=-LfyhlA9UNM',
-  fingertipSqueeze: 'https://www.youtube.com/watch?v=UskDqKtrC2w',
+const CLIP_IDS: Record<string, string> = {
+  openBooks: 'rDviWORCWEw',
+  hip9090: 'HUZimFZJZWU',
+  shoulderStretch: 'veZWtNGOxhE',
+  stretchAgain: 'veZWtNGOxhE',
+  balanceReach: 'UoMSMdMKfBY',
+  dynamic: 'eyTrb_hZmXM',
+  rowRotate: 'dxCewM-qD5E',
+  reverseThrow: 'LCQa3l7_3P0',
+  forwardThrow: '13qR8K7sKh4',
+  bandPunch: 'ph3tbbjhpLk',
+  hammerTurns: 'sK8iCs9kIfA',
+  fingertipSqueeze: 'UskDqKtrC2w',
+  lightEr: 'UfAPciJFeXc',
+  catchPlay: 'T5bQXpGpjYs',
+  maxLongToss: 'T5bQXpGpjYs',
+  easyCatch: 'QlRgO2tIJTo',
+  pulldowns: 'FK_zhKOdB_s',
+  rocker: 'mM_QjE7sp9g',
+  walkingWindup: '6nspEsTRcLU',
+  pivotPickoff: 'T_NyRNM2t2U',
+  changeupCatch: '9CzbPIQfXmM',
+  sideLyingEr: 'A1_3p0U96Kk',
+  slowEr: 'A1_3p0U96Kk',
+  proneYT: 'DC5pFL8WRT8',
+  d2Diagonal: 'X6pA0qqrun4',
+  scaption: '2o3MD-DfiI0',
+  proneRowEr: 'ZPlHVIfQIeQ',
+  elbowCurlPress: 'uA_idJVmN6k',
+  forearmGrip: 'sK8iCs9kIfA',
+  forearmSix: '7cTLeei52e8',
+  fingers: '364S7lBXjeo',
+  wallHold: 'xZKlQlkAeZA',
+  rollDown: 'PJICeD39fMM',
+  deadBug: 'g_BYB0R-4Ws',
+  singleLegBridge: 'kZwLhgwfkwc',
+  sideLyingLegLift: 'g9FtnmsIYgI',
+  sidePlank: 'Np5FR3qN3Gg',
+  core: 'Np5FR3qN3Gg',
+  birdDog: 'KA0ekfSePrQ',
+  threadNeedle: '4qLJhgvK71M',
+  squeezeCarry: 'm7iiTYfRy9A',
+  broadJump: 'z1IDJMMg024',
+  medballRotation: 'Ag6_mULNObk',
+  bodySplitSquat: 'REflwhg0jNs',
+  trapBar: 'rwJNvvosInU',
+  squat: '6mf0oa2GGUc',
+  splitSquat: '8kvZmrlOo2M',
+  chinUps: 'T78xCiw_R6g',
+  pushUps: 'WDIpL0pjun0',
+  singleLegRdl: 'b9bHy3ojQWA',
+  oneArmRow: 'l5qelXL5nfs',
+  cableChop: 'EuEuhdFYlCY',
+  startRoutine: 'MeNseDHe5gc',
 };
+/** Built-in clips, until a coach saves his own pick for that exercise. Picked by Claude from titles and still pictures; RJ watches them. */
+export const DEFAULT_VIDEOS: Videos = Object.fromEntries(Object.entries(CLIP_IDS).map(([id, v]) => [id, `https://www.youtube.com/watch?v=${v}`]));
 export const VideoContext = createContext<Videos>({});
 
 export function youtubeId(url: string): string | null {
@@ -63,7 +111,7 @@ export function VideoMark({ id }: { id: string }) {
   return url && youtubeId(url) ? <span className="vid-mark">&#9654; Video and how</span> : null;
 }
 
-export function WatchVideo({ id }: { id: string }) {
+export function WatchVideo({ id, label = 'Watch video' }: { id: string; label?: string }) {
   const url = useContext(VideoContext)[id] ?? DEFAULT_VIDEOS[id];
   const [open, setOpen] = useState(false);
   const vid = url ? youtubeId(url) : null;
@@ -72,7 +120,7 @@ export function WatchVideo({ id }: { id: string }) {
     <div className="ex-video">
       {open
         ? <iframe src={`https://www.youtube-nocookie.com/embed/${vid}?rel=0&playsinline=1`} title="Exercise video" allow="encrypted-media; picture-in-picture" allowFullScreen loading="lazy" />
-        : <button type="button" className="btn watch" onClick={() => setOpen(true)}>&#9654; Watch video</button>}
+        : <button type="button" className="btn watch" onClick={() => setOpen(true)}>&#9654; {label}</button>}
     </div>
   );
 }

@@ -199,7 +199,7 @@ const CATCH = { ...EX.easyCatch, how: 'Short and relaxed. Give yourself a target
 export function drillsFor(lead: TrackId, easy: boolean, step: Step | null): Exercise[] {
   const rocker = { ...EX.rocker, dose: '5 throws' };
   const walk = { ...EX.walkingWindup, dose: '5 throws' };
-  if (lead === 'velo') return easy ? [rocker, EX.movingTarget] : [walk, EX.landStrong];
+  if (lead === 'velo') return easy ? [EX.pivotPickoff, EX.movingTarget] : [walk, EX.landStrong];
   if (lead === 'command') return easy ? [EX.oneEye, EX.movingTarget] : [walk, EX.movingTarget];
   if (lead === 'arsenal') return easy ? [EX.changeupCatch, EX.movingTarget] : [EX.changeupCatch, step && step.week >= 3 ? EX.mixedGrips : walk];
   return easy ? [rocker, EX.movingTarget] : [rocker, walk];
@@ -230,6 +230,8 @@ export const PHASES: Array<{ id: Phase; label: string; from: string; dose: strin
   { id: 'strength', label: 'Strength', from: '2027-01-31', dose: '4 x 5', text: 'January 31 to February 25. Heavier, same clean form.' },
   { id: 'season', label: 'Season', from: FIRST_PRACTICE, dose: '2 x 5', text: 'From the first practice. Fewer sets, keep the strength.' },
 ];
+/** The team's kettlebells are all 20 lb, so those two lifts get harder with reps, not weight. */
+const KB_DOSE: Record<Phase, string> = { build: '3 x 10', strength: '3 x 12', season: '2 x 10' };
 export const phaseOn = (date: string) => [...PHASES].reverse().find((x) => date >= x.from)!;
 
 /** Lifting four days a week: legs after bullpens, upper body the day after and on Monday. Nothing the day before a
@@ -239,14 +241,14 @@ function liftBlocks(role: Role, date: string): Block[] {
   const ph = phaseOn(date);
   const load = (x: Exercise, side = '') => ({ ...x, dose: `${ph.dose}${side}` });
   const legsA = [load(EX.trapBar), load(EX.splitSquat, ' each leg')];
-  const legsB = [load(EX.squat), load(EX.singleLegRdl, ' each leg'), EX.core];
+  const legsB = [load(EX.squat), { ...EX.singleLegRdl, dose: KB_DOSE[ph.id] + ' each leg' }, EX.core];
   const legs = (items: Exercise[], extra = '') => ({ title: 'Lift, legs', note: `About 25 minutes${extra}. ${ph.label} phase: leave 2 good reps in the tank.`, items });
   if (role === 'bullpen') return [
     legs(weekday(date) >= 4 ? legsB : legsA, ', after you throw'),
     { title: 'Conditioning', note: 'About 5 minutes. Pitch to pitch: a quick burst, then recover.', items: [EX.sprints] },
   ];
   if (role === 'recover') return [
-    { title: 'Lift, upper body', note: `About 20 minutes. ${ph.label} phase.`, items: [EX.chinUps, load(EX.oneArmRow, ' each arm'), EX.pushUps] },
+    { title: 'Lift, upper body', note: `About 20 minutes. ${ph.label} phase.`, items: [EX.chinUps, { ...EX.oneArmRow, dose: KB_DOSE[ph.id] + ' each arm' }, EX.pushUps] },
     { title: 'Conditioning', note: 'About 10 minutes, easy today.', items: [EX.easyCardio] },
   ];
   const midweek = weekday(date) === 2 || weekday(date) === 3;
