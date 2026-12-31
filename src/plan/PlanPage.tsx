@@ -22,7 +22,7 @@ import { useTopOn } from '../components/common';
 import { shrinkPhoto } from './photo';
 import { NextUp, TeamSchedule, useTeamSchedule } from '../components/ScheduleList';
 import { FirstGame } from '../components/FirstGame';
-import { firstGame, type SharedSchedule } from '../lib/schedule';
+import { firstGame, forPlayer, type SharedSchedule } from '../lib/schedule';
 import { WorkingLines } from '../components/WorkingOn';
 import { isSet, withDrill } from '../lib/working';
 import type { DayDrill } from '../types';
@@ -178,7 +178,8 @@ function SignIn({ onDone }: { onDone: () => Promise<void> }) {
 
 function PlayerHome({ me, onSignOut, onParentOk, onProfile }: { me: RemotePlayer; onSignOut: () => void; onParentOk: () => void; onProfile: () => void }) {
   const [tab, setTab] = useState<'today' | 'schedule' | 'drills' | 'bullpens'>('today');
-  const sched = useTeamSchedule('player');
+  const all = useTeamSchedule('player');
+  const sched = useMemo(() => ({ ...all, data: forPlayer(all.data, me.local_id) }), [all.data, all.loading, me.local_id]);
   useTopOn(tab);
   return (
     <>

@@ -2,7 +2,7 @@ import { navigate } from '../components/common';
 
 // Everything that is not used every day, one tap away from the bottom bar.
 const ITEMS: Array<[string, string, string]> = [
-  ['/schedule', 'Schedule', 'Every coach plans it together: what is allowed, practices, games and days out'],
+  ['/schedule', 'Schedule', 'Games, team practice, pitchers and groups, all in one place for coaches and players'],
   ['/coaches', 'Coaches', 'Add a coach, send a sign-in link, rename or remove'],
   ['/focus', 'The plan', 'The regular plan, the sore arm plan, and where each exercise comes from'],
   ['/program', 'Throwing program', 'What each pitcher throws this week, and where a late starter begins'],
