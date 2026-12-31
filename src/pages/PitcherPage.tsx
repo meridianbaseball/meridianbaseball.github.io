@@ -7,6 +7,7 @@ import { Photo, navigate } from '../components/common';
 import { BullpenHistory } from '../components/BullpenHistory';
 import { PlayerAppPanel } from '../components/PlayerApp';
 import { TestHistory } from './TestDay';
+import { ArmStrengthHistory } from './ArmStrength';
 import { ReadinessBar, loadOne, onThrowDays } from './Readiness';
 import { boiseDate, prettyDate } from '../lib/bullpen';
 import { gradeFromGradYear, GRADES } from '../lib/grade';
@@ -226,6 +227,8 @@ export function PitcherPage({ id }: { id: string }) {
         )}
 
         {coach && <Fold title="Test day"><TestHistory athleteId={id} /></Fold>}
+
+        {coach && <Fold title="Arm strength"><ArmStrengthHistory athleteId={id} /></Fold>}
 
         {coach && !a.staff && (
           <Fold title="Expected velocity" value={`${complete} of ${LINE_NEEDS} records`}>
