@@ -3,8 +3,8 @@ import type { Athlete } from '../types';
 import { withoutMissing } from './depth';
 
 const FORMAT = 'meridian-pitching-lab-backup';
-// Version 2 adds practice records, version 3 the depth chart, version 4 test day results, version 5 the team schedule. Older backups still restore; newer tables start empty.
-const VERSION = 5;
+// Version 2 adds practice records, version 3 the depth chart, version 4 test day results, version 5 the team schedule, version 6 arm strength tests. Older backups still restore; newer tables start empty.
+const VERSION = 6;
 
 // Settings kept outside the database. The team key and coach login travel together, so a restored phone
 // stays on the same team instead of quietly starting a second one.
@@ -88,6 +88,7 @@ export async function exportAll(db: LabDB): Promise<string> {
     otherThrows: await db.otherThrows.toArray(),
     depth: await db.depth.toArray(),
     tests: await db.tests.toArray(),
+    armTests: await db.armTests.toArray(),
     schedule: await db.schedule.toArray(),
     away: await db.away.toArray(),
     settings: exportSettings(),
@@ -144,6 +145,7 @@ export async function importAll(db: LabDB, json: string): Promise<{ athletes: nu
     await db.otherThrows.bulkAdd(data.otherThrows ?? []);
     await db.depth.bulkAdd(data.depth ?? []);
     await db.tests.bulkAdd(data.tests ?? []);
+    await db.armTests.bulkAdd(data.armTests ?? []);
     await db.schedule.bulkAdd(data.schedule ?? []);
     await db.away.bulkAdd(data.away ?? []);
   });
@@ -153,7 +155,7 @@ export async function importAll(db: LabDB, json: string): Promise<{ athletes: nu
 
 function tables(db: LabDB) {
   return [db.athletes, db.memory, db.reviews, db.confusions, db.retention, db.intakes, db.health,
-    db.plans, db.checkins, db.concerns, db.sessions, db.pitches, db.otherThrows, db.depth, db.tests, db.schedule, db.away];
+    db.plans, db.checkins, db.concerns, db.sessions, db.pitches, db.otherThrows, db.depth, db.tests, db.armTests, db.schedule, db.away];
 }
 
 export async function clearAll(db: LabDB): Promise<void> {
@@ -171,6 +173,7 @@ export async function deleteAthlete(db: LabDB, id: string): Promise<void> {
     await db.pitches.where('athleteId').equals(id).delete();
     await db.otherThrows.where('athleteId').equals(id).delete();
     await db.tests.where('athleteId').equals(id).delete();
+    await db.armTests.where('athleteId').equals(id).delete();
     await db.memory.where('athleteId').equals(id).delete();
     await db.reviews.where('athleteId').equals(id).delete();
     await db.confusions.where('a').equals(id).delete();

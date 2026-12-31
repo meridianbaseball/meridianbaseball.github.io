@@ -13,6 +13,7 @@ import type {
   MemoryCard,
   RetentionTest,
   TestDay,
+  ArmTest,
   ReviewLog,
 } from './types';
 import type { DepthChart } from './lib/depth';
@@ -35,6 +36,7 @@ export class LabDB extends Dexie {
   otherThrows!: Table<OtherThrows, number>;
   depth!: Table<DepthChart, string>;
   tests!: Table<TestDay, string>;
+  armTests!: Table<ArmTest, string>;
   schedule!: Table<SchedEvent, string>;
   away!: Table<Away, string>;
 
@@ -70,6 +72,10 @@ export class LabDB extends Dexie {
     this.version(5).stores({
       schedule: 'id, date',
       away: 'id, from',
+    });
+    // Version 6 only adds arm strength tests.
+    this.version(6).stores({
+      armTests: 'id, athleteId, date',
     });
   }
 }
