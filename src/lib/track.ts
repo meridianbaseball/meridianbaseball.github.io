@@ -7,7 +7,7 @@
 // weighted balls are not here.
 import type { LabDB } from '../db';
 import type { Athlete, CheckIn, Concern, Track, TrackId } from '../types';
-import { EX, mobility, type Block, type Exercise, type Feel, type Plan } from '../plan/plans';
+import { DAILY_TITLE, EX, mobility, type Block, type Exercise, type Feel, type Plan } from '../plan/plans';
 import { FIRST_PRACTICE, ROLE_SHORT, planForRole, type Role } from '../plan/cycle';
 import { shown } from './armScale';
 import { armHealth, median } from './armHealth';
@@ -290,7 +290,7 @@ export function withTrack(plan: Plan, t: Pick<Track, 'main' | 'second'> | null |
       continue;
     }
     blocks.push(focusBlock(b, lead, role, step));
-    if (b === plan.blocks[0]) {
+    if (b === (plan.blocks.find((x) => x.title === DAILY_TITLE) ?? plan.blocks[0])) {
       if (catchAdded(role, step)) blocks.push({ title: 'Catch play', note: 'About 10 minutes, easy.', items: [CATCH] });
       if (lead === 'velo' && role === 'strength') blocks.push(POWER);
     }

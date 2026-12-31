@@ -783,3 +783,7 @@ details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pil
 .hurt:focus-visible { outline: 3px solid var(--accent); border-radius: 10px; }
 .hurt i { width: 46px; height: 28px; border-radius: 14px; background: var(--line); position: relative; } .hurt i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); transition: left .15s; }
 .hurt.on { color: #b23a2e; } .hurt.on i { background: #b23a2e; } .hurt.on i::after { left: 21px; }
+.vid-mark { display: block; font-size: .85rem; font-weight: 700; color: var(--accent); margin-top: 2px; }
+.ex-text:not([open]) summary:has(.vid-mark)::after { content: none; }
+.ex-text[open] .vid-mark { display: none; }
+.second-round summary { cursor: pointer; min-height: 32px; }

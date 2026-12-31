@@ -1,7 +1,7 @@
 // A day as one short list: a line per step, tap to see its exercises. On his own phone each line ticks off.
 import { ExerciseFigure } from './figures';
-import type { Block } from './plans';
-import { WatchVideo } from './videos';
+import type { Block, Exercise } from './plans';
+import { VideoMark, WatchVideo } from './videos';
 
 /** "About 20 minutes" from the step's note, or how many exercises it has. */
 export function stepHint(b: Block): string {
@@ -30,23 +30,29 @@ export function StepList({ blocks, done, onTick, busy, checkedIn }: { checkedIn?
               <details className="step">
                 <summary className="step-text">{text}</summary>
                 {b.note && stepHint(b) !== b.note.replace(/\.$/, '') && <p className="hint">{b.note}</p>}
-                <ol className="ex-list">
-                  {b.items.map((x) => (
-                    <li key={x.id} className="ex-item">
-                      <ExerciseFigure id={x.id} size={56} />
-                      <details className="ex-text">
-                        <summary><strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}</summary>
-                        <p className="hint">{x.how}</p>
-                        <WatchVideo id={x.id} />
-                      </details>
-                    </li>
-                  ))}
-                </ol>
+                <ExerciseItems items={b.items} />
               </details>
             )}
           </li>
         );
       })}
+    </ol>
+  );
+}
+
+export function ExerciseItems({ items }: { items: Exercise[] }) {
+  return (
+    <ol className="ex-list">
+      {items.map((x) => (
+        <li key={x.id} className="ex-item">
+          <ExerciseFigure id={x.id} size={56} />
+          <details className="ex-text">
+            <summary><strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}<VideoMark id={x.id} /></summary>
+            <p className="hint">{x.how}</p>
+            <WatchVideo id={x.id} />
+          </details>
+        </li>
+      ))}
     </ol>
   );
 }

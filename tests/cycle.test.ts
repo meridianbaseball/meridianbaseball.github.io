@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { carryFromYesterday, daysFromGamePlan, nextBullpen, planForRole, schedule, withCarry } from '../src/plan/cycle';
-import { bandSeries, matFlow } from '../src/plan/plans';
+import { bandSeries, dailySix, matFlow } from '../src/plan/plans';
 
 // 2026-12-19 is a Saturday, 2026-12-23 a Wednesday.
 describe('bullpen to bullpen', () => {
@@ -40,15 +40,15 @@ describe('bullpen to bullpen', () => {
     expect(plan.blocks.at(-1)?.title).toBe('From yesterday');
   });
 
-  it('recovery day has the mat flow; sore skips side plank and bird dog; Sunday has only the optional mat flow', () => {
+  it('recovery day has the mat flow; sore skips side plank and bird dog; Sunday has only the optional daily six and mat flow', () => {
     expect(planForRole('good', 'recover').blocks.some((b) => b.title === 'Mat flow')).toBe(true);
     const sore = planForRole('sore', 'recover').blocks.flatMap((b) => b.items).map((x) => x.id);
     expect(sore).toContain('deadBug');
     expect(sore).not.toContain('sidePlank');
     expect(sore).not.toContain('birdDog');
     const off = planForRole('good', 'off');
-    expect(off.headline).toMatch(/No throwing and no arm work/);
-    expect(off.blocks.flatMap((b) => b.items).every((x) => matFlow.some((m) => m.id === x.id))).toBe(true);
+    expect(off.headline).toMatch(/Day off\. No throwing/);
+    expect(off.blocks.flatMap((b) => b.items).every((x) => [...matFlow, ...dailySix.items].some((m) => m.id === x.id))).toBe(true);
   });
 
   it('dead bug every day right after the moving warm-up', () => {

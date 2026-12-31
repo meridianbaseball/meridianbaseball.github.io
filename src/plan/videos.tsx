@@ -4,6 +4,15 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export type Videos = Record<string, string>;
+/** Built-in clips for the daily arm six, until a coach saves his own pick for that exercise. */
+export const DEFAULT_VIDEOS: Videos = {
+  rowRotate: 'https://www.youtube.com/watch?v=dxCewM-qD5E',
+  reverseThrow: 'https://www.youtube.com/watch?v=LCQa3l7_3P0',
+  forwardThrow: 'https://www.youtube.com/watch?v=13qR8K7sKh4',
+  bandPunch: 'https://www.youtube.com/watch?v=ph3tbbjhpLk',
+  hammerTurns: 'https://www.youtube.com/watch?v=-LfyhlA9UNM',
+  fingertipSqueeze: 'https://www.youtube.com/watch?v=UskDqKtrC2w',
+};
 export const VideoContext = createContext<Videos>({});
 
 export function youtubeId(url: string): string | null {
@@ -48,8 +57,14 @@ export function useVideos(getClient: (() => Promise<SupabaseClient>) | null): Vi
   return v;
 }
 
+/** A small mark on the exercise line, so he can see there is a clip before opening it. */
+export function VideoMark({ id }: { id: string }) {
+  const url = useContext(VideoContext)[id] ?? DEFAULT_VIDEOS[id];
+  return url && youtubeId(url) ? <span className="vid-mark">&#9654; Video and how</span> : null;
+}
+
 export function WatchVideo({ id }: { id: string }) {
-  const url = useContext(VideoContext)[id];
+  const url = useContext(VideoContext)[id] ?? DEFAULT_VIDEOS[id];
   const [open, setOpen] = useState(false);
   const vid = url ? youtubeId(url) : null;
   if (!vid) return null;

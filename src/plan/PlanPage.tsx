@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { client, player, type BullpenSummary, type RemoteCheckin, type RemotePlayer } from '../lib/playerApp';
 import { logs } from '../lib/logs';
-import { AREAS, DAYS, FEELS, PLAN_STATUS, feelFromCheckIn, planFor, type DayKind, type Feel, type Plan } from './plans';
+import { DAILY_TITLE, dailySix, AREAS, DAYS, FEELS, PLAN_STATUS, feelFromCheckIn, planFor, type DayKind, type Feel, type Plan } from './plans';
 import { addDays, carryFromYesterday, daysFromGamePlan, FIRST_PRACTICE, freshGamePlan, planForRole, schedule, snapRoad, snapToThrowDay, withCarry, type GamePlanDays, type Role } from './cycle';
 import { LogToday, MyDrills, TrainerTick, useTicks } from './PlayerLogs';
 import { VideoContext, useVideos } from './videos';
@@ -14,7 +14,7 @@ import { RAMP_START, penLine, ramp, rowOn, type Ramp } from '../lib/ramp';
 import { RampPanel } from '../components/RampPanel';
 
 const playerClient = () => Promise.resolve(client('player'));
-import { StepList } from './StepList';
+import { ExerciseItems, StepList } from './StepList';
 import { DayTop } from './DayTop';
 import { dayStreak } from '../lib/streak';
 import { Brand } from '../components/Brand';
@@ -469,6 +469,13 @@ export function Cycle({ kept, checkedIn, hist, hold, feel, lastBullpen, gamePlan
         {pick > 0 && <p className="hint">If your arm feels good that day.</p>}
         {sel.throwing && arm.stage === 'full' && <p className="panel throw-line"><strong>{sel.throwing}</strong></p>}
         <PlanView plan={plan} feel={feelOf(arm)} day={null} onReset={() => setPick(0)} resetLabel="Back to today" hideReset={pick === 0} quiet ticks={pick === 0 ? ticks : undefined} checkedIn={pick === 0 && checkedIn} focus={focused.focus} note={pick === 0 && canCarry(arm) ? carry?.line : null} />
+        {pick === 0 && arm.stage === 'full' && sel.role !== 'bullpen' && ticks.done.includes(DAILY_TITLE) && (
+          <details className="panel second-round">
+            <summary><strong>Want a second round?</strong></summary>
+            <p className="hint">Do the six again tonight, at least 6 hours after the first. Skip it if your arm feels tired or sore.</p>
+            <ExerciseItems items={dailySix.items} />
+          </details>
+        )}
       </section>
     </>
   );
