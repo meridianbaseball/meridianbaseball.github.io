@@ -98,7 +98,7 @@ export function Practice() {
         </div>
         <div className="head-actions">
           <a className="btn small" href="#/practice/messages">Player messages</a>
-          <button className="btn small" onClick={() => setShowKey(!showKey)} aria-expanded={showKey}>Scoring key</button>
+          <button className="btn small" onClick={() => setShowKey(!showKey)} aria-expanded={showKey}>How to call pitches</button>
         </div>
       </header>
 

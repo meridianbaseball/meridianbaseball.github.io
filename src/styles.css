@@ -177,9 +177,11 @@ dd { margin: 0; }
 .slot.c-Z .slot-type, .slot.c-Z .slot-n, .slot.c-Z .slot-mph { color: #4d3f12; }
 .slot.c-O { background: #5d6673; color: #fff; border-color: #5d6673; }
 .slot.c-O .slot-type, .slot.c-O .slot-n, .slot.c-O .slot-mph { color: #dfe3e8; }
-.slot.planned { border-style: solid; border-color: var(--maize); }
 .slot.sel { outline: 3px solid var(--accent); outline-offset: 1px; }
-.lane-tools { margin: 6px 0 12px; }
+.call-means { font-size: 11px; line-height: 1.2; margin-top: 3px; }
+.call-help { margin-bottom: 8px; }
+.call-help-btn { width: 100%; font-weight: 700; }
+.call-help .panel { margin: 8px 0 0; }
 .finish { margin-top: 6px; }
 .lane-foot { margin-top: 14px; }
 .panel.stop { border-color: var(--miss); }
@@ -827,3 +829,6 @@ details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pil
 .working-add { margin: 8px 0; }
 label.check { display: flex; align-items: center; gap: 10px; }
 label.check input { width: 22px; min-height: 22px; margin: 0; }
+
+/* Best overall: velo group and trend, stacked at the right edge */
+.overall-pills { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }

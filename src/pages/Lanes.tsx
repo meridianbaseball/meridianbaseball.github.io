@@ -1,8 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { db, displayName } from '../db';
 import { Photo, navigate } from '../components/common';
-import { CallButtons, CheckInForm, EffortSwitch, EndPanel, MotionSwitch, RubberPicker, MphField, PitchGrid, ScoringKey, SummaryTable, firstMotion } from '../components/practice';
+import { CallButtons, CheckInForm, EffortSwitch, EndPanel, MotionSwitch, RubberPicker, MphField, PitchGrid, CallHelp, SummaryTable, firstMotion } from '../components/practice';
 import {
   BOX_LIMIT,
   CALL_LABEL,
@@ -96,8 +96,7 @@ export function LaneView({ lane }: { lane: Lane }) {
   const { session: s, athlete: a, rows, day } = lane;
   const choices: string[] = a?.pitches?.length ? a.pitches : PITCH_TYPES;
   const nextSeq = rows.reduce((m, r) => Math.max(m, r.seq), 0) + 1;
-  const plannedNext = s.planned[nextSeq - 1] ?? '';
-  const [type, setTypeState] = useState<string>(() => localStorage.getItem(typeKey(s.id)) ?? (plannedNext || choices[0] || ''));
+  const [type, setTypeState] = useState<string>(() => localStorage.getItem(typeKey(s.id)) ?? (choices[0] || ''));
   const [motion, setMotionState] = useState<string>(() => localStorage.getItem(motionKey(s.id)) ?? firstMotion(s.setup.start, rows[rows.length - 1]?.start));
   const setMotion = (m: string) => {
     setMotionState(m);
@@ -109,22 +108,13 @@ export function LaneView({ lane }: { lane: Lane }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [last, setLast] = useState<PitchRecord | null>(null);
-  const [panel, setPanel] = useState<'' | 'end' | 'after-done' | 'after-short' | 'stop' | 'setup' | 'checkin' | 'pplan' | 'key' | 'notes'>('');
+  const [panel, setPanel] = useState<'' | 'end' | 'after-done' | 'after-short' | 'stop' | 'checkin'>('');
   const [editSeq, setEditSeq] = useState<number | null>(null);
-  const prevNext = useRef(nextSeq);
 
   const setType = (t: string) => {
     setTypeState(t);
     localStorage.setItem(typeKey(s.id), t);
   };
-
-  // When the next pitch number changes, preselect the planned pitch if there is one.
-  useEffect(() => {
-    if (prevNext.current !== nextSeq) {
-      prevNext.current = nextSeq;
-      if (plannedNext) setType(plannedNext);
-    }
-  });
 
   const isToday = s.date === boiseDate();
   const left = remaining(rows.length, day.usedToday, s.ceiling ?? BOX_LIMIT, !day.gate.canThrow);
@@ -218,7 +208,6 @@ export function LaneView({ lane }: { lane: Lane }) {
             {nextSeq <= BOX_LIMIT && left > 0 ? (
               <>
                 <span className="next-n">Pitch {nextSeq}</span>
-                {plannedNext && plannedNext !== type && <span className="hint">Planned {plannedNext}</span>}
                 {(left <= 5 || (s.ceiling ?? BOX_LIMIT) < BOX_LIMIT) && <span className="hint grow right">{left} left</span>}
               </>
             ) : (
@@ -234,6 +223,7 @@ export function LaneView({ lane }: { lane: Lane }) {
             ))}
             <button type="button" className={`chip ${type === '' ? 'on' : ''}`} aria-pressed={type === ''} onClick={() => setType('')}>Unknown</button>
           </div>
+          <CallHelp />
           <CallButtons onCall={tap} disabled={!live || busy} />
           {s.radar ? (
             <MphField value={mph} onChange={setMph} forSeq={openSeq ?? nextSeq} afterCall={openSeq !== null} onSave={saveMph} />
@@ -254,22 +244,9 @@ export function LaneView({ lane }: { lane: Lane }) {
         </div>
       )}
 
-      <PitchGrid rows={rows} planned={s.planned} onPick={(seq) => setEditSeq(editSeq === seq ? null : seq)} selected={editSeq} />
+      <PitchGrid rows={rows} onPick={(seq) => setEditSeq(editSeq === seq ? null : seq)} selected={editSeq} />
       {editSeq !== null && rows.find((r) => r.seq === editSeq) && (
         <EditPitch key={editSeq} rec={rows.find((r) => r.seq === editSeq)!} choices={choices} radar={s.radar} onDone={() => setEditSeq(null)} />
-      )}
-
-      <div className="row lane-tools">
-        {s.status === 'open' && <button className="btn small" onClick={() => setPanel(panel === 'pplan' ? '' : 'pplan')}>Plan pitches</button>}
-        <button className="btn small" onClick={() => setPanel(panel === 'key' ? '' : 'key')}>Key</button>
-        <button className="btn small" onClick={() => setPanel(panel === 'notes' ? '' : 'notes')}>Notes</button>
-      </div>
-      {panel === 'pplan' && <PlannedEditor session={s} choices={choices} from={nextSeq} onDone={() => setPanel('')} />}
-      {panel === 'key' && <div className="panel"><ScoringKey /></div>}
-      {panel === 'notes' && (
-        <div className="panel">
-          <label>Notes for this card<textarea rows={3} defaultValue={s.note} onBlur={(e) => db.sessions.update(s.id, { note: e.target.value })} /></label>
-        </div>
       )}
 
       {s.status === 'open' ? (
@@ -368,49 +345,6 @@ function EditPitch({ rec, choices, radar, onDone }: { rec: PitchRecord; choices:
       <div className="row">
         <button className="btn primary" onClick={save}>Save pitch {rec.seq}</button>
         <button className="btn ghost" onClick={onDone}>Cancel</button>
-      </div>
-    </div>
-  );
-}
-
-/** Paint the plan: pick a pitch, then tap slots. Only future slots change. */
-function PlannedEditor({ session, choices, from, onDone }: { session: PitchSession; choices: string[]; from: number; onDone: () => void }) {
-  const [brush, setBrush] = useState(choices[0] ?? '');
-  const planned = session.planned;
-  const save = (p: string[]) => db.sessions.update(session.id, { planned: p });
-  const paint = (seq: number) => {
-    if (seq < from) return;
-    const p = [...planned];
-    p[seq - 1] = p[seq - 1] === brush ? '' : brush;
-    void save(p);
-  };
-  const fill = () => void save(planned.map((x, i) => (i + 1 >= from && !x ? brush : x)));
-  const clear = () => void save(planned.map((x, i) => (i + 1 >= from ? '' : x)));
-  return (
-    <div className="panel">
-      <p className="hint">Use only pitches he already throws, at his normal effort. Pick a pitch, then tap slots.</p>
-      <div className="chips">
-        {choices.map((t) => <button key={t} className={`chip ${brush === t ? 'on' : ''}`} onClick={() => setBrush(t)}>{t}</button>)}
-      </div>
-      <div className="pgrid plan">
-        {[0, 1, 2, 3].map((g) => (
-          <div className="pgroup" key={g}>
-            {[1, 2, 3, 4, 5].map((k) => {
-              const seq = g * 5 + k;
-              return (
-                <button key={seq} className={`slot ${planned[seq - 1] ? 'planned' : 'empty'}`} disabled={seq < from} onClick={() => paint(seq)} aria-label={`Plan slot ${seq}: ${planned[seq - 1] || 'open'}`}>
-                  <span className="slot-n">{seq}</span>
-                  <span className="slot-type">{planned[seq - 1] ? planned[seq - 1].slice(0, 2).toUpperCase() : ''}</span>
-                </button>
-              );
-            })}
-          </div>
-        ))}
-      </div>
-      <div className="row">
-        <button className="btn small" onClick={fill}>Fill open slots with {brush}</button>
-        <button className="btn small ghost" onClick={clear}>Clear plan</button>
-        <button className="btn small primary" onClick={onDone}>Done</button>
       </div>
     </div>
   );

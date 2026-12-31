@@ -94,7 +94,7 @@ export function Progress() {
         </div>
       ) : (
         <>
-          <Overview derived={derived} byId={byId} progress={data.progress} standards={standards} onStandards={(v) => { saveStandards(v); setStandards(v); }} />
+          <Overview derived={derived} uncharted={derived.members.filter((a) => !derived.overall.some((r) => r.athleteId === a.id))} byId={byId} progress={data.progress} standards={standards} onStandards={(v) => { saveStandards(v); setStandards(v); }} />
           <h2>Group numbers</h2>
           <div className="stats">
             <div><strong>{s.targetPct}%</strong><span>Target % · {s.scored} pitches</span></div>
@@ -147,23 +147,6 @@ export function Progress() {
         </table>
       </section>
 
-      <section className="panel">
-        <h2>Every pitcher</h2>
-        <ul className="cards">
-          {derived.members.map((a) => {
-            const p = data.progress.get(a.id)!;
-            return (
-              <li key={a.id}>
-                <button className="linkrow" onClick={() => navigate(`/athlete/${a.id}`)}>
-                  <span>{displayName(a)}<br /><span className="hint">{p.bullpens} bullpen{p.bullpens === 1 ? '' : 's'}{p.target.recent !== null ? ` · target ${p.target.recent}%` : ''}{p.velo.recent !== null ? ` · ${p.velo.recent} mph top` : ''}</span></span>
-                  <TrendPill c={p.target} />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-        <p className="hint">The pill is target % lately against his own earlier bullpens. Tap a pitcher to open his page with his charts over time.</p>
-      </section>
     </div>
   );
 }
@@ -204,9 +187,10 @@ const ord = (n: number) => {
 
 const GAME_EFFORT = new Set(['100%', 'Game-like']);
 
-function Overview({ derived, byId, progress, standards, onStandards }: {
+function Overview({ derived, uncharted, byId, progress, standards, onStandards }: {
   standards: VeloStandards;
   onStandards: (v: VeloStandards) => void;
+  uncharted: Athlete[];
   derived: { overall: ReturnType<typeof rankOverall>; hardest: ReturnType<typeof rankBest>[number] | null; accurate: ReturnType<typeof rankBest>[number] | null };
   byId: Map<string, Athlete>;
   progress: Map<string, PitcherProgress>;
@@ -258,13 +242,17 @@ function Overview({ derived, byId, progress, standards, onStandards }: {
                       <strong>{displayName(a)}</strong>
                       <span className="hint">{r.velo !== null ? `${r.velo} mph top${r.veloEffort ? ` at ${r.veloEffort}` : ''}${progress.get(r.athleteId)!.topCheck.check ? ' (check)' : ''}` : 'no radar yet'} · {r.target !== null ? `target ${r.targetHits} of ${r.targetN} (${r.target}%)` : 'no calls yet'}{r.small ? ' · small sample' : ''}</span>
                     </span>
-                    {newGroup && <span className="pill">{r.label}</span>}
+                    <span className="overall-pills">
+                      {newGroup && <span className="pill">{r.label}</span>}
+                      {progress.get(r.athleteId)!.target.direction !== 'early' && <TrendPill c={progress.get(r.athleteId)!.target} />}
+                    </span>
                   </button>
                 </li>
               );
             })}
           </ol>
         )}
+        {uncharted.length > 0 && <p className="hint">Not charted yet: {uncharted.map((a) => displayName(a)).join(', ')}.</p>}
         {editing ? (
           <StandardsForm standards={standards} onSave={(v) => { onStandards(v); setEditing(false); }} onCancel={() => setEditing(false)} />
         ) : (
@@ -272,7 +260,7 @@ function Overview({ derived, byId, progress, standards, onStandards }: {
         )}
         <p className="hint">{set
           ? `Velocity first, by your standards: varsity starter ${standards.starter ?? 'not set'}, varsity ${standards.varsity ?? 'not set'} mph top fastball. Inside each tier the higher Target % goes first.`
-          : 'Velocity first: until you set your standards, pitchers within 2 mph of each other on top fastball share a velo group. Inside a group the higher Target % goes first.'}{belowGame ? ' Most readings so far are below game effort, so tops will read low against a game-speed standard until full-effort bullpens start.' : ''} Uses each pitcher's most recent bullpens (up to 3). Velocity counts fastballs plus pitches with no type tapped. Small sample means under 20 calls or under 5 radar readings. Other pitches will count once they're charted.{efforts.size > 1 ? ' Not everyone\'s latest radar bullpen was at the same effort, so velocity places are rough.' : ''}</p>
+          : 'Velocity first: until you set your standards, pitchers within 2 mph of each other on top fastball share a velo group. Inside a group the higher Target % goes first.'}{belowGame ? ' Most readings so far are below game effort, so tops will read low against a game-speed standard until full-effort bullpens start.' : ''} Up, Steady or Down is his Target % lately against his own earlier bullpens, and shows after {MIN_BULLPENS_FOR_TREND} bullpens. Uses each pitcher's most recent bullpens (up to 3). Velocity counts fastballs plus pitches with no type tapped. Small sample means under 20 calls or under 5 radar readings. Other pitches will count once they're charted.{efforts.size > 1 ? ' Not everyone\'s latest radar bullpen was at the same effort, so velocity places are rough.' : ''}</p>
       </div>
     </section>
   );

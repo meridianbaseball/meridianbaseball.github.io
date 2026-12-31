@@ -246,22 +246,6 @@ export function counts(c: DepthChart): { spots: number; filled: number } {
   return { spots, filled };
 }
 
-/** Plain text for sending to the other coaches. Names only: no arm or health information. */
-export function chartText(c: DepthChart, name: (id: string) => string, date: string): string {
-  c = normalize(c);
-  const lines = [`Pitching depth chart (projected, ${date})`];
-  for (const t of DEPTH_TEAMS) {
-    lines.push('', t.toUpperCase());
-    for (const [r, label, short] of DEPTH_ROLES) {
-      const list = c.teams[t][r];
-      if (!list.length) continue;
-      lines.push(`${label}:`);
-      list.forEach((id, i) => lines.push(`  ${short}${i + 1}  ${id ? name(id) : 'open'}`));
-    }
-  }
-  return lines.join('\n');
-}
-
 /** Two-tap move: puts him in the first open spot of that level and role, adding a spot when it is full. */
 export function moveTo(c: DepthChart, athleteId: string, team: DepthTeam, role: DepthRole): DepthChart {
   const from = findSpot(c, athleteId);
