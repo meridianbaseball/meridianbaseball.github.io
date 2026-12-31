@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/App';
 import { db } from '../src/db';
@@ -53,7 +53,7 @@ describe('pitcher page', () => {
     window.location.hash = `#/athlete/${encodeURIComponent(first.id)}`;
     render(<App />);
     expect(await screen.findByRole('tablist', { name: 'His week' })).toBeTruthy();
-    expect(screen.getAllByRole('tab')).toHaveLength(7);
+    expect(within(screen.getByRole('tablist', { name: 'His week' })).getAllByRole('tab')).toHaveLength(7);
     expect(screen.getByText(/No check-in yet today/)).toBeTruthy();
     expect(screen.getByText('Needs body weight')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Next 7 days' })).toBeNull();

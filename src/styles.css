@@ -870,3 +870,9 @@ label.check input { width: 22px; min-height: 22px; margin: 0; }
 .turn-on { margin-top: 14px; }
 #cloud .row + .row { margin-top: 8px; }
 .table td .linklike + .linklike { margin-left: 8px; }
+
+/* The parts of a player's card */
+.part-tabs { display: flex; gap: 4px; border-bottom: 2px solid var(--line); margin: 4px 0 14px; }
+.part-tabs button { flex: 1; font: inherit; font-weight: 700; font-size: 15px; padding: 10px 2px; min-height: 44px; border: 0; border-bottom: 3px solid transparent; margin-bottom: -2px; background: none; color: var(--fg); cursor: pointer; }
+.part-tabs button.on { border-bottom-color: var(--accent); }
+.panel.coach-note { margin: 0 0 14px; padding: 16px; border: 1px solid var(--line); font-size: inherit; color: var(--fg); }

@@ -1,3 +1,4 @@
+import { isPitcher } from '../lib/positions';
 import { useEffect, useRef, useState } from 'react';
 import { db } from '../db';
 import { boiseDate } from '../lib/bullpen';
@@ -69,7 +70,7 @@ function useBringOver(store: ScheduleStore) {
   }, [store]);
 }
 
-/** Pitchers on this phone as first name and last initial, with coaches and archived ones marked gone. */
+/** Pitchers on this phone as first name and last initial, with coaches, position players and archived ones marked gone. */
 async function roster(): Promise<RosterName[]> {
-  return (await db.athletes.toArray()).map((a) => ({ id: a.id, name: shortName(a), gone: !!a.archived || !!a.staff }));
+  return (await db.athletes.toArray()).map((a) => ({ id: a.id, name: shortName(a), gone: !!a.archived || !!a.staff || !isPitcher(a) }));
 }

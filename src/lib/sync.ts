@@ -2,6 +2,7 @@
 // Names travel only inside the helper link after the #, which browsers never send to a server.
 import type { LabDB } from '../db';
 import type { Athlete } from '../types';
+import { isPitcher } from './positions';
 import { boiseDate, playerCode } from './bullpen';
 import { decodeCards, encodeCard, findByCode, loadCards, mirrorCard, saveCards, toRecords, type HelperCard } from './helper';
 
@@ -56,7 +57,7 @@ export function shortName(a: Pick<Athlete, 'firstName' | 'preferredName' | 'last
 
 export function shortRoster(athletes: Athlete[]): Array<[string, string]> {
   return athletes
-    .filter((a) => !a.archived)
+    .filter((a) => !a.archived && (a.staff || isPitcher(a)))
     .sort((x, y) => (x.preferredName || x.firstName).localeCompare(y.preferredName || y.firstName))
     .map((a) => [playerCode(a.id), shortName(a)]);
 }
