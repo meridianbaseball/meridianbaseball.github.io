@@ -1,5 +1,4 @@
-// What a pitcher's phone gets from Game readiness: built so far, next outing, road to full length and the next 7 days.
-// Worked out on the coach's phone with the same rules as Stats > Game readiness. Numbers and day types only.
+// The rest spacing a pitcher's phone gets, worked out on the coach's phone (readiness.ts). His app uses the day types only.
 import type { LabDB } from '../db';
 import type { Athlete } from '../types';
 import { findSpot, normalize, type DepthChart } from './depth';

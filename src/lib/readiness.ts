@@ -1,4 +1,5 @@
-// Game readiness: how far each pitcher has built toward a full game, and the next steps to get there.
+// Rest spacing once practice starts: which days are his next outing, recovery and catch. No page shows this; the counts
+// a pitcher sees come only from ramp.ts.
 // Plain, deterministic rules. No score: every number shown is either counted from his own records or a rule below.
 //
 // Sources (checked Dec 19, 2026):

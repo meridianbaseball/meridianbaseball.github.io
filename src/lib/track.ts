@@ -3,9 +3,10 @@
 // He plays catch six days a week (RJ, Dec 30), easy on four of them, and full effort waits for the road. Everyone gets max long
 // toss on the two Saturdays before practice starts. Pulldowns are RJ's pick; weighted balls are not here.
 import type { LabDB } from '../db';
-import type { Athlete, CheckIn, Track } from '../types';
-import { CHANGEUP_FINISH, EX, hasArmStrength, type Block, type Exercise, type Feel, type Plan } from '../plan/plans';
+import type { Athlete, CheckIn, Start, Track } from '../types';
+import { AFTER_LIGHT, AFTER_STRONG, CHANGEUP_FINISH, EASY_DAY, EX, hasArmStrength, type Block, type Exercise, type Feel, type Plan } from '../plan/plans';
 import { FIRST_PRACTICE, ROLE_SHORT, planForRole, type Role } from '../plan/cycle';
+import type { CatchDay } from './ramp';
 import { shown } from './armScale';
 import { armHealth, median } from './armHealth';
 import { MIN_RECENT_PITCHES, pitcherProgress, readStandards, type PitcherProgress } from './progress';
@@ -33,7 +34,12 @@ export async function setExtras(db: LabDB, a: Pick<Athlete, 'id' | 'track'>, on:
   const main = on ? 'velo' as const : 'command' as const;
   const log = (a.track?.log ?? []).filter((x) => x.from !== today);
   if (log.at(-1)?.main !== main) log.push({ main, from: today });
-  await db.athletes.update(a.id, { track: { main, second: null, log }, updatedAt: new Date().toISOString() });
+  await db.athletes.update(a.id, { track: { ...a.track, main, second: null, log }, updatedAt: new Date().toISOString() });
+}
+
+/** Where he starts in the throwing program. Null puts him back on the team schedule. */
+export async function setStart(db: LabDB, a: Pick<Athlete, 'id' | 'track'>, start: Start | null): Promise<void> {
+  await db.athletes.update(a.id, { track: { main: 'command', second: null, log: [], ...a.track, start }, updatedAt: new Date().toISOString() });
 }
 
 // ---------------------------------------------------------------------------
@@ -108,6 +114,16 @@ export function regularDay(plan: Plan, extras: boolean, role: Role, feel: Feel, 
   };
   const blocks = plan.blocks.map((b) => (b.title === 'Throw' ? throwing(b) : b));
   return { plan: { ...plan, blocks }, focus: hard ? { label: 'Hard throwing day', line: HARD_LINE[hard] } : null };
+}
+/** A day before he is on the mound: catch only, building distance, with days off from throwing in between. Arm work stays. */
+export function catchPlan(role: Role, c: CatchDay): Plan {
+  if (!c.on) {
+    const b = role === 'strength' || role === 'recover' ? AFTER_STRONG : AFTER_LIGHT;
+    return { headline: 'No throwing today. Arm work only.', say: [], blocks: [{ ...b, title: 'Arm work' }] };
+  }
+  const base = planForRole('good', role === 'bullpen' ? 'prep' : role);
+  const item = { ...EX.easyCatch, dose: `${c.throws} throws, out to ${c.feet} feet`, how: `Easy effort. Start close and move back as you get loose. ${CHANGEUP_FINISH}` };
+  return { ...base, headline: role === 'bullpen' ? EASY_DAY.headline : base.headline, blocks: base.blocks.map((b) => (b.title === 'Throw' ? { ...b, items: [item] } : b)) };
 }
 const HARD_LINE = { longToss: 'Throw it far, then keep your bullpen easy.', pulldowns: 'Six pulldowns as hard as you can, then keep your bullpen easy.' };
 

@@ -68,7 +68,7 @@ describe('bullpen to bullpen', () => {
   });
 });
 
-describe('days from the coach\u2019s game readiness plan', () => {
+describe('days from the coach\u2019s rest spacing', () => {
   const gp = {
     made: '2027-03-14', state: 'building' as const,
     next: { date: '2027-03-17', pitches: 35 },
@@ -79,11 +79,9 @@ describe('days from the coach\u2019s game readiness plan', () => {
     ],
   };
 
-  it('runs today through his next outing with what to throw each day', () => {
+  it('runs today through his next outing by day type', () => {
     const days = daysFromGamePlan(gp, '2027-03-14')!;
     expect(days.map((d) => d.role)).toEqual(['off', 'strength', 'prep', 'bullpen']);
-    expect(days[3].throwing).toMatch(/35 pitches/);
-    expect(days[0].throwing).toMatch(/No throwing/);
   });
 
   it('before the first practice the week follows the team schedule instead', () => {

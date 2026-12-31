@@ -201,32 +201,15 @@ describe('player app', () => {
 });
 
 describe('trainer program', () => {
-  it('follows the coach\u2019s game readiness plan: road to a full game and what to throw each day', async () => {
-    const plus = (n: number) => addDays(today, n);
-    server.tables.players[0].game_plan = {
-      made: today, state: 'building', built: 30, target: 85, fullBy: plus(20),
-      next: { date: plus(2), pitches: 40 }, road: [{ date: plus(2), pitches: 40 }, { date: plus(6), pitches: 50 }],
-      week: [{ date: today, kind: 'catch' }, { date: plus(1), kind: 'light' }, { date: plus(2), kind: 'outing' }, { date: plus(3), kind: 'recovery' }],
-    };
+  it('a late starter sees catch days, no bullpen and nothing about being behind or games', async () => {
+    Object.assign(server.tables.players[0], { track: { main: 'command', second: null, log: [], start: { level: 'none', from: today } } });
     server.session = { user: { id: 'u1' }, access_token: 't' };
-    server.tables.player_checkins.push({ id: 'k0', player_id: 'p1', day: today, arm_scale: 1, areas: [], flag: '', created_at: new Date().toISOString() });
-    const user = userEvent.setup();
+    server.tables.player_checkins.push({ id: 'k0', player_id: 'p1', day: today, arm_scale: 0, areas: [], flag: '', created_at: new Date().toISOString() });
     render(<PlanPage />);
-    if (today < '2027-02-26') {
-      expect(await screen.findByText('Road to the season')).toBeTruthy();
-      expect(screen.queryByText('Road to a full game')).toBeNull();
-      // Before the first practice his week follows the team schedule; the road still shows, on throwing days.
-      expect(screen.getByRole('tablist', { name: 'Your week' })).toBeTruthy();
-      expect(screen.queryByText(/catch play out to 90 to 120 feet/)).toBeNull();
-      void user;
-      return;
-    }
-    expect(await screen.findByText('Road to a full game')).toBeTruthy();
-    expect(screen.getByRole('tablist', { name: 'Until your next outing' })).toBeTruthy();
-    expect(screen.getByText(/catch play out to 90 to 120 feet/)).toBeTruthy();
-    expect(screen.getAllByRole('tab')).toHaveLength(3);
-    await user.click(screen.getAllByRole('tab')[2]);
-    expect(screen.getByText(/Throw: 40 pitches/)).toBeTruthy();
+    expect(await screen.findByText(/catch 3 days, 25 throws out to 60 feet/)).toBeTruthy();
+    expect(screen.getByRole('tablist', { name: 'Your week' }).textContent).not.toMatch(/Bullpen|Hard/);
+    const road = screen.getByRole('region', { name: 'Road to the season' });
+    expect(road.textContent).not.toMatch(/behind|missed|mph|no sooner|100%:/i);
   });
 
   it('velocity extras never show over pain or soreness', async () => {
@@ -357,7 +340,7 @@ describe('coach phone sync', () => {
     expect(pen.summary).toMatchObject({ live: true, thrown: 2, targets: 1, scored: 2, highMph: 72 });
     expect(pen.summary.motions).toHaveLength(2);
     expect(server.tables.players[0].focus).toEqual(['Finish over the front leg']);
-    // His game readiness plan goes too: stopped by the pain check-in, and only numbers and day types, no health text.
+    // His rest spacing goes too: stopped by the pain check-in, and only numbers and day types, no health text.
     const gp = server.tables.players[0].game_plan as { state: string; week: Array<{ kind: string }> };
     expect(gp.state).toBe('stopped');
     expect(gp.week.every((d) => d.kind === 'stop')).toBe(true);
@@ -380,7 +363,7 @@ describe('coach phone sync', () => {
     expect(s.types).toEqual([{ type: 'Fastball', thrown: 2, scored: 1, targets: 1, zone: 1, reads: 0, highMph: null }]);
   });
 
-  it('his own throwing logs reach Game readiness here: bullpen as an outing, catch play as a throwing day, removals follow', async () => {
+  it('his own throwing logs reach the coach phone: bullpen as an outing, catch play as a throwing day, removals follow', async () => {
     await seedFictional(db);
     await db.pitches.clear();
     await db.sessions.clear();

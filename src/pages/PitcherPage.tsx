@@ -8,7 +8,7 @@ import { BullpenHistory } from '../components/BullpenHistory';
 import { PlayerAppPanel } from '../components/PlayerApp';
 import { TestHistory } from './TestDay';
 import { ArmStrengthHistory } from './ArmStrength';
-import { ReadinessBar, loadOne, onThrowDays } from './Readiness';
+import { AddThrowing, StartPicker, startLabel } from '../components/StartPicker';
 import { boiseDate, prettyDate } from '../lib/bullpen';
 import { gradeFromGradYear, GRADES } from '../lib/grade';
 import { throwDates, turnsFor, useCoachEvents } from '../lib/coachSchedule';
@@ -17,8 +17,8 @@ import { shortName } from '../lib/sync';
 import { schedule } from '../plan/cycle';
 import { type Feel } from '../plan/plans';
 import { ShowSources } from '../plan/sources';
-import { PlanView, dayPlan, withPen } from '../plan/PlanPage';
-import { armStateOn, coachLine, entriesFrom, feelOf, holdFrom, soreWord } from '../lib/soreness';
+import { PlanView, dayPlan, roleIn, withPen, wordFor } from '../plan/PlanPage';
+import { armStateOn, coachLine, entriesFrom, feelOf, holdFrom } from '../lib/soreness';
 import { shown, shownOr } from '../lib/armScale';
 import { armHealth } from '../lib/armHealth';
 import { LiftBoard } from '../components/LiftBoard';
@@ -26,13 +26,12 @@ import { ensureCoach, playerAppOn } from '../lib/playerApp';
 import { logs, type ArmCareLog } from '../lib/logs';
 import { addDays } from '../plan/cycle';
 import { Gauges } from '../components/Gauges';
-import { dayWord, extrasOn, gaugesFor } from '../lib/track';
+import { extrasOn, gaugesFor } from '../lib/track';
 import { PlanGuide, PlanPanel } from '../components/TrackPanel';
-import { penLine, rampFromRecords, rowOn } from '../lib/ramp';
+import { programFor } from '../lib/program';
+import { catchDay, penLine, rowOn } from '../lib/ramp';
 import { RampPanel } from '../components/RampPanel';
 import { VideoContext, useVideos, type Videos } from '../plan/videos';
-
-const FASTBALL = /^(FB|Fastball|4-seam|2-seam)$/i;
 
 /** What he ticked off in the player app, the last 7 days. Empty when the coach login is off or he has no login. */
 function useDoneDays(athleteId: string, today: string): ArmCareLog[] | null {
@@ -94,30 +93,25 @@ export function PitcherPage({ id }: { id: string }) {
   const data = useLiveQuery(async () => {
     const a = await db.athletes.get(id);
     if (!a) return null;
-    const [sessions, checkins, concerns, tests, depth, pitches, other] = await Promise.all([
+    const [sessions, checkins, concerns, tests] = await Promise.all([
       db.sessions.where('athleteId').equals(id).toArray(),
       db.checkins.where('athleteId').equals(id).toArray(),
       db.concerns.where('athleteId').equals(id).toArray(),
       db.tests.where('athleteId').equals(id).toArray(),
-      db.depth.get('main'),
-      db.pitches.where('athleteId').equals(id).toArray(),
-      db.otherThrows.where('athleteId').equals(id).toArray(),
     ]);
-    const road = rampFromRecords(today, { sessions, other, checkins, concerns });
+    const { road, recent } = await programFor(db, a, today);
     const health = armHealth(checkins, concerns, today);
-    const topFb = pitches.filter((x) => typeof x.mph === 'number' && FASTBALL.test(x.pitchType ?? '')).reduce((m, x) => Math.max(m, x.mph as number), 0) || null;
     const lastBullpen = sessions.map((s) => s.date).filter((d) => d < today).sort().pop() ?? null;
     const todays = checkins.filter((c) => c.date === today && c.timing !== 'after').sort((x, y) => x.at.localeCompare(y.at)).pop() ?? null;
     const hold = concerns.some((c) => c.blocking && !c.resolvedAt);
     const weighed = tests.filter((t) => t.weightLb).sort((x, y) => y.date.localeCompare(x.date))[0] ?? null;
     const arm = checkins.filter((c) => typeof c.armScale === 'number' || c.flag).sort((x, y) => y.at.localeCompare(x.at));
-    const ready = await loadOne(a, today, depth);
-    return { a, lastBullpen, todays, hold, entries: entriesFrom(checkins), holdState: holdFrom(concerns), weighed, arm, ready, health, topFb, road, gauges: a.staff ? [] : await gaugesFor(db, id, today) };
+    return { a, lastBullpen, todays, hold, entries: entriesFrom(checkins), holdState: holdFrom(concerns), weighed, arm, health, road, recent, gauges: a.staff ? [] : await gaugesFor(db, id, today) };
   }, [id, today]);
 
   if (data === undefined) return <p className="hint">Loading.</p>;
   if (data === null) return <p className="empty">Pitcher not found. <a href="#/roster">Back to roster</a></p>;
-  const { a, lastBullpen, todays, hold, entries, holdState, weighed, arm, ready, health, topFb, road, gauges } = data;
+  const { a, lastBullpen, todays, hold, entries, holdState, weighed, arm, health, road, recent, gauges } = data;
   const coach = !playerView;
   const dates = throwDates(events);
   const turns = turnsFor(events, shortName(a));
@@ -126,11 +120,10 @@ export function PitcherPage({ id }: { id: string }) {
   const stateOn = (d: string) => armStateOn(entries, holdState, today, d);
   const armNow = stateOn(sel.date);
   const dayFeel: Feel = feelOf(armNow);
-  const { plan, focus } = dayPlan(armNow, a.track, sel.role, rowOn(road, sel.date), sel.date);
+  const { plan, focus } = dayPlan(armNow, a.track, sel.role, rowOn(road, sel.date), sel.date, catchDay(road, sel.date));
   const turn = turns.get(sel.date);
   const grade = gradeFromGradYear(a.gradYear);
   const gradeLabel = GRADES.find(([n]) => n === grade)?.[1];
-  const r = onThrowDays(ready.r, dates);
   const label = (d: string, i: number) => (i === 0 ? 'Today' : new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }));
 
   return (
@@ -154,15 +147,15 @@ export function PitcherPage({ id }: { id: string }) {
 
       {coach && !a.staff && <PlanPanel a={a} arm={stateOn(today)} today={today} />}
       {coach && !a.staff && <Gauges list={gauges} />}
-      {!a.staff && <RampPanel r={road} topFb={topFb} />}
+      {!a.staff && <RampPanel r={road} today={today} />}
 
       <section aria-label="His week">
         <div className="cycle" role="tablist" aria-label="His week">
           {days.map((d, i) => (
-            <button key={d.date} role="tab" aria-selected={i === pick} className={`cycle-day ${i === pick ? 'on' : ''} role-${d.role}`} onClick={() => setPick(i)}>
+            <button key={d.date} role="tab" aria-selected={i === pick} className={`cycle-day ${i === pick ? 'on' : ''} role-${roleIn(d.role, catchDay(road, d.date))}`} onClick={() => setPick(i)}>
               <span className="cycle-when">{label(d.date, i)}</span>
               <span className="cycle-num">{Number(d.date.slice(8))}</span>
-              <span className="cycle-what">{soreWord(stateOn(d.date), d.role) ?? dayWord(d.role, d.date, rowOn(road, d.date))}</span>
+              <span className="cycle-what">{wordFor(stateOn(d.date), d.role, d.date, rowOn(road, d.date), catchDay(road, d.date))}</span>
             </button>
           ))}
         </div>
@@ -225,11 +218,11 @@ export function PitcherPage({ id }: { id: string }) {
         {coach && <Fold title="Arm strength"><ArmStrengthHistory athleteId={id} /></Fold>}
 
         {coach && !a.staff && (
-          <Fold title="Game readiness" value={r.headline}>
-            <ReadinessBar r={r} team={ready.team} />
-            <p>Built to <strong>{r.built}</strong> of {r.target} pitches{r.assumed ? ' (assumed: two 20-pitch bullpens a week)' : ''}.{r.next ? ` Next outing: ${r.next.pitches} pitches, ${prettyDate(r.next.date)} at the earliest.` : ''}</p>
-            <p><a href={`#/readiness/${encodeURIComponent(id)}`}>Details and add throwing</a></p>
-          </Fold>
+          <Fold title="Where he starts" value={startLabel(a)}><StartPicker a={a} r={road} recent={recent} today={today} /></Fold>
+        )}
+
+        {coach && !a.staff && (
+          <Fold title="Add throwing" value="Catch, a game or a bullpen not charted"><AddThrowing id={id} /></Fold>
         )}
 
         {coach && <Fold title="Login, parent OK and note to him"><PlayerAppPanel athlete={a} /></Fold>}

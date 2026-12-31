@@ -28,7 +28,7 @@ export function nextBullpen(today: string, practice = PRACTICE_DAYS): string {
   return today;
 }
 
-export interface PlanDay { date: string; role: Role; /** From the coach's game readiness plan: what to throw that day. */ throwing?: string }
+export interface PlanDay { date: string; role: Role }
 
 /** How many days the player can look ahead. */
 export const LOOK_AHEAD = 7;
@@ -45,22 +45,6 @@ export function isThrowDay(d: string, practice = PRACTICE_DAYS, dates?: Set<stri
   // Winter break: team practices start again Saturday, January 2, 2027 (RJ, Dec 30).
   if (d >= BREAK_FROM && d < BREAK_TO) return false;
   return practice.includes(weekday(d));
-}
-
-/** The first team throwing day on or after this date. */
-export function snapToThrowDay(d: string, practice = PRACTICE_DAYS, dates?: Set<string> | null): string {
-  for (let i = 0; i < 15; i++) if (isThrowDay(addDays(d, i), practice, dates)) return addDays(d, i);
-  return d;
-}
-
-/** Outing dates moved onto team throwing days, keeping their order and never two on one day. Only ever later, never sooner. */
-export function snapRoad<T extends { date: string }>(road: readonly T[], practice = PRACTICE_DAYS, dates?: Set<string> | null): T[] {
-  let prev = '';
-  return road.map((m) => {
-    const from = prev && m.date <= prev ? addDays(prev, 1) : m.date;
-    prev = snapToThrowDay(from, practice, dates);
-    return { ...m, date: prev };
-  });
 }
 
 export function schedule(today: string, lastBullpen: string | null, practice = PRACTICE_DAYS, days = LOOK_AHEAD, dates?: Set<string> | null): PlanDay[] {
@@ -81,15 +65,10 @@ export function planForRole(feel: Feel, role: Role): Plan {
   return feel === 'good' ? EASY_DAY : PLANS_BY_FEEL[feel].throw;
 }
 
-/** First official practice. Before it, his week comes from the team schedule, not the game readiness plan. */
+/** First official practice. Before it, his week comes from the team schedule, not the coach phone's rest spacing. */
 export const FIRST_PRACTICE = '2027-02-26';
 
-/** A recent game readiness plan he can see (made in the last 3 days, not stopped). */
-export function freshGamePlan<T extends GamePlanDays>(gp: T | null | undefined, today: string): T | null {
-  return gp && gp.state !== 'stopped' && gp.made <= today && gap(gp.made, today) <= 3 ? gp : null;
-}
-
-/** The coach's game readiness plan, as the player's phone receives it. */
+/** Rest between outings once practice starts, worked out on the coach's phone. It picks days only; the counts come from ramp.ts. */
 export interface GamePlanDays {
   made: string;
   state: 'stopped' | 'catch-play' | 'building' | 'holding' | 'full';
@@ -117,13 +96,7 @@ export function daysFromGamePlan(gp: GamePlanDays | null | undefined, today: str
   const out: PlanDay[] = [];
   for (const d of week) {
     if (d.kind === 'stop') return null;
-    const size = gp.road.find((m) => m.date === d.date)?.pitches ?? (gp.next?.date === d.date ? gp.next.pitches : null);
-    const throwing = d.kind === 'outing' ? (size ? `Throw: ${size} pitches, after your check-in.` : 'Throw: your planned bullpen or game.')
-      : d.kind === 'recovery' ? 'Throw: light catch play, 10 to 15 minutes.'
-        : d.kind === 'light' ? 'Throw: light catch play, short distance.'
-          : d.kind === 'catch' ? 'Throw: catch play out to 90 to 120 feet on a line.'
-            : 'No throwing today.';
-    out.push({ date: d.date, role: roles.get(d.date)!, throwing });
+    out.push({ date: d.date, role: roles.get(d.date)! });
     if (d.kind === 'outing') break;
   }
   return out;

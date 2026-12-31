@@ -7,7 +7,6 @@ import { seedFictional } from '../src/lib/seed';
 import { boiseDate } from '../src/lib/bullpen';
 import { blankTest } from '../src/lib/testDay';
 import { LIFTS, estMax, liftView } from '../src/lib/lifts';
-import { snapRoad, snapToThrowDay } from '../src/plan/cycle';
 import { armHealth } from '../src/lib/armHealth';
 import type { CheckIn } from '../src/types';
 
@@ -45,17 +44,6 @@ describe('lift goals', () => {
   });
 });
 
-describe('outings land on team throwing days', () => {
-  it('moves a Tuesday to Wednesday and never puts two outings on one day', () => {
-    expect(snapToThrowDay('2027-01-12')).toBe('2027-01-13');
-    expect(snapToThrowDay('2027-01-10')).toBe('2027-01-13');
-    const road = snapRoad([{ date: '2027-01-14', pitches: 20 }, { date: '2027-01-16', pitches: 25 }]);
-    expect(road.map((m) => m.date)).toEqual(['2027-01-16', '2027-01-20']);
-    const shared = new Set(['2027-01-12', '2027-01-15']);
-    expect(snapToThrowDay('2027-01-11', undefined, shared)).toBe('2027-01-12');
-  });
-});
-
 describe('pitcher page', () => {
   beforeEach(async () => { await clearAll(db); await seedFictional(db); });
   afterEach(() => { cleanup(); window.location.hash = ''; });
@@ -75,12 +63,12 @@ describe('pitcher page', () => {
     expect([...folds].every((d) => !(d as HTMLDetailsElement).open)).toBe(true);
     await db.tests.put({ ...blankTest(first.id, boiseDate(), 6), weightLb: 163 });
     expect(await screen.findByText('Now and goal')).toBeTruthy();
-    expect(screen.getByText('Game readiness')).toBeTruthy();
+    expect(screen.getByText('Where he starts')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy();
     expect(screen.getByText('Arm health')).toBeTruthy();
     expect(screen.getByText('No check-ins')).toBeTruthy();
     expect(screen.queryByText('Expected velocity')).toBeNull();
-    expect(screen.getByText(/assumed: two 20-pitch bullpens a week/)).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Road to the season' }).textContent).not.toMatch(/mph/);
     expect(screen.getByText('Road to the season')).toBeTruthy();
     // Where each item comes from is for coaches only.
     screen.getByRole('button', { name: 'What he sees' }).click();
@@ -100,7 +88,7 @@ describe('pitcher page', () => {
     await waitFor(() => expect(window.location.hash).toBe(`#/athlete/${encodeURIComponent(first.id)}`));
   });
 
-  it('Stats no longer opens with Game readiness; it lives under More', async () => {
+  it('Game readiness is gone; the throwing program lives under More', async () => {
     window.location.hash = '#/progress';
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'Staff stats' })).toBeTruthy();
@@ -108,7 +96,7 @@ describe('pitcher page', () => {
     cleanup();
     window.location.hash = '#/more';
     render(<App />);
-    expect(await screen.findByText('Game readiness')).toBeTruthy();
+    expect(await screen.findByText('Throwing program')).toBeTruthy();
     expect(screen.getByText('Exercise videos')).toBeTruthy();
   });
 });

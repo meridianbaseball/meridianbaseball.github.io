@@ -15,6 +15,7 @@ import { SchedulePlanner } from '../components/SchedulePlanner';
 import { useScheduleStore } from '../lib/scheduleStore';
 import { coachInvite, readInvite } from '../lib/coachInvite';
 import { shownOr } from '../lib/armScale';
+import { STARTS } from '../lib/ramp';
 import { extrasOn } from '../lib/track';
 import { DAILY_GUIDE, DRILL_CUES, DRILL_PRESETS, presetHow } from '../lib/drillPresets';
 
@@ -218,7 +219,6 @@ function PlayerDetail({ p, team, today, onChange }: { p: RemotePlayer; team: Tea
   const care = team.care.filter((c) => c.player_id === p.id);
   const pens = team.pens.filter((x) => x.player_id === p.id).slice(0, 6);
   const drills = team.drills.filter((d) => d.player_id === p.id);
-  const gp = p.game_plan;
   const flags = flagsFor(p, team, today);
   const [photo, setPhoto] = useState<string | null>(null);
   useEffect(() => {
@@ -229,19 +229,11 @@ function PlayerDetail({ p, team, today, onChange }: { p: RemotePlayer; team: Tea
     <>
       {photo && <img className="my-photo staff-photo" src={photo} alt={`${p.first_name} ${p.last_name}`} />}
       {flags.length > 0 && <p>{flags.map((f) => <span key={f.text} className={`flag ${f.kind}`}>{f.text}</span>)}</p>}
+      {p.track?.start && <p><strong>Throwing program:</strong> started {p.track.start.from.slice(5)} from {STARTS.find((x) => x.id === p.track!.start!.level)!.label.toLowerCase()}</p>}
       {extrasOn(p.track) && <p><strong>Velocity extras:</strong> on</p>}
       {p.focus.length > 0 && <p><strong>Focus:</strong> {p.focus.join('; ')}</p>}
       {!p.staff && <section className="panel"><h2>Note to him</h2><CoachNoteBox key={p.id + (p.coach_note_at ?? '')} note={p.coach_note ?? ''} at={p.coach_note_at} onSave={async (t) => { await setCoachNote(sb(), p.id, t); await onChange(); }} /></section>}
       {p.trainer_program.length > 0 && <div className="panel trainer"><h2>Athletic trainer&rsquo;s program</h2>{p.trainer_note && <p>{p.trainer_note}</p>}<ol>{p.trainer_program.map((x, i) => <li key={i}>{x}</li>)}</ol></div>}
-
-      {gp && (
-        <section className="panel">
-          <h2>Next step</h2>
-          <p>Built to <strong>{gp.built}</strong> of {gp.target} pitches. {gp.state === 'stopped' ? 'Stopped until the athletic trainer clears him.' : gp.state === 'holding' ? 'Next outing repeats the last one.' : gp.state === 'catch-play' ? 'Catch play first.' : gp.state === 'full' ? 'Built to full game length.' : 'Building.'}</p>
-          {gp.next && <p>Next outing: {gp.next.pitches} pitches, {gp.next.date} at the earliest.</p>}
-          <p className="hint">Worked out on the pitching coach&rsquo;s phone from charted bullpens, his throwing log and check-ins, as of {gp.made}.</p>
-        </section>
-      )}
 
       <section className="panel">
         <h2>Arm check-ins</h2>

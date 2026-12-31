@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/App';
 import { db } from '../src/db';
@@ -119,28 +119,33 @@ describe('the staff\u2019s offseason starting point', () => {
   });
 });
 
-describe('readiness pages', () => {
+describe('throwing program page', () => {
   beforeEach(async () => { await clearAll(db); await seedFictional(db); });
   afterEach(() => { cleanup(); window.location.hash = ''; });
 
-  it('lists every pitcher with a state and opens one with his week and a way to log an outing', async () => {
-    window.location.hash = '#/readiness';
+  it('lists every pitcher, and one tap starts a late one with catch first, keeping his other settings', async () => {
+    const first = (await db.athletes.filter((a) => !a.staff).toArray())[0];
+    await db.athletes.update(first.id, { track: { main: 'velo', second: null, log: [] } });
+    window.location.hash = '#/program';
     render(<App />);
-    expect(await screen.findByRole('heading', { name: 'Game readiness' })).toBeTruthy();
-    const first = (await db.athletes.toArray())[0];
-    await waitFor(() => expect(screen.getAllByRole('link').some((l) => l.getAttribute('href') === `#/readiness/${encodeURIComponent(first.id)}`)).toBe(true));
-    window.location.hash = `#/readiness/${encodeURIComponent(first.id)}`;
-    expect(await screen.findByRole('heading', { name: 'Road to full length' })).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'Next 7 days' })).toBeNull();
-    expect(screen.getByText('assumed')).toBeTruthy();
-    const today = boiseDate();
-    screen.getByLabelText('Pitches').focus();
+    expect(await screen.findByRole('heading', { name: 'Throwing program' })).toBeTruthy();
+    const row = await waitFor(() => { const x = [...document.querySelectorAll<HTMLElement>('details.prog')].find((d) => d.querySelector(`a[href="#/athlete/${encodeURIComponent(first.id)}"]`)); expect(x).toBeTruthy(); return within(x!); });
+    row.getByRole('button', { name: /Not throwing/ }).click();
+    await waitFor(async () => expect((await db.athletes.get(first.id))!.track).toEqual({ main: 'velo', second: null, log: [], start: { level: 'none', from: boiseDate() } }));
+    expect(await screen.findByText(/catch 3 days, 25 throws out to 60 feet/)).toBeTruthy();
+    screen.getByRole('button', { name: 'Put him on the team schedule' }).click();
+    await waitFor(async () => expect((await db.athletes.get(first.id))!.track!.start).toBeNull());
+  });
+
+  it('his page saves throwing that was not charted', async () => {
+    const first = (await db.athletes.filter((a) => !a.staff).toArray())[0];
+    window.location.hash = `#/athlete/${encodeURIComponent(first.id)}`;
+    render(<App />);
     const { default: userEvent } = await import('@testing-library/user-event');
     const u = userEvent.setup();
-    await u.type(screen.getByLabelText('Pitches'), '22');
-    await u.click(screen.getByRole('button', { name: 'Save outing' }));
-    await waitFor(async () => expect((await db.otherThrows.where('athleteId').equals(first.id).toArray()).some((o) => o.kind === 'outing' && o.count === 22 && o.date === today)).toBe(true));
-    await waitFor(() => expect(screen.getByText(/Built to/).parentElement!.textContent).toContain('22'));
+    await u.type(await screen.findByLabelText('Pitches'), '22');
+    await u.click(within(screen.getByLabelText('Pitches').closest('.row') as HTMLElement).getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect((await db.otherThrows.where('athleteId').equals(first.id).toArray()).some((o) => o.kind === 'outing' && o.count === 22 && o.date === boiseDate())).toBe(true));
   });
 });
 
