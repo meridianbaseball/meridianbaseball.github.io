@@ -213,11 +213,12 @@ function shiftDays(day: string, n: number): string {
 
 export interface SyncResult { checkins: number; bullpens: number; focus: number; plans: number; throws: number; tests: number; profiles: number }
 
-/** What a player sees from one test day: his best results and the ball weight. Never his height or body weight. */
-export interface TestSummary { day: string; ballLb: number | null; jumpIn: number | null; mbThrowSide: number | null; mbGloveSide: number | null; strideMph: number | null }
+/** What a player sees from one test day: his best results and the ball weight. Never his height.
+ * His body weight goes only to his own login, to turn his lift goals into pounds; the app never shows it or sets a goal for it. */
+export interface TestSummary { day: string; ballLb: number | null; jumpIn: number | null; mbThrowSide: number | null; mbGloveSide: number | null; strideMph: number | null; bodyLb?: number | null }
 
 export function testSummary(t: TestDay): TestSummary {
-  return { day: t.date, ballLb: t.ballLb, jumpIn: best(t.jumpIn), mbThrowSide: best(t.mbThrowSide), mbGloveSide: best(t.mbGloveSide), strideMph: best(t.strideMph) };
+  return { day: t.date, ballLb: t.ballLb, jumpIn: best(t.jumpIn), mbThrowSide: best(t.mbThrowSide), mbGloveSide: best(t.mbGloveSide), strideMph: best(t.strideMph), bodyLb: t.weightLb };
 }
 
 /**
@@ -282,13 +283,13 @@ export async function syncPlayers(db: LabDB): Promise<SyncResult> {
     out.bullpens++;
   }
 
-  // Test day bests (no height or body weight). Sent when they change; a test day deleted here comes off his phone.
+  // Test day bests and body weight (never height). Sent when they change; a test day deleted here comes off his phone.
   const tests = await db.tests.filter((t) => byLocal.has(t.athleteId)).toArray();
   const liveTests = new Set<string>();
   for (const t of tests) {
     const p = byLocal.get(t.athleteId)!;
     const sum = testSummary(t);
-    if (sum.jumpIn === null && sum.mbThrowSide === null && sum.mbGloveSide === null && sum.strideMph === null) continue;
+    if (sum.jumpIn === null && sum.mbThrowSide === null && sum.mbGloveSide === null && sum.strideMph === null && !sum.bodyLb) continue;
     const id = `${p.id}:${t.date}`;
     liveTests.add(id);
     const stamp = JSON.stringify(sum);

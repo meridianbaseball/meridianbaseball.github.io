@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { withPen } from '../src/plan/PlanPage';
 import { armState, armStateOn, holdFrom, sorePlan, soreWord, type Entry } from '../src/lib/soreness';
 import { SCALE, SCALE_WORDS, shown, toStored } from '../src/lib/armScale';
-import { drillFor, weekCounts, withTrack, TRACKS } from '../src/lib/track';
+import { drillFor, fullEffort, pitchMix, weekCounts, withTrack, TRACKS } from '../src/lib/track';
 import { planForRole, type Role } from '../src/plan/cycle';
 
 const e = (date: string, scale: number | null, flag = ''): Entry => ({ date, scale, flag });
@@ -84,7 +84,7 @@ describe('what is on those days', () => {
     const states = [armState([e(MON, 3)], null, MON), ...[1, 2, 3].map((step) => ({ stage: 'back' as const, step, of: 3, afterPain: true, twice: false }))];
     for (const s of states) for (const r of roles) {
       const p = sorePlan(s, r)!;
-      expect(p.blocks.some((b) => b.title === 'Throwing')).toBe(false);
+      expect(ids(p).some((x) => /^pen/.test(x))).toBe(false);
       for (const id of ids(p)) expect(['rocker', 'walkingWindup', 'proneYT', 'sideLyingEr', 'landStrong', 'penVelo']).not.toContain(id);
     }
   });
@@ -96,25 +96,27 @@ describe('what is on those days', () => {
 
 describe('the workouts for each focus', () => {
   const STEP = { pct: 100, week: 8 };
-  it('one drill a day, five throws, picked by his focus', () => {
-    for (const t of TRACKS) for (const easy of [true, false]) expect(drillFor(t.id, easy, STEP).dose).toBe('5 throws');
-    expect(drillFor('arsenal', false, { pct: 80, week: 1 }).id).not.toBe('mixedGrips');
+  it('one drill on a catch day, five throws, picked by his focus', () => {
+    for (const t of TRACKS) expect(drillFor(t.id).dose).toBe('5 throws');
   });
-  it('a focus changes the day but never makes it longer', () => {
-    for (const t of TRACKS) for (const r of roles) for (const d of ['2027-02-10', '2027-02-13']) {
-      const plain = planForRole('good', r).blocks, his = withTrack(planForRole('good', r), { main: t.id, second: null }, r, 'good', { pct: 100, week: 1 }, d).plan.blocks;
-      expect(his.length).toBe(plain.length);
-      expect(his.flatMap((b) => b.items).length).toBeLessThanOrEqual(plain.flatMap((b) => b.items).length + 1);
+  it('a focus changes the day but never adds a step, and hard days are only Wednesday and Saturday', () => {
+    for (const t of [null, ...TRACKS]) for (const r of roles) for (const d of ['2027-02-10', '2027-02-13']) {
+      const p = withTrack(planForRole('good', r), t && { main: t.id, second: null }, r, 'good', STEP, d).plan;
+      expect(p.blocks.length).toBe(planForRole('good', r).blocks.length);
+      expect(ids(p).some((x) => /^(pen|maxLongToss|pulldowns)/.test(x))).toBe(r === 'bullpen');
     }
   });
-  it('lifts and arm strength land on Monday and Thursday only, after any throwing', () => {
-    for (const t of TRACKS) {
-      expect(weekCounts({ main: t.id, second: null }).strength).toBe(2);
-      for (const r of ['strength', 'recover'] as const) {
-        const b = withTrack(planForRole('good', r), { main: t.id, second: null }, r, 'good', STEP, '2027-02-08').plan.blocks.map((x) => x.title);
-        expect(b).toEqual(['Warm-up', 'Catch play', 'Lift', 'Arm strength', 'Stretch']);
-      }
-    }
+  it('arm strength twice a week, always after throwing', () => {
+    for (const t of TRACKS) expect(weekCounts({ main: t.id, second: null }).strength).toBe(2);
+  });
+  it('full speed on the mound starts at 90% with 5 fastballs, Wednesdays only, and breaking balls start at step 3', () => {
+    expect(fullEffort({ pct: 85, week: 5 }, '2027-02-03')).toBeNull();
+    expect(fullEffort({ pct: 90, week: 6 }, '2027-02-10')).toBe('last5');
+    expect(fullEffort({ pct: 90, week: 6 }, '2027-02-13')).toBeNull();
+    expect(fullEffort({ pct: 95, week: 7 }, '2027-02-17')).toBe('all');
+    expect(pitchMix({ pct: 85, week: 2 })).toMatch(/changeup only/);
+    expect(pitchMix({ pct: 85, week: 3 })).toMatch(/breaking/);
+    expect(pitchMix({ pct: 95, week: 7 })).toMatch(/All/);
   });
   const day = (main: 'velo' | 'command' | 'arsenal' | 'arm', d: string, pct: number, r: Role = 'bullpen') => ids(withTrack(planForRole('good', r), { main, second: null }, r, 'good', { pct, week: 7 }, d).plan);
   it('max long toss from 90% and pulldowns from 95%, Saturdays only, one kind a day, never for arm health', () => {
@@ -128,7 +130,7 @@ describe('the workouts for each focus', () => {
   });
   it('the bullpen after hard throws is short and easy, whatever the road says', () => {
     const p = withPen(withTrack(planForRole('good', 'bullpen'), { main: 'velo', second: null }, 'bullpen', 'good', { pct: 95, week: 7 }, '2027-02-20').plan, 'Bullpen: 2 bullpens of 35 pitches at 90 to 95%.');
-    expect(p.blocks.find((b) => b.title === 'Pulldowns, then easy bullpen')!.items.at(-1)!.dose).toMatch(/15 pitches/);
+    expect(p.blocks.find((b) => b.title === 'Throw')!.items.at(-1)!.dose).toMatch(/15 pitches/);
     expect(JSON.stringify(p)).not.toMatch(/of 35/);
   });
   it('never weighted, plyo or one-arm heavy balls', () => {

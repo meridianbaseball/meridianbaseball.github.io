@@ -58,10 +58,10 @@ describe('arm plan flow', () => {
     const user = userEvent.setup();
     render(<PlanFlow />);
     await user.click(screen.getByRole('button', { name: /^Good/ }));
-    await user.click(screen.getByRole('button', { name: /^Throwing day/ }));
-    expect(screen.getByText('Warm-up')).toBeTruthy();
-    expect(screen.getByText('Throwing')).toBeTruthy();
-    expect(screen.getByText('Stretch')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /^Hard throwing day/ }));
+    expect(screen.getByText('Warm up')).toBeTruthy();
+    expect(screen.getByText('Throw')).toBeTruthy();
+    expect(screen.getByText('After you throw')).toBeTruthy();
     expect(screen.getByText('Band row, then rotate up')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Start over' }));
     expect(screen.getByText('How does your arm feel today?')).toBeTruthy();
@@ -76,11 +76,11 @@ describe('arm plan flow', () => {
     expect(document.querySelector('.ex-list')).toBeNull();
   });
 
-  it('Sore on a lifting day gives mobility and lower body only', async () => {
+  it('Sore on a catch day gives mobility only', async () => {
     const user = userEvent.setup();
     render(<PlanFlow />);
     await user.click(screen.getByRole('button', { name: /^Sore/ }));
-    await user.click(screen.getByRole('button', { name: /^Lifting day/ }));
+    await user.click(screen.getByRole('button', { name: /^Catch day/ }));
     expect(screen.getByText('Open books')).toBeTruthy();
     expect(screen.queryByText('Band external rotation')).toBeNull();
   });

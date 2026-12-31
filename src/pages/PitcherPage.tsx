@@ -1,4 +1,4 @@
-// One pitcher, at a glance: his week (the same plan his app shows), his strength goals, then his records.
+// One pitcher, at a glance: his week (the same plan his app shows), his lifts, then his records.
 // Editing his details is one tap away. Nothing here is a clearance; pain and holds always come first.
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
@@ -11,7 +11,6 @@ import { ArmStrengthHistory } from './ArmStrength';
 import { ReadinessBar, loadOne, onThrowDays } from './Readiness';
 import { boiseDate, prettyDate } from '../lib/bullpen';
 import { gradeFromGradYear, GRADES } from '../lib/grade';
-import { goalsFor } from '../lib/strengthGoals';
 import { throwDates, turnsFor, useCoachEvents } from '../lib/coachSchedule';
 import { clock } from '../lib/schedule';
 import { shortName } from '../lib/sync';
@@ -21,7 +20,7 @@ import { PlanView, dayPlan, withPen } from '../plan/PlanPage';
 import { armStateOn, coachLine, entriesFrom, feelOf, holdFrom, soreWord } from '../lib/soreness';
 import { shown, shownOr } from '../lib/armScale';
 import { armHealth } from '../lib/armHealth';
-import { best } from '../lib/testDay';
+import { LiftBoard } from '../components/LiftBoard';
 import { ensureCoach, playerAppOn } from '../lib/playerApp';
 import { logs, type ArmCareLog } from '../lib/logs';
 import { addDays } from '../plan/cycle';
@@ -30,11 +29,9 @@ import { armFirstDays, dayWord, gaugesFor, suggestAll, trackLabel } from '../lib
 import { TrackPanel, TrackGuide } from '../components/TrackPanel';
 import { penLine, rampFromRecords, rowOn } from '../lib/ramp';
 import { RampPanel } from '../components/RampPanel';
-import { VideoContext, useVideos } from '../plan/videos';
+import { VideoContext, useVideos, type Videos } from '../plan/videos';
 
 const FASTBALL = /^(FB|Fastball|4-seam|2-seam)$/i;
-/** Pitcher-seasons with every input before Meridian's own formula is fit (strength doc, "Building Meridian's own line"). */
-export const LINE_NEEDS = 40;
 
 /** What he ticked off in the player app, the last 7 days. Empty when the coach login is off or he has no login. */
 function useDoneDays(athleteId: string, today: string): ArmCareLog[] | null {
@@ -67,6 +64,25 @@ function Fold({ title, value, children }: { title: string; value?: string; child
   );
 }
 
+/** His lifts, from the server. He needs a login first, because that is where his sets are saved. */
+function CoachLifts({ athleteId, bodyLb, today, videos }: { athleteId: string; bodyLb: number | null; today: string; videos: Videos }) {
+  const [pid, setPid] = useState<string | null | undefined>(playerAppOn() ? undefined : null);
+  useEffect(() => {
+    if (!playerAppOn()) return;
+    let live = true;
+    ensureCoach().then((sb) => sb.from('players').select('id').eq('local_id', athleteId).maybeSingle()).then(({ data }) => { if (live) setPid((data as { id: string } | null)?.id ?? null); }, () => { if (live) setPid(null); });
+    return () => { live = false; };
+  }, [athleteId]);
+  if (pid === undefined) return <p className="hint">Loading&hellip;</p>;
+  if (pid === null) return <p>Give him a login first. His sets are saved there.</p>;
+  return (
+    <>
+      {!bodyLb && <p><a href={`#/tests?p=${encodeURIComponent(athleteId)}`}>Add his body weight</a></p>}
+      <VideoContext.Provider value={videos}><LiftBoard getClient={ensureCoach} playerId={pid} bodyLb={bodyLb} today={today} /></VideoContext.Provider>
+    </>
+  );
+}
+
 export function PitcherPage({ id }: { id: string }) {
   const today = boiseDate();
   const events = useCoachEvents();
@@ -77,37 +93,30 @@ export function PitcherPage({ id }: { id: string }) {
   const data = useLiveQuery(async () => {
     const a = await db.athletes.get(id);
     if (!a) return null;
-    const [sessions, checkins, concerns, tests, depth, pitches, allTests, allPitches, other] = await Promise.all([
+    const [sessions, checkins, concerns, tests, depth, pitches, other] = await Promise.all([
       db.sessions.where('athleteId').equals(id).toArray(),
       db.checkins.where('athleteId').equals(id).toArray(),
       db.concerns.where('athleteId').equals(id).toArray(),
       db.tests.where('athleteId').equals(id).toArray(),
       db.depth.get('main'),
       db.pitches.where('athleteId').equals(id).toArray(),
-      db.tests.toArray(),
-      db.pitches.filter((x) => typeof x.mph === 'number' && FASTBALL.test(x.pitchType ?? '')).toArray(),
       db.otherThrows.where('athleteId').equals(id).toArray(),
     ]);
     const road = rampFromRecords(today, { sessions, other, checkins, concerns, armFirst: armFirstDays(a.track) });
     const health = armHealth(checkins, concerns, today);
-    const lastTest = (k: 'weightLb' | 'jump' | 'mb') => tests.filter((t) => (k === 'weightLb' ? t.weightLb : best(k === 'jump' ? t.jumpIn : t.mbThrowSide) !== null)).sort((x, y) => y.date.localeCompare(x.date))[0] ?? null;
     const topFb = pitches.filter((x) => typeof x.mph === 'number' && FASTBALL.test(x.pitchType ?? '')).reduce((m, x) => Math.max(m, x.mph as number), 0) || null;
-    const wTest = lastTest('weightLb'); const jTest = lastTest('jump'); const mTest = lastTest('mb');
-    const inputs = { weight: wTest?.weightLb ?? null, jump: jTest ? best(jTest.jumpIn) : null, mb: mTest ? best(mTest.mbThrowSide) : null, mbLb: mTest?.ballLb ?? null, topFb };
-    const withFb = new Set(allPitches.map((x) => x.athleteId));
-    const complete = new Set(allTests.filter((t) => t.weightLb && best(t.jumpIn) !== null && best(t.mbThrowSide) !== null && withFb.has(t.athleteId)).map((t) => t.athleteId)).size;
     const lastBullpen = sessions.map((s) => s.date).filter((d) => d < today).sort().pop() ?? null;
     const todays = checkins.filter((c) => c.date === today && c.timing !== 'after').sort((x, y) => x.at.localeCompare(y.at)).pop() ?? null;
     const hold = concerns.some((c) => c.blocking && !c.resolvedAt);
     const weighed = tests.filter((t) => t.weightLb).sort((x, y) => y.date.localeCompare(x.date))[0] ?? null;
     const arm = checkins.filter((c) => typeof c.armScale === 'number' || c.flag).sort((x, y) => y.at.localeCompare(x.at));
     const ready = await loadOne(a, today, depth);
-    return { a, lastBullpen, todays, hold, entries: entriesFrom(checkins), holdState: holdFrom(concerns), weighed, arm, ready, health, inputs, complete, road, gauges: a.staff ? [] : await gaugesFor(db, id, today), suggestion: a.staff ? undefined : (await suggestAll(db, today)).get(id) };
+    return { a, lastBullpen, todays, hold, entries: entriesFrom(checkins), holdState: holdFrom(concerns), weighed, arm, ready, health, topFb, road, gauges: a.staff ? [] : await gaugesFor(db, id, today), suggestion: a.staff ? undefined : (await suggestAll(db, today)).get(id) };
   }, [id, today]);
 
   if (data === undefined) return <p className="hint">Loading.</p>;
   if (data === null) return <p className="empty">Pitcher not found. <a href="#/roster">Back to roster</a></p>;
-  const { a, lastBullpen, todays, hold, entries, holdState, weighed, arm, ready, health, inputs, complete, road, suggestion, gauges } = data;
+  const { a, lastBullpen, todays, hold, entries, holdState, weighed, arm, ready, health, topFb, road, suggestion, gauges } = data;
   const coach = !playerView;
   const dates = throwDates(events);
   const turns = turnsFor(events, shortName(a));
@@ -144,7 +153,7 @@ export function PitcherPage({ id }: { id: string }) {
 
       {coach && !a.staff && <TrackPanel a={a} s={suggestion} today={today} />}
       {coach && !a.staff && <Gauges list={gauges} />}
-      {!a.staff && <RampPanel r={road} topFb={inputs.topFb} />}
+      {!a.staff && <RampPanel r={road} topFb={topFb} />}
 
       <section aria-label="His week">
         <div className="cycle" role="tablist" aria-label="His week">
@@ -206,43 +215,13 @@ export function PitcherPage({ id }: { id: string }) {
 
         <Fold title="Bullpen history"><BullpenHistory athleteId={id} /></Fold>
 
-        {coach && (
-          <Fold title="Strength goals" value={weighed?.weightLb ? `From ${weighed.weightLb} lb` : 'Needs body weight'}>
-            {weighed?.weightLb ? (
-              <>
-                <table className="table goals">
-                  <thead><tr><th>Level</th><th>Squat</th><th>Trap bar</th><th>Chin-ups</th><th>Push-ups</th></tr></thead>
-                  <tbody>
-                    {goalsFor(weighed.weightLb).map((g) => (
-                      <tr key={g.level.n}><td><strong>{g.level.n} {g.level.name}</strong></td><td>{g.squat}</td><td>{g.trapBar}</td><td>{g.chinUps}</td><td>{g.pushUps}</td></tr>
-                    ))}
-                  </tbody>
-                </table>
-                <p className="hint">His {weighed.weightLb} lb ({prettyDate(weighed.date)}) times each level. Same lifts for everyone; the strength coach places him. Draft, coach only.</p>
-              </>
-            ) : (
-              <p>Shows once Test day has his body weight. <a href={`#/tests?p=${encodeURIComponent(id)}`}>Test day</a></p>
-            )}
-          </Fold>
+        {coach && !a.staff && (
+          <Fold title="Lifts" value={weighed?.weightLb ? 'Now and goal' : 'Needs body weight'}><CoachLifts athleteId={id} bodyLb={weighed?.weightLb ?? null} today={today} videos={videos} /></Fold>
         )}
 
         {coach && <Fold title="Test day"><TestHistory athleteId={id} /></Fold>}
 
         {coach && <Fold title="Arm strength"><ArmStrengthHistory athleteId={id} /></Fold>}
-
-        {coach && !a.staff && (
-          <Fold title="Expected velocity" value={`${complete} of ${LINE_NEEDS} records`}>
-            <p>Not shown yet. Meridian&rsquo;s own formula is fit once about {LINE_NEEDS} pitcher records have all four:</p>
-            <table className="table">
-              <tbody>
-                <tr><td>Body weight</td><td>{inputs.weight ? `${inputs.weight} lb` : 'Not yet'}</td></tr>
-                <tr><td>Broad jump</td><td>{inputs.jump !== null ? `${inputs.jump} in` : 'Not yet'}</td></tr>
-                <tr><td>Med ball, throwing side</td><td>{inputs.mb !== null ? `${inputs.mb} mph${inputs.mbLb ? `, ${inputs.mbLb} lb ball` : ''}` : 'Not yet'}</td></tr>
-                <tr><td>Top fastball, radar</td><td>{inputs.topFb ? `${inputs.topFb} mph` : 'Not yet'}</td></tr>
-              </tbody>
-            </table>
-          </Fold>
-        )}
 
         {coach && !a.staff && (
           <Fold title="Game readiness" value={r.headline}>

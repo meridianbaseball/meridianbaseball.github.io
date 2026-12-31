@@ -14,7 +14,7 @@ import { RAMP_START, penLine, ramp, rowOn, type Ramp } from '../lib/ramp';
 import { RampPanel } from '../components/RampPanel';
 
 const playerClient = () => Promise.resolve(client('player'));
-import { ExerciseItems, StepList } from './StepList';
+import { StepList } from './StepList';
 import { DayTop } from './DayTop';
 import { StartDay } from './StartDay';
 import { dayStreak } from '../lib/streak';
@@ -180,14 +180,14 @@ function PlayerHome({ me, onSignOut, onParentOk, onProfile }: { me: RemotePlayer
   return (
     <>
       <header className="page-head">
-        <h1>{tab === 'today' ? 'Today' : tab === 'schedule' ? 'Schedule' : tab === 'drills' ? 'My drills' : 'My bullpens'}</h1>
+        <h1>{tab === 'today' ? 'Today' : tab === 'schedule' ? 'Schedule' : tab === 'drills' ? 'Progress' : 'My bullpens'}</h1>
         <button className="btn ghost" onClick={onSignOut}>Sign out</button>
       </header>
       {tab === 'today' ? <Today me={me} sched={sched.data} onOpenSchedule={() => setTab('schedule')} onParentOk={onParentOk} onProfile={onProfile} /> : tab === 'schedule' ? <TeamSchedule {...sched} today={boiseDay()} /> : tab === 'drills' ? <MyDrills me={me} /> : <Bullpens me={me} />}
       <nav className="tabs" aria-label="Sections">
         <a href="#today" className={tab === 'today' ? 'on' : ''} aria-current={tab === 'today' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('today'); }}>Today</a>
         <a href="#schedule" className={tab === 'schedule' ? 'on' : ''} aria-current={tab === 'schedule' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('schedule'); }}>Schedule</a>
-        <a href="#drills" className={tab === 'drills' ? 'on' : ''} aria-current={tab === 'drills' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('drills'); }}>Drills</a>
+        <a href="#drills" className={tab === 'drills' ? 'on' : ''} aria-current={tab === 'drills' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('drills'); }}>Progress</a>
         <a href="#bullpens" className={tab === 'bullpens' ? 'on' : ''} aria-current={tab === 'bullpens' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('bullpens'); }}>Bullpens</a>
       </nav>
     </>
@@ -524,7 +524,7 @@ export function PlanFlow({ fixedFeel }: { fixedFeel?: Feel }) {
 
 /** Today's bullpen, written into the Throwing step. */
 export function withPen(plan: Plan, line: string | null): Plan {
-  return line ? { ...plan, blocks: plan.blocks.map((b) => (b.title === 'Throwing' ? { ...b, note: `${line.replace(/^Bullpen: /, '')} If anything starts to hurt, stop and tell your coach.` } : b)) } : plan;
+  return line ? { ...plan, blocks: plan.blocks.map((b) => (b.title === 'Throw' && b.items.some((x) => x.id.startsWith('pen')) && !/^About/.test(b.note ?? '') ? { ...b, note: `${line.replace(/^Bullpen: /, '')} If anything starts to hurt, stop and tell your coach.` } : b)) } : plan;
 }
 
 export function PlanView({ checkedIn, ticks, plan, feel, day, onReset, resetLabel, hideReset, quiet, focus }: { checkedIn?: boolean; ticks?: ReturnType<typeof useTicks>; focus?: FocusToday | null; plan: Plan; feel: Feel; day: DayKind | null; onReset: () => void; resetLabel: string; hideReset?: boolean; quiet?: boolean }) {
@@ -549,12 +549,6 @@ export function PlanView({ checkedIn, ticks, plan, feel, day, onReset, resetLabe
           {ticks && <p className="hint">Tap a number when it’s done. Your coach sees this.</p>}
           {ticks?.error && <p className="error" role="alert">{ticks.error}</p>}
         </section>
-      )}
-      {!!plan.extra?.length && (
-        <details className="panel extra">
-          <summary><strong>Want more?</strong> <span className="hint">Optional</span></summary>
-          <ExerciseItems items={plan.extra} />
-        </details>
       )}
       {PLAN_STATUS === 'draft' && !plan.stop && <p className="hint draft-line">Draft routine, still being reviewed by your coaches.</p>}
       {!hideReset && <button className="btn big" onClick={onReset}>{resetLabel}</button>}

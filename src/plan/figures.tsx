@@ -89,10 +89,13 @@ export const FIGURES: Record<string, Fig> = {
   lowerCore: { label: 'Lower body and core', a: p(side, { Re: [68, 42], Rh: [80, 40], Le: [66, 42], Lh: [78, 40] }), b: p(side, { H: [66, 40], N: [64, 50], Ls: [64, 52], Rs: [64, 52], Pv: [48, 80], Lk: [70, 84], Lf: [62, 107], Rk: [71, 84], Rf: [63, 107], Re: [76, 56], Rh: [90, 54], Le: [75, 56], Lh: [89, 54] }) },
 };
 FIGURES.lifts = { ...FIGURES.lowerCore, label: 'Strength lifts' };
-for (const [id, label] of [['trapBar', 'Trap bar deadlift'], ['squat', 'Squat'], ['splitSquat', 'Split squat']]) FIGURES[id] = { ...FIGURES.lowerCore, label };
+for (const [id, label] of [['trapBar', 'Trap bar deadlift'], ['hexBar', 'Hex bar deadlift'], ['squat', 'Squat'], ['splitSquat', 'Split squat']]) FIGURES[id] = { ...FIGURES.lowerCore, label };
 FIGURES.chinUps = { label: 'Chin-up', props: ['bar'], dur: 2.8,
   a: { H: [60, 30], N: [60, 40], Ls: [52, 42], Rs: [68, 42], Le: [49, 24], Lh: [50, 7], Re: [71, 24], Rh: [70, 7], Pv: [60, 70], Lk: [57, 86], Lf: [57, 102], Rk: [63, 86], Rf: [63, 102] },
   b: { H: [60, 10], N: [60, 20], Ls: [52, 22], Rs: [68, 22], Le: [43, 18], Lh: [50, 7], Re: [77, 18], Rh: [70, 7], Pv: [60, 50], Lk: [57, 66], Lf: [57, 82], Rk: [63, 66], Rf: [63, 82] } };
+FIGURES.bench = { label: 'On your back, lower to the chest and press', props: ['bench', 'dbBoth'],
+  a: { H: [28, 66], N: [40, 68], Ls: [44, 68], Rs: [45, 68], Le: [40, 74], Lh: [46, 60], Re: [41, 74], Rh: [47, 60], Pv: [76, 68], Lk: [94, 76], Lf: [94, 107], Rk: [95, 76], Rf: [95, 107] },
+  b: { H: [28, 66], N: [40, 68], Ls: [44, 68], Rs: [45, 68], Le: [45, 52], Lh: [46, 34], Re: [46, 52], Rh: [47, 34], Pv: [76, 68], Lk: [94, 76], Lf: [94, 107], Rk: [95, 76], Rf: [95, 107] } };
 FIGURES.core = { ...FIGURES.sidePlank, label: 'Side plank' };
 for (const [id, from, label] of [
   ['bodySplitSquat', 'splitSquat', 'Body-weight split squat'], 

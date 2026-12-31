@@ -45,7 +45,7 @@ export function TrackPanel({ a, s, today }: { a: Athlete; s: Suggestion | undefi
 
 const SQUARES: Array<[string, (c: WeekCounts) => number, string]> = [
   ['Velocity', (c) => c.types.velo, 'velo'], ['Skill', (c) => c.types.skill, 'skill'], ['Recovery', (c) => c.types.recovery, 'recovery'], ['Off', (c) => c.types.off, 'off'],
-  ['Warm-up', (c) => c.armCare, 'body'], ['Strength', (c) => c.strength, 'body'],
+  ['Warm-up', (c) => c.armCare, 'body'], ['Arm strength', (c) => c.strength, 'body'],
 ];
 
 /** One focus on one screen: its three steps, its week, and what it rests on. */
@@ -61,7 +61,7 @@ export function TrackGuide({ main, second = null }: { main: TrackId; second?: Tr
           <li key={label} className={i === 4 ? 'gap' : ''}><span>{label}</span><span className="sq-row" aria-hidden="true">{Array.from({ length: 7 }, (_, k) => <i key={k} className={k < n(c) ? `on ${kind}` : ''} />)}</span><strong>{n(c)}<span className="hint"> a week</span></strong></li>
         ))}
       </ul>
-      <p className="hint">A full week with Wednesday and Saturday bullpens. Throwing starts at 4 days and reaches 6 as his ramp climbs.{main !== 'arm' && ` Hard bullpens wait for 100%. ${main === 'velo' ? 'Max long toss starts at 90% and pulldowns at 95%' : 'Max long toss starts at 90%'}, Saturdays only. Once practice starts, games are his velocity days.`}</p>
+      <p className="hint">Catch six days a week, hard throwing on Wednesday and Saturday, Sunday off.{main !== 'arm' && ` Full effort waits for the ramp: ${main === 'velo' ? 'max long toss at 90% and pulldowns at 95%' : 'max long toss at 90%'}, Saturdays only. Once practice starts, games are his hard days.`}</p>
       <WeekDays t={t} />
       <details className="ramp-more">
         <summary>What it rests on</summary>

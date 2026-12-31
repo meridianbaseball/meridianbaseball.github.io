@@ -253,7 +253,7 @@ export interface TestDay {
   athleteId: string;
   date: string; // Boise calendar date
   heightIn: number | null; // measured, shoes off. Coach-only.
-  weightLb: number | null; // measured, same scale, morning. Coach-only, never shown to players.
+  weightLb: number | null; // measured, same scale, morning. Never shown to players as a number; his app uses it for lift goals.
   jumpIn: Array<number | null>; // broad jump, inches to the back heel, up to 3
   ballLb: number | null; // med ball weight used for every throw below
   mbThrowSide: Array<number | null>; // rotational throw, throwing-arm side, mph, up to 3
