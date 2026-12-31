@@ -3,6 +3,7 @@
 // the pitching coach sees his team; a player sees only himself.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { LabDB } from '../db';
+import { saveTrack } from './track';
 import type { Athlete, PitchRecord, PitchSession, TestDay, Track } from '../types';
 import { boiseDate, pool, saveCheckIn } from './bullpen';
 import { best } from './testDay';
@@ -165,6 +166,11 @@ export async function setArmPermission(playerId: string, on: boolean): Promise<v
   must(await sb.from('players').update({ arm_permission: on, ...stamp }).eq('id', playerId));
 }
 
+/** Where he starts, answered from the coach view. The pitching coach's phone picks it up on its next sync. */
+export async function setPlayerTrack(sb: SupabaseClient, playerId: string, track: Track): Promise<void> {
+  must(await sb.from('players').update({ track }).eq('id', playerId));
+}
+
 /** The athletic trainer's exercises for him, one per line. An empty list puts him back on the regular plan. */
 export async function setTrainerProgram(playerId: string, lines: string[], note: string): Promise<void> {
   const sb = await ensureCoach();
@@ -227,7 +233,7 @@ export function testSummary(t: TestDay): TestSummary {
  */
 export async function syncPlayers(db: LabDB): Promise<SyncResult> {
   const sb = await ensureCoach();
-  const players = (must(await sb.from('players').select('id, local_id, focus, active, staff, arm_permission, profile_at')) as Array<Pick<RemotePlayer, 'id' | 'local_id' | 'focus' | 'active' | 'staff' | 'arm_permission' | 'profile_at'>>);
+  const players = (must(await sb.from('players').select('id, local_id, focus, active, staff, arm_permission, profile_at, track')) as Array<Pick<RemotePlayer, 'id' | 'local_id' | 'focus' | 'active' | 'staff' | 'arm_permission' | 'profile_at' | 'track'>>);
   const byId = new Map(players.map((p) => [p.id, p]));
   const byLocal = new Map(players.map((p) => [p.local_id, p]));
   const today = boiseDate();
@@ -325,7 +331,13 @@ export async function syncPlayers(db: LabDB): Promise<SyncResult> {
     if (!!a.staff !== !!p.staff) must(await sb.from('players').update({ staff: !!a.staff }).eq('id', p.id));
     // The parent OK lives on the server; this phone keeps a copy so saving to the server knows whose photo may go.
     if (!!a.parentOk !== !!p.arm_permission) await db.athletes.update(a.id, { parentOk: !!p.arm_permission });
-    // Velocity extras and where he starts in the throwing program, once a coach has set either.
+    // Where he starts in the throwing program, once a coach has set it.
+    // Another coach may have answered from the coach view: the newest answer wins, both ways.
+    if (p.track?.at && p.track.at > (a.track?.at ?? '')) {
+      a.track = p.track;
+      await saveTrack(db, a.id, p.track);
+      sent[`k:${p.id}`] = JSON.stringify(p.track);
+    }
     const track = a.track ? JSON.stringify(a.track) : null;
     if (track && sent[`k:${p.id}`] !== track) {
       must(await sb.from('players').update({ track: a.track }).eq('id', p.id));

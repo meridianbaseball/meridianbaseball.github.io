@@ -8,7 +8,6 @@ import { BullpenHistory } from '../components/BullpenHistory';
 import { PlayerAppPanel } from '../components/PlayerApp';
 import { TestHistory } from './TestDay';
 import { ArmStrengthHistory } from './ArmStrength';
-import { AddThrowing, StartPicker, startLabel } from '../components/StartPicker';
 import { boiseDate, prettyDate } from '../lib/bullpen';
 import { gradeFromGradYear, GRADES } from '../lib/grade';
 import { throwDates, turnsFor, useCoachEvents } from '../lib/coachSchedule';
@@ -26,8 +25,9 @@ import { ensureCoach, playerAppOn } from '../lib/playerApp';
 import { logs, type ArmCareLog } from '../lib/logs';
 import { addDays } from '../plan/cycle';
 import { Gauges } from '../components/Gauges';
-import { extrasOn, gaugesFor } from '../lib/track';
-import { PlanGuide, PlanPanel } from '../components/TrackPanel';
+import { gaugesFor, saveTrack } from '../lib/track';
+import { PlanPanel } from '../components/TrackPanel';
+import { StartPicker } from '../components/StartPicker';
 import { programFor } from '../lib/program';
 import { catchDay, penLine, rowOn } from '../lib/ramp';
 import { RampPanel } from '../components/RampPanel';
@@ -99,19 +99,19 @@ export function PitcherPage({ id }: { id: string }) {
       db.concerns.where('athleteId').equals(id).toArray(),
       db.tests.where('athleteId').equals(id).toArray(),
     ]);
-    const { road, recent } = await programFor(db, a, today);
+    const { road, ask, recent } = await programFor(db, a, today);
     const health = armHealth(checkins, concerns, today);
     const lastBullpen = sessions.map((s) => s.date).filter((d) => d < today).sort().pop() ?? null;
     const todays = checkins.filter((c) => c.date === today && c.timing !== 'after').sort((x, y) => x.at.localeCompare(y.at)).pop() ?? null;
     const hold = concerns.some((c) => c.blocking && !c.resolvedAt);
     const weighed = tests.filter((t) => t.weightLb).sort((x, y) => y.date.localeCompare(x.date))[0] ?? null;
     const arm = checkins.filter((c) => typeof c.armScale === 'number' || c.flag).sort((x, y) => y.at.localeCompare(x.at));
-    return { a, lastBullpen, todays, hold, entries: entriesFrom(checkins), holdState: holdFrom(concerns), weighed, arm, health, road, recent, gauges: a.staff ? [] : await gaugesFor(db, id, today) };
+    return { a, lastBullpen, todays, hold, entries: entriesFrom(checkins), holdState: holdFrom(concerns), weighed, arm, health, road, ask, recent, gauges: a.staff ? [] : await gaugesFor(db, id, today) };
   }, [id, today]);
 
   if (data === undefined) return <p className="hint">Loading.</p>;
   if (data === null) return <p className="empty">Pitcher not found. <a href="#/roster">Back to roster</a></p>;
-  const { a, lastBullpen, todays, hold, entries, holdState, weighed, arm, health, road, recent, gauges } = data;
+  const { a, lastBullpen, todays, hold, entries, holdState, weighed, arm, health, road, ask, recent, gauges } = data;
   const coach = !playerView;
   const dates = throwDates(events);
   const turns = turnsFor(events, shortName(a));
@@ -120,7 +120,7 @@ export function PitcherPage({ id }: { id: string }) {
   const stateOn = (d: string) => armStateOn(entries, holdState, today, d);
   const armNow = stateOn(sel.date);
   const dayFeel: Feel = feelOf(armNow);
-  const { plan, focus } = dayPlan(armNow, a.track, sel.role, rowOn(road, sel.date), sel.date, catchDay(road, sel.date));
+  const { plan, focus } = dayPlan(armNow, sel.role, rowOn(road, sel.date), sel.date, catchDay(road, sel.date));
   const turn = turns.get(sel.date);
   const grade = gradeFromGradYear(a.gradYear);
   const gradeLabel = GRADES.find(([n]) => n === grade)?.[1];
@@ -145,9 +145,11 @@ export function PitcherPage({ id }: { id: string }) {
         <button className={`seg-b ${coach ? '' : 'on'}`} aria-pressed={!coach} onClick={() => setPlayerView(true)}>What he sees</button>
       </div>
 
-      {coach && !a.staff && <PlanPanel a={a} arm={stateOn(today)} today={today} />}
+      {coach && !a.staff && ask && <section className="panel" aria-label="Where he starts"><StartPicker track={a.track} onSave={(t) => void saveTrack(db, a.id, t)} r={road} recent={recent} ask={ask} today={today} /></section>}
+      {coach && !a.staff && <PlanPanel arm={stateOn(today)} />}
       {coach && !a.staff && <Gauges list={gauges} />}
-      {!a.staff && <RampPanel r={road} today={today} />}
+      {!a.staff && !(coach && ask) && <RampPanel r={road} today={today} />}
+      {coach && !a.staff && <p><a href={`#/program?p=${encodeURIComponent(id)}`}>Add throwing he didn&rsquo;t log</a></p>}
 
       <section aria-label="His week">
         <div className="cycle" role="tablist" aria-label="His week">
@@ -165,9 +167,6 @@ export function PitcherPage({ id }: { id: string }) {
       </section>
 
       <div className="folds">
-        {coach && !a.staff && (
-          <Fold title="The regular week" value="Every exercise and where it comes from"><PlanGuide extras={extrasOn(a.track)} /></Fold>
-        )}
         {coach && (
           <Fold title="Arm health" value={health.status === 'unknown' ? 'No check-ins' : ARM_WORD[health.status]}>
             <p><strong>{health.todo}</strong></p>
@@ -213,17 +212,7 @@ export function PitcherPage({ id }: { id: string }) {
           <Fold title="Lifts" value={weighed?.weightLb ? 'Now and goal' : 'Needs body weight'}><CoachLifts athleteId={id} bodyLb={weighed?.weightLb ?? null} today={today} videos={videos} /></Fold>
         )}
 
-        {coach && <Fold title="Test day"><TestHistory athleteId={id} /></Fold>}
-
-        {coach && <Fold title="Arm strength"><ArmStrengthHistory athleteId={id} /></Fold>}
-
-        {coach && !a.staff && (
-          <Fold title="Where he starts" value={startLabel(a)}><StartPicker a={a} r={road} recent={recent} today={today} /></Fold>
-        )}
-
-        {coach && !a.staff && (
-          <Fold title="Add throwing" value="Catch, a game or a bullpen not charted"><AddThrowing id={id} /></Fold>
-        )}
+        {coach && <Fold title="Tests" value="Test day and arm strength"><TestHistory athleteId={id} /><h3>Arm strength</h3><ArmStrengthHistory athleteId={id} /></Fold>}
 
         {coach && <Fold title="Login, parent OK and note to him"><PlayerAppPanel athlete={a} /></Fold>}
       </div>

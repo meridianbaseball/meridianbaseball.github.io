@@ -9,7 +9,7 @@ import { ramp, repeats } from '../src/lib/ramp';
 import { seedFictional } from '../src/lib/seed';
 import { EX } from '../src/plan/plans';
 import { SOURCES, WEEK_SOURCES } from '../src/plan/sources';
-import { WEEK, dayWord, extrasOn, gaugesFor, regularDay, staffTarget, weekCounts } from '../src/lib/track';
+import { WEEK, dayWord, gaugesFor, regularDay, staffTarget, weekCounts } from '../src/lib/track';
 import { planForRole, type Role } from '../src/plan/cycle';
 import type { CheckIn, PitchRecord, PitchSession } from '../src/types';
 
@@ -45,28 +45,22 @@ describe('what a day looks like', () => {
   const roles: Role[] = ['bullpen', 'strength', 'recover', 'prep', 'off'];
   const D = '2027-02-08';
   it('only a good arm gets the regular day; a tired, sore or painful one keeps its own', () => {
-    for (const x of [true, false]) for (const r of roles) for (const feel of ['tired', 'sore', 'pain'] as const) {
-      expect(regularDay(planForRole(feel, r), x, r, feel, { pct: 100, week: 8 }, D)).toEqual({ plan: planForRole(feel, r), focus: null });
+    for (const r of roles) for (const feel of ['tired', 'sore', 'pain'] as const) {
+      expect(regularDay(planForRole(feel, r), r, feel, { pct: 100, week: 8 }, D)).toEqual({ plan: planForRole(feel, r), focus: null });
     }
   });
   it('everyone has the same week: six throwing days, full arm strength twice', () => {
-    for (const x of [true, false]) expect(weekCounts(x)).toEqual({ throwing: 6, armCare: 6, strength: 2 });
+    expect(weekCounts()).toEqual({ throwing: 6, armCare: 6, strength: 2 });
   });
-  it('velocity extras add only pivot pickoffs on easy days and pulldowns on a Saturday', () => {
-    const ids = (x: boolean) => WEEK.map(([d, r]) => regularDay(planForRole('good', r), x, r, 'good', { pct: 95, week: 7 }, d).plan.blocks.flatMap((b) => b.items.map((i) => i.id)));
-    const [on, off] = [ids(true), ids(false)];
-    expect(on.map((d, i) => d.filter((x) => !off[i].includes(x)))).toEqual([['pivotPickoff'], ['pivotPickoff'], [], [], ['pivotPickoff'], ['catchPlay', 'pulldowns'], []]);
-  });
-  it('an old velocity pick keeps the extras; every other old focus is the regular plan', () => {
-    expect((['velo', 'arm', 'command', 'arsenal'] as const).map((main) => extrasOn({ main }))).toEqual([true, false, false, false]);
-    expect(extrasOn(null)).toBe(false);
+  it('a pitcher saved with the old velocity extras gets the same plan as everyone, with no pulldowns or pickoffs', () => {
+    expect(JSON.stringify(WEEK.map(([d, r]) => regularDay(planForRole('good', r), r, 'good', { pct: 95, week: 7 }, d).plan))).not.toMatch(/pulldown|pickoff/i);
   });
   it('every item in the plan has a source, and links are https', () => {
     for (const id of Object.keys(EX)) expect(SOURCES[id], id).toBeTruthy();
     for (const x of [...Object.values(SOURCES), ...WEEK_SOURCES.map(([, y]) => y)]) { expect(x.text.length).toBeGreaterThan(20); if (x.url) expect(x.url).toMatch(/^https:/); if (x.kind === 'study' || x.kind === 'muscle') expect(x.url).toBeTruthy(); }
   });
   it('throws six days a week from the first step', () => {
-    for (const week of [0, 2, 4]) expect(weekCounts(true, { pct: 85, week }).throwing).toBe(6);
+    for (const week of [0, 2, 4]) expect(weekCounts({ pct: 85, week }).throwing).toBe(6);
   });
   it('the strip names the kind of throwing', () => {
     expect(dayWord('bullpen', '2027-01-09', { pct: 80, week: 1 })).toBe('Bullpen');
@@ -81,24 +75,23 @@ describe('screens', () => {
   beforeEach(async () => { await clearAll(db); await seedFictional(db); saveStandards({ varsity: 76, starter: null }); });
   afterEach(() => { cleanup(); window.location.hash = ''; saveStandards({ varsity: null, starter: null }); });
 
-  it('his page names the plan he is on, and one switch turns on velocity extras', async () => {
+  it('his page names the sore arm plan only when he is on it, and has no switches', async () => {
     const today = boiseDate();
     const a = (await db.athletes.toArray())[0];
     window.location.hash = `#/athlete/${encodeURIComponent(a.id)}`;
     render(<App />);
-    const panel = within(await screen.findByRole('region', { name: 'His plan' }));
-    expect(panel.getByText('Regular plan')).toBeTruthy();
-    panel.getByRole('switch', { name: 'Velocity extras' }).click();
-    await waitFor(async () => expect((await db.athletes.get(a.id))?.track).toMatchObject({ main: 'velo' }));
+    await screen.findByRole('tablist', { name: 'His week' });
+    expect(screen.queryByRole('region', { name: 'His plan' })).toBeNull();
+    expect(screen.queryByRole('switch')).toBeNull();
     await db.checkins.bulkAdd([{ ...ck(today, 3), athleteId: a.id }]);
-    expect(await panel.findByText('Sore arm plan')).toBeTruthy();
+    expect(await screen.findByText('Sore arm plan')).toBeTruthy();
     await db.checkins.bulkAdd([ck(today, null, 'pain')].map((c) => ({ ...c, at: `${today}T16:00:00Z`, athleteId: a.id })));
-    expect(await panel.findByText(/Pain today/)).toBeTruthy();
+    expect(await screen.findByText(/Pain today/)).toBeTruthy();
     cleanup();
     window.location.hash = '#/focus';
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'The plan' })).toBeTruthy();
-    expect(await screen.findByText(/^On for/)).toBeTruthy();
+    expect(screen.queryByText('Velocity extras')).toBeNull();
     const g = await gaugesFor(db, a.id, today);
     expect(g.map((x) => [x.id, x.value, x.note])).toEqual([['velo', null, 'No radar yet'], ['command', null, 'No called pitches yet'], ['arm', null, 'Pain or restriction'], ['weight', null, 'Needs Test day']]);
   });

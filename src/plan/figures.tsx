@@ -110,7 +110,7 @@ FIGURES.core = { ...FIGURES.sidePlank, label: 'Side plank' };
 for (const [id, from, label] of [
   ['bodySplitSquat', 'splitSquat', 'Body-weight split squat'], 
   ['oneEye', 'easyCatch', 'One eye closed, easy throw'], ['mixedGrips', 'easyCatch', 'A new pitch every throw'], ['landStrong', 'walkingWindup', 'Land on a firm front leg'],
-  ['maxLongToss', 'walkingWindup', 'Crow hop and throw it far'], ['pulldowns', 'walkingWindup', 'Run into it and throw on a line'], ['pen', 'catchPlay', 'Bullpen'], ['penArm', 'catchPlay', 'Bullpen'],
+  ['maxLongToss', 'walkingWindup', 'Crow hop and throw it far'], ['pen', 'catchPlay', 'Bullpen'], ['penArm', 'catchPlay', 'Bullpen'],
 ]) FIGURES[id] = { ...FIGURES[from], label };
 Object.assign(FIGURES, {
   singleLegRdl: { label: 'Stand on one leg, push the hips back, stand tall', props: ['dbR'], a: side, b: p(side, { H: [88, 50], N: [78, 53], Ls: [77, 54], Rs: [77, 54], Le: [77, 70], Lh: [76, 84], Re: [78, 70], Rh: [78, 86], Pv: [52, 60], Lk: [60, 84], Lf: [60, 107], Rk: [32, 62], Rf: [12, 64] }) },

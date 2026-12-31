@@ -18,7 +18,7 @@ export const FEELS: Array<{ id: Feel; label: string; hint: string }> = [
 ];
 
 export const DAYS: Array<{ id: DayKind; label: string; hint: string }> = [
-  { id: 'throw', label: 'Hard throwing day', hint: 'Bullpen, long toss or pulldowns' },
+  { id: 'throw', label: 'Hard throwing day', hint: 'Bullpen or long toss' },
   { id: 'lift', label: 'Catch day', hint: 'Easy catch, then arm strength' },
   { id: 'off', label: 'Off day', hint: 'No throwing' },
 ];
@@ -74,7 +74,6 @@ export const EX: Record<string, Exercise> = {
   easyCatch: { id: 'easyCatch', dose: '20 to 25 throws', name: 'Easy catch play', why: 'Builds your arm a little every day and gives you time to work on control.', how: 'Easy effort the whole time. Only as far as you can throw without strain.' },
   // Full-effort throwing on a velocity day (RJ, Dec 30). Regular baseball only, one kind a day, and the bullpen after it is short and easy.
   maxLongToss: { id: 'maxLongToss', dose: '8 to 10 throws at your farthest', name: 'Long toss, as far as you can', why: 'Practices throwing with everything you have, without a mound.', how: 'Loosen up on an easy arc and move back until you reach your farthest. Throw 8 to 10 there with a crow hop, resting between throws. Then work back in on a line for 5 or 6 throws, the last few with your changeup grip. Regular baseball. Stop if it gets sore.' },
-  pulldowns: { id: 'pulldowns', dose: '6 throws, a minute between', name: 'Pulldowns', why: 'Practices moving and throwing as fast as you can.', how: 'After your full warm-up and catch play. Shuffle or crow hop into it and throw on a line into a net as hard as you can. Regular baseball, radar on, write down your best. Stop if it gets sore or your speed drops.' },
   // The lifts he tracks. Goals are in src/lib/lifts.ts.
   squat: { id: 'squat', dose: 'Heaviest clean set of 3 to 5', name: 'Squat', why: 'Leg strength. Your legs start every pitch.', how: 'Brace, sit down between your heels until your thighs are level, then stand tall. Use a rack and a spotter. New to it? Learn it with your strength coach first.' },
   hexBar: { id: 'hexBar', dose: 'Heaviest clean set of 3 to 5', name: 'Hex bar deadlift', why: 'Hip and back strength, for pushing off the mound.', how: 'Stand in the middle of the bar, chest up, back flat. Push the floor away and stand tall. Set it down under control.' },

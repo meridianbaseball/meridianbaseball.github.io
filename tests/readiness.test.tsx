@@ -1,3 +1,4 @@
+import { askStart } from '../src/lib/program';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/App';
@@ -123,28 +124,51 @@ describe('throwing program page', () => {
   beforeEach(async () => { await clearAll(db); await seedFictional(db); });
   afterEach(() => { cleanup(); window.location.hash = ''; });
 
+  it('asks once when he is new, not when he has bullpens, and again after more than 2 weeks with nothing recorded', () => {
+    const T = '2027-01-20';
+    expect(askStart(null, [], 0, T, false)).toEqual({ why: 'new' });
+    expect(askStart(null, ['2027-01-19'], 0, T, false)).toEqual({ why: 'new' });
+    expect(askStart(null, ['2027-01-06'], 1, T, false)).toBeNull();
+    expect(askStart(null, ['2027-01-05'], 1, T, false)).toEqual({ why: 'gap', since: '2027-01-05' });
+    const t = { main: 'command' as const, second: null, log: [] };
+    expect(askStart({ ...t, okOn: '2027-01-10' }, ['2026-12-10'], 3, T, false)).toBeNull();
+    expect(askStart({ ...t, start: { level: 'some', from: '2027-01-12' } }, [], 0, T, false)).toBeNull();
+    expect(askStart(null, [], 0, T, true)).toBeNull();
+  });
+
   it('lists every pitcher, and one tap starts a late one with catch first, keeping his other settings', async () => {
     const first = (await db.athletes.filter((a) => !a.staff).toArray())[0];
     await db.athletes.update(first.id, { track: { main: 'velo', second: null, log: [] } });
+    for (const t of [db.pitches, db.sessions, db.otherThrows]) await t.clear();
     window.location.hash = '#/program';
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'Throwing program' })).toBeTruthy();
     const row = await waitFor(() => { const x = [...document.querySelectorAll<HTMLElement>('details.prog')].find((d) => d.querySelector(`a[href="#/athlete/${encodeURIComponent(first.id)}"]`)); expect(x).toBeTruthy(); return within(x!); });
-    row.getByRole('button', { name: /Not throwing/ }).click();
-    await waitFor(async () => expect((await db.athletes.get(first.id))!.track).toEqual({ main: 'velo', second: null, log: [], start: { level: 'none', from: boiseDate() } }));
+    row.getByRole('button', { name: /barely thrown for a month/ }).click();
+    await waitFor(async () => expect((await db.athletes.get(first.id))!.track).toMatchObject({ main: 'velo', second: null, log: [], start: { level: 'none', from: boiseDate() }, okOn: boiseDate() }));
     expect(await screen.findByText(/catch 3 days, 25 throws out to 60 feet/)).toBeTruthy();
-    screen.getByRole('button', { name: 'Put him on the team schedule' }).click();
+    // Answered once, so it stops asking; the others still do.
+    expect(row.queryByText('Where does he start?')).toBeNull();
+    expect(screen.getAllByText('Where does he start?').length).toBeGreaterThan(0);
+    // Bullpens ask one more thing before anything is saved.
+    row.getByRole('button', { name: /thrown bullpens off a mound/ }).click();
+    const more = within(await screen.findByRole('group', { name: 'Most pitches in one bullpen' }));
+    expect((await db.athletes.get(first.id))!.track!.start!.level).toBe('none');
+    more.getByRole('button', { name: 'About 25' }).click();
+    await waitFor(async () => expect((await db.athletes.get(first.id))!.track!.start).toEqual({ level: 'pens', from: boiseDate(), pitches: 25 }));
+    row.getByRole('button', { name: 'Put him on the team schedule instead' }).click();
     await waitFor(async () => expect((await db.athletes.get(first.id))!.track!.start).toBeNull());
   });
 
-  it('his page saves throwing that was not charted', async () => {
+  it('his page links to the program, which opens him and saves throwing that was not charted', async () => {
     const first = (await db.athletes.filter((a) => !a.staff).toArray())[0];
-    window.location.hash = `#/athlete/${encodeURIComponent(first.id)}`;
+    window.location.hash = `#/program?p=${encodeURIComponent(first.id)}`;
     render(<App />);
     const { default: userEvent } = await import('@testing-library/user-event');
     const u = userEvent.setup();
-    await u.type(await screen.findByLabelText('Pitches'), '22');
-    await u.click(within(screen.getByLabelText('Pitches').closest('.row') as HTMLElement).getByRole('button', { name: 'Save' }));
+    const row = within(await waitFor(() => { const x = document.querySelector<HTMLElement>('details.prog[open]'); expect(x).toBeTruthy(); return x!; }));
+    await u.type(row.getByLabelText('Pitches'), '22');
+    await u.click(row.getByRole('button', { name: 'Save' }));
     await waitFor(async () => expect((await db.otherThrows.where('athleteId').equals(first.id).toArray()).some((o) => o.kind === 'outing' && o.count === 22 && o.date === boiseDate())).toBe(true));
   });
 });

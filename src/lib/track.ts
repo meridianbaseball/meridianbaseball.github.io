@@ -1,9 +1,9 @@
-// The regular plan, the same for every pitcher (RJ, Dec 31), and one coach switch: velocity extras.
+// The regular plan, the same for every pitcher (RJ, Dec 31: no focuses, no velocity extras, no pulldowns).
 // A sore arm changes the plan on its own, from his check-in number (soreness.ts). No AI and no score.
 // He plays catch six days a week (RJ, Dec 30), easy on four of them, and full effort waits for the road. Everyone gets max long
-// toss on the two Saturdays before practice starts. Pulldowns are RJ's pick; weighted balls are not here.
+// toss on the two Saturdays before practice starts. Weighted balls are not here.
 import type { LabDB } from '../db';
-import type { Athlete, CheckIn, Start, Track } from '../types';
+import type { CheckIn, Start, Track } from '../types';
 import { AFTER_LIGHT, AFTER_STRONG, CHANGEUP_FINISH, EASY_DAY, EX, hasArmStrength, type Block, type Exercise, type Feel, type Plan } from '../plan/plans';
 import { FIRST_PRACTICE, ROLE_SHORT, planForRole, type Role } from '../plan/cycle';
 import type { CatchDay } from './ramp';
@@ -25,21 +25,13 @@ export function staffTarget(all: Iterable<PitcherProgress>): number | null {
   return Math.round((v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2) * 10) / 10;
 }
 
-// ---------------------------------------------------------------------------
-// Velocity extras
-
-/** Saved as the old velocity focus, so a pick made before Dec 31 carries over. The other old focuses now mean the regular plan. */
-export const extrasOn = (t: Pick<Track, 'main'> | null | undefined): boolean => t?.main === 'velo';
-export async function setExtras(db: LabDB, a: Pick<Athlete, 'id' | 'track'>, on: boolean, today: string): Promise<void> {
-  const main = on ? 'velo' as const : 'command' as const;
-  const log = (a.track?.log ?? []).filter((x) => x.from !== today);
-  if (log.at(-1)?.main !== main) log.push({ main, from: today });
-  await db.athletes.update(a.id, { track: { ...a.track, main, second: null, log }, updatedAt: new Date().toISOString() });
+const NO_TRACK: Track = { main: 'command', second: null, log: [] };
+/** His record after a coach answers. A null start is the team schedule; leaving it out means nothing changed and he carries on. */
+export function answered(track: Track | null | undefined, today: string, start: Start | null | undefined = track?.start): Track {
+  return { ...NO_TRACK, ...track, ...(start !== undefined ? { start } : {}), okOn: today, at: new Date().toISOString() };
 }
-
-/** Where he starts in the throwing program. Null puts him back on the team schedule. */
-export async function setStart(db: LabDB, a: Pick<Athlete, 'id' | 'track'>, start: Start | null): Promise<void> {
-  await db.athletes.update(a.id, { track: { main: 'command', second: null, log: [], ...a.track, start }, updatedAt: new Date().toISOString() });
+export async function saveTrack(db: LabDB, id: string, track: Track): Promise<void> {
+  await db.athletes.update(id, { track, updatedAt: new Date().toISOString() });
 }
 
 // ---------------------------------------------------------------------------
@@ -63,17 +55,15 @@ export function pitchMix(step: Step | null): string {
 
 const weekday = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay();
 
-/** Full-effort work on a Saturday: long toss from 90%, and pulldowns from 95% with velocity extras on.
- * One kind a day, in place of a hard bullpen, never added to it. Once official practice starts, games are the hard
- * days and neither shows up. */
-export function intentWork(extras: boolean, role: Role, date: string, step: Step | null): 'longToss' | 'pulldowns' | null {
-  if (role !== 'bullpen' || !step || step.pct < 90 || weekday(date) < 4 || date >= FIRST_PRACTICE) return null;
-  return extras && step.pct >= 95 ? 'pulldowns' : 'longToss';
+/** Full-effort work on a Saturday: long toss from 90%, in place of a hard bullpen, never added to it.
+ * Once official practice starts, games are the hard days and it stops. */
+export function longTossDay(role: Role, date: string, step: Step | null): boolean {
+  return role === 'bullpen' && !!step && step.pct >= 90 && weekday(date) >= 4 && date < FIRST_PRACTICE;
 }
-/** One word for the week strip. Hard = full effort that day: long toss, pulldowns or the whole bullpen. */
+/** One word for the week strip. Hard = full effort that day: long toss or the whole bullpen. */
 export function dayWord(role: Role, date: string, step: Step | null): string {
   if (role !== 'bullpen') return ROLE_SHORT[role];
-  return intentWork(false, role, date, step) || fullEffort(step, date) === 'all' ? 'Hard' : ROLE_SHORT.bullpen;
+  return longTossDay(role, date, step) || fullEffort(step, date) === 'all' ? 'Hard' : ROLE_SHORT.bullpen;
 }
 // ---------------------------------------------------------------------------
 // The exercises. Counts are Claude's draft for the strength coach, the athletic trainer and RJ.
@@ -86,9 +76,8 @@ export function catchFor(role: Role, step: Step | null): Exercise {
 }
 
 /** Catch before the bullpen builds to that day's bullpen effort, from the road. */
-function catchBefore(step: Step | null, pulldowns = false): Exercise {
-  const to = pulldowns ? 'Build up until you are ready to throw hard.'
-    : step && step.pct > 90 ? 'Build up to about 90%, so you are ready for a full-effort bullpen.' : step ? `Build up to about ${step.pct}%, same as your bullpen.` : 'Build up to the same effort as your bullpen.';
+function catchBefore(step: Step | null): Exercise {
+  const to = step && step.pct > 90 ? 'Build up to about 90%, so you are ready for a full-effort bullpen.' : step ? `Build up to about ${step.pct}%, same as your bullpen.` : 'Build up to the same effort as your bullpen.';
   return { ...EX.catchPlay, how: `Start easy and move back as your arm gets loose. ${to} ${CHANGEUP_FINISH}` };
 }
 /** The bullpen the road already gives him: which pitches and how hard, nothing else. */
@@ -101,19 +90,17 @@ function penFor(step: Step | null, date: string): Exercise {
 export interface FocusToday { label: string; line: string }
 
 /** The regular day, from his step on the road. Only a good arm gets it; pain and soreness always come first. */
-export function regularDay(plan: Plan, extras: boolean, role: Role, feel: Feel, step: Step | null, date: string): { plan: Plan; focus: FocusToday | null } {
+export function regularDay(plan: Plan, role: Role, feel: Feel, step: Step | null, date: string): { plan: Plan; focus: FocusToday | null } {
   if (plan.stop || feel !== 'good' || role === 'off') return { plan, focus: null };
-  const hard = intentWork(extras, role, date, step);
+  const far = longTossDay(role, date, step);
   const throwing = (b: Block): Block => {
-    if (role !== 'bullpen') return { ...b, items: extras && role !== 'recover' ? [catchFor(role, step), EX.pivotPickoff] : [catchFor(role, step)] };
-    if (!hard) return { ...b, items: [catchBefore(step), penFor(step, date)] };
+    if (role !== 'bullpen') return { ...b, items: [catchFor(role, step)] };
+    if (!far) return { ...b, items: [catchBefore(step), penFor(step, date)] };
     const easyPen = { ...EX.penArm, how: `${pitchMix(step)} ${EX.penArm.how}`, dose: '15 pitches, about 80%' };
-    return hard === 'longToss'
-      ? { title: b.title, note: 'About 30 minutes. Long toss, then a short, easy bullpen.', items: [EX.maxLongToss, easyPen] }
-      : { title: b.title, note: 'About 30 minutes. Pulldowns, then a short, easy bullpen.', items: [catchBefore(step, true), EX.pulldowns, easyPen] };
+    return { title: b.title, note: 'About 30 minutes. Long toss, then a short, easy bullpen.', items: [EX.maxLongToss, easyPen] };
   };
   const blocks = plan.blocks.map((b) => (b.title === 'Throw' ? throwing(b) : b));
-  return { plan: { ...plan, blocks }, focus: hard ? { label: 'Hard throwing day', line: HARD_LINE[hard] } : null };
+  return { plan: { ...plan, blocks }, focus: far ? { label: 'Hard throwing day', line: 'Throw it far, then keep your bullpen easy.' } : null };
 }
 /** A day before he is on the mound: catch only, building distance, with days off from throwing in between. Arm work stays. */
 export function catchPlan(role: Role, c: CatchDay): Plan {
@@ -125,16 +112,15 @@ export function catchPlan(role: Role, c: CatchDay): Plan {
   const item = { ...EX.easyCatch, dose: `${c.throws} throws, out to ${c.feet} feet`, how: `Easy effort. Start close and move back as you get loose. ${CHANGEUP_FINISH}` };
   return { ...base, headline: role === 'bullpen' ? EASY_DAY.headline : base.headline, blocks: base.blocks.map((b) => (b.title === 'Throw' ? { ...b, items: [item] } : b)) };
 }
-const HARD_LINE = { longToss: 'Throw it far, then keep your bullpen easy.', pulldowns: 'Six pulldowns as hard as you can, then keep your bullpen easy.' };
 
 /** A full week, counted from the plans themselves: Wednesday and Saturday bullpens, Sunday off. */
 export interface WeekCounts { throwing: number; armCare: number; strength: number }
 export const WEEK: Array<[string, Role]> = [['2027-02-08', 'strength'], ['2027-02-09', 'prep'], ['2027-02-10', 'bullpen'], ['2027-02-11', 'recover'], ['2027-02-12', 'prep'], ['2027-02-13', 'bullpen'], ['2027-02-14', 'off']];
-export function weekCounts(extras: boolean, step: Step = { pct: 100, week: 8 }): WeekCounts {
+export function weekCounts(step: Step = { pct: 100, week: 8 }): WeekCounts {
   const out: WeekCounts = { throwing: 0, armCare: 0, strength: 0 };
   for (const [d, role] of WEEK) {
     if (role === 'off') continue;
-    const { blocks } = regularDay(planForRole('good', role), extras, role, 'good', step, d).plan;
+    const { blocks } = regularDay(planForRole('good', role), role, 'good', step, d).plan;
     if (blocks.some((b) => b.title === 'Throw')) out.throwing++;
     if (blocks.some((b) => b.items.some((x) => x.band))) out.armCare++;
     if (blocks.some(hasArmStrength)) out.strength++;
@@ -204,4 +190,3 @@ export const WEEK_LINE: Array<[string, string]> = [
   ['Sunday', 'Off.'],
 ];
 
-export const EXTRAS_LINE = 'Adds 5 pivot pickoffs inside catch on easy days, and swaps long toss for six pulldowns on Saturday, February 20. Nothing else changes.';

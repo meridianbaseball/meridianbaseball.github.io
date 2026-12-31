@@ -1,8 +1,6 @@
 // Two plans (RJ, Dec 31): the regular plan for everyone, and the sore arm plan his check-in number switches on.
 import { useState } from 'react';
-import { db } from '../db';
-import type { Athlete } from '../types';
-import { EXTRAS_LINE, WEEK, WEEK_LINE, extrasOn, regularDay, setExtras } from '../lib/track';
+import { WEEK, WEEK_LINE, regularDay } from '../lib/track';
 import { planForRole } from '../plan/cycle';
 import { KIND, ShowSources, SourceNote, WEEK_SOURCES } from '../plan/sources';
 import { StepList } from '../plan/StepList';
@@ -16,28 +14,24 @@ const SORE_LINE: Record<Exclude<ArmState['stage'], 'full'>, string> = {
   around: 'No throwing until the athletic trainer clears him and a coach records it.',
 };
 
-/** Which of the two plans he is on today, and the one switch a coach has. */
-export function PlanPanel({ a, arm, today }: { a: Athlete; arm: ArmState; today: string }) {
-  const on = extrasOn(a.track);
+/** Only when he is on the sore arm plan. On the regular plan there is nothing to say. */
+export function PlanPanel({ arm }: { arm: ArmState }) {
+  if (arm.stage === 'full') return null;
   return (
     <section className="panel track" aria-label="His plan">
-      <span className="track-kicker">His plan</span><span className="ramp-head">{arm.stage === 'full' ? 'Regular plan' : 'Sore arm plan'}</span>
-      <p className="ramp-line">{arm.stage === 'full' ? 'The same as everyone. It changes on its own if he checks in at 3 or higher.' : SORE_LINE[arm.stage]}</p>
-      <div className="extras">
-        <div><strong>Velocity extras</strong><p className="hint">{EXTRAS_LINE}</p></div>
-        <button type="button" role="switch" aria-checked={on} aria-label="Velocity extras" className={`hurt switch ${on ? 'on' : ''}`} onClick={() => void setExtras(db, a, !on, today)}><i aria-hidden="true" /></button>
-      </div>
+      <span className="track-kicker">His plan</span><span className="ramp-head">Sore arm plan</span>
+      <p className="ramp-line">{SORE_LINE[arm.stage]}</p>
     </section>
   );
 }
 
 /** The regular week on one screen, and where it all comes from. */
-export function PlanGuide({ extras = false }: { extras?: boolean }) {
+export function PlanGuide() {
   return (
     <ShowSources.Provider value>
       <div className="guide">
         <dl className="week-line">{WEEK_LINE.map(([d, x]) => <div key={d}><dt>{d}</dt><dd>{x}</dd></div>)}</dl>
-        <WeekDays extras={extras} />
+        <WeekDays />
         <details className="ramp-more">
           <summary>Where the week comes from</summary>
           <dl className="week-line">{WEEK_SOURCES.map(([d, x]) => <div key={d}><dt>{d}<span className={`src-tag k-${x.kind}`}>{KIND[x.kind].label}</span></dt><dd><SourceNote s={x} /></dd></div>)}</dl>
@@ -50,10 +44,10 @@ export function PlanGuide({ extras = false }: { extras?: boolean }) {
 }
 
 /** Every exercise in the week, a day at a time, exactly as the app shows it at 100%. */
-function WeekDays({ extras }: { extras: boolean }) {
+function WeekDays() {
   const [i, setI] = useState(2);
   const [date, role] = WEEK[i];
-  const { plan, focus } = regularDay(planForRole('good', role), extras, role, 'good', { pct: 100, week: 8 }, date);
+  const { plan, focus } = regularDay(planForRole('good', role), role, 'good', { pct: 100, week: 8 }, date);
   const name = (d: string, o: 'short' | 'long') => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: o, timeZone: 'UTC' });
   return (
     <div className="week-days">

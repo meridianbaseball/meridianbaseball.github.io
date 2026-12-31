@@ -1,7 +1,7 @@
 // Coach view: every coach signs in with his own login and sees the whole team's player logs, arm check-ins,
 // bullpens and drills from the server. The pitching coach's phone stays the place for charting and the roster.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { callAccounts, client, must, parentOkLine, setCoachNote, usernameToEmail, type BullpenSummary, type RemoteCheckin, type RemotePlayer } from '../lib/playerApp';
+import { callAccounts, client, must, parentOkLine, setCoachNote, setPlayerTrack, usernameToEmail, type BullpenSummary, type RemoteCheckin, type RemotePlayer } from '../lib/playerApp';
 import { drillProgress, logs, shift, throwLabel, throwingDays, type ArmCareLog, type Drill, type DrillLog, type ThrowLog } from '../lib/logs';
 import { DrillCard } from '../plan/PlayerLogs';
 import { boiseDay } from '../plan/PlanPage';
@@ -15,8 +15,9 @@ import { SchedulePlanner } from '../components/SchedulePlanner';
 import { useScheduleStore } from '../lib/scheduleStore';
 import { coachInvite, readInvite } from '../lib/coachInvite';
 import { shownOr } from '../lib/armScale';
-import { STARTS } from '../lib/ramp';
-import { extrasOn } from '../lib/track';
+import { StartBox } from '../components/StartPicker';
+import { thisWeek } from '../components/RampPanel';
+import { programFromServer } from '../lib/program';
 import { DAILY_GUIDE, DRILL_CUES, DRILL_PRESETS, presetHow } from '../lib/drillPresets';
 
 const sb = () => client('staff');
@@ -92,7 +93,7 @@ function CoachSignIn({ onDone }: { onDone: () => Promise<void> }) {
 }
 
 async function loadTeam(today: string): Promise<Team> {
-  const players = (must(await sb().from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_name, parent_ok_at, parent_ok_by, profile_at, coach_note, coach_note_at, focus, track, trainer_program, trainer_note, game_plan, staff, active').eq('active', true).order('first_name')) as RemotePlayer[])
+  const players = (must(await sb().from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_name, parent_ok_at, parent_ok_by, profile_at, coach_note, coach_note_at, focus, track, arm_hold, trainer_program, trainer_note, game_plan, staff, active').eq('active', true).order('first_name')) as RemotePlayer[])
     .map((p) => ({ ...p, focus: p.focus ?? [], trainer_program: p.trainer_program ?? [], trainer_note: p.trainer_note ?? '' }));
   const ids = players.map((p) => p.id);
   const from = shift(today, -42);
@@ -106,6 +107,8 @@ async function loadTeam(today: string): Promise<Team> {
   ]);
   return { players, checkins, throws, care, pens, drills, drillLogs };
 }
+
+const placeIn = (p: RemotePlayer, t: Team, today: string) => programFromServer(p, { pens: t.pens.filter((x) => x.player_id === p.id), throws: t.throws.filter((x) => x.player_id === p.id), checkins: t.checkins.filter((x) => x.player_id === p.id) }, today);
 
 /** Plain rules, no score: what a coach should look at first. */
 export function flagsFor(p: RemotePlayer, t: Pick<Team, 'checkins'>, today: string): Array<{ kind: 'stop' | 'watch'; text: string }> {
@@ -169,7 +172,7 @@ function CoachHome({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
 
 function TeamTable({ team, today, onOpen }: { team: Team; today: string; onOpen: (id: string) => void }) {
   const rows = useMemo(() => team.players.filter((p) => !p.staff).map((p) => {
-    const flags = flagsFor(p, team, today);
+    const flags = [...flagsFor(p, team, today), ...(placeIn(p, team, today).ask ? [{ kind: 'watch' as const, text: 'Where does he start?' }] : [])];
     const last = team.checkins.filter((c) => c.player_id === p.id).at(-1);
     const t = team.throws.filter((x) => x.player_id === p.id);
     const care = team.care.filter((c) => c.player_id === p.id && c.day >= shift(today, -6) && c.done !== 'none');
@@ -220,6 +223,8 @@ function PlayerDetail({ p, team, today, onChange }: { p: RemotePlayer; team: Tea
   const pens = team.pens.filter((x) => x.player_id === p.id).slice(0, 6);
   const drills = team.drills.filter((d) => d.player_id === p.id);
   const flags = flagsFor(p, team, today);
+  const place = placeIn(p, team, today);
+  const [saveError, setSaveError] = useState('');
   const [photo, setPhoto] = useState<string | null>(null);
   useEffect(() => {
     setPhoto(null);
@@ -229,8 +234,13 @@ function PlayerDetail({ p, team, today, onChange }: { p: RemotePlayer; team: Tea
     <>
       {photo && <img className="my-photo staff-photo" src={photo} alt={`${p.first_name} ${p.last_name}`} />}
       {flags.length > 0 && <p>{flags.map((f) => <span key={f.text} className={`flag ${f.kind}`}>{f.text}</span>)}</p>}
-      {p.track?.start && <p><strong>Throwing program:</strong> started {p.track.start.from.slice(5)} from {STARTS.find((x) => x.id === p.track!.start!.level)!.label.toLowerCase()}</p>}
-      {extrasOn(p.track) && <p><strong>Velocity extras:</strong> on</p>}
+      {!p.staff && (
+        <section className="panel" aria-label="Where he starts">
+          {!place.ask && <><h2>Throwing program</h2><p>{place.road.state === 'stopped' ? place.road.headline : thisWeek(place.road, today)}</p></>}
+          <StartBox track={p.track} r={place.road} recent={place.recent} ask={place.ask} today={today} onSave={(t) => { setSaveError(''); setPlayerTrack(sb(), p.id, t).then(onChange, () => setSaveError('That didn\u2019t save. Check your connection and try again.')); }} />
+          {saveError && <p className="error" role="alert">{saveError}</p>}
+        </section>
+      )}
       {p.focus.length > 0 && <p><strong>Focus:</strong> {p.focus.join('; ')}</p>}
       {!p.staff && <section className="panel"><h2>Note to him</h2><CoachNoteBox key={p.id + (p.coach_note_at ?? '')} note={p.coach_note ?? ''} at={p.coach_note_at} onSave={async (t) => { await setCoachNote(sb(), p.id, t); await onChange(); }} /></section>}
       {p.trainer_program.length > 0 && <div className="panel trainer"><h2>Athletic trainer&rsquo;s program</h2>{p.trainer_note && <p>{p.trainer_note}</p>}<ol>{p.trainer_program.map((x, i) => <li key={i}>{x}</li>)}</ol></div>}

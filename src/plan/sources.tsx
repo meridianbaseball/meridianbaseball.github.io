@@ -42,7 +42,6 @@ export const SOURCES: Record<string, Source> = {
   pen: { kind: 'draft', text: 'The count comes from Road to the season, a draft from normal coaching practice. Holding effort down early is supported: easier throws loaded the elbow less in every study in a 2023 review.', url: DISTANCE },
   penArm: { kind: 'study', text: 'Easier pitching loaded the elbow less than full effort in every study in a 2023 review of 13. It was still 80 to 95% of full load at 75 to 80% effort, so easy has to mean easy. The count is a draft.', url: DISTANCE },
   maxLongToss: { kind: 'trusted', text: 'Trevor Bauer moves back to 300 feet and more. Studies are mixed on the arm: some found throws from 180 feet load the elbow as much as pitching or more (2023 review). That is why it is one day a week and never extra.', url: BAUER_FOX },
-  pulldowns: { kind: 'trusted', text: 'Trevor Bauer throws as hard as he can on the way back in from long toss. Studies of the crow hop disagree on elbow load. The 6 throws are a draft.', url: BAUER_FOX },
   rocker: { kind: 'draft', text: 'A common coaching drill. No study found that it changes speed, command or arm stress.' },
   pivotPickoff: { kind: 'trusted', text: 'Trevor Bauer does pivot pickoffs for arm care with soft weighted balls. Ours use a regular baseball, inside the throws he already makes. The 5 throws are a draft.', url: BAUER_GEAR },
   walkingWindup: { kind: 'draft', text: 'A common coaching drill. No study found that it changes speed, command or arm stress.' },
