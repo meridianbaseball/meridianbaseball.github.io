@@ -9,7 +9,6 @@ import {
   DEPTH_ROLES,
   DEPTH_TEAMS,
   MAX_SPOTS,
-  chartText,
   clearSpot,
   counts,
   draftChart,
@@ -77,7 +76,6 @@ function draftInput(athletes: Athlete[], progress: Map<string, PitcherProgress>,
 export function DepthChart() {
   const data = useBoard();
   const [picking, setPicking] = useState<Picking>(null);
-  const [copied, setCopied] = useState('');
   const [undo, setUndo] = useState<Chart | null>(null);
   const [view, setViewState] = useState<View>(() => {
     const v = localStorage.getItem('depth-view');
@@ -107,15 +105,6 @@ export function DepthChart() {
   const unplaced = athletes.filter((a) => !findSpot(chart, a.id));
   const charted = athletes.filter((a) => (progress.get(a.id)?.bullpens ?? 0) > 0).length;
   const line = (a: Athlete) => numbersLine(a, progress.get(a.id), place.get(a.id));
-
-  const share = async () => {
-    const text = chartText(chart, (id) => (byId.get(id) ? displayName(byId.get(id)!) : 'open'), prettyDate(boiseDate()));
-    try {
-      if (navigator.share) { await navigator.share({ text }); setCopied('Shared'); return; }
-    } catch { /* closed the share sheet: fall back to copy */ }
-    try { await navigator.clipboard.writeText(text); setCopied('Copied. Paste it into a text to your coaches.'); }
-    catch { setCopied('Copy did not work on this phone.'); }
-  };
 
   if (picking) {
     if ('athleteId' in picking) {
@@ -242,11 +231,6 @@ export function DepthChart() {
         </section>
       )}
 
-      <div className="row no-print">
-        <button className="btn" onClick={() => void share()} disabled={filled === 0}>Send to coaches</button>
-        <button className="btn" onClick={() => window.print()}>Print</button>
-      </div>
-      {copied && <p className="hint" role="status">{copied}</p>}
       <details className="hint">
         <summary>How the counts and the draft are set</summary>
         <p>{chart.draftedAt ? `First draft made ${prettyDate(chart.draftedAt.slice(0, 10))}. ` : ''}Every spot is yours to change, and roles stay open as pitchers develop.</p>

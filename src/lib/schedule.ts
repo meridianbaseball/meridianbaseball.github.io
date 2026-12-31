@@ -9,6 +9,9 @@ import { ROWS, weekOf as rampWeek } from './ramp';
 export type SchedKind = 'open' | 'lesson' | 'practice' | 'game' | 'date';
 export type SchedLevel = 'All' | 'Varsity' | 'JV' | 'Freshman';
 
+/** team = the whole team, pitchers = every pitcher, picked = only the players a coach chose. */
+export type Who = 'team' | 'pitchers' | 'picked';
+
 /** One piece of a practice. open = players work on their own and coaches supervise; team = official practice, full coaching. */
 export interface Block { min: number; title: string; detail: string; mode: 'open' | 'team' }
 
@@ -32,8 +35,12 @@ export interface SchedEvent {
   blocks?: Block[];
   /** The coach who took it. */
   lead?: string;
-  /** Lesson only: the one or two pitchers being coached. Coaches only. */
+  /** Who it is for. Older rows leave it out; whoOf works it out. */
+  who?: Who;
+  /** The players a coach picked, first name and last initial. Names never leave the coaches' side. */
   players?: string[];
+  /** Days added together, so they can be deleted together. */
+  series?: string;
   /** Made by the builder and not touched since; building again replaces it. */
   built: boolean;
   updatedAt: string;
@@ -139,6 +146,8 @@ export interface BuildSettings {
   place: string;
   /** Pitchers who take turns in the lessons: first name and last initial. */
   pitchers: string[];
+  /** Roster id for each name, so a player's phone can find his own time without anyone's name on it. */
+  ids?: Record<string, string>;
   /** Players see the schedule, and every change to it, once a coach turns this on. */
   live: boolean;
 }
@@ -295,7 +304,7 @@ export function buildSchedule(s: BuildSettings, away: Away[], coach = 'Coach Rou
     const light = gameDays.has(plusDays(d, 1)) || ['2027-02-26', '2027-03-03', '2027-03-06'].includes(d);
     out.push(event({
       id: `b-${d}-1`, date: d, kind: 'practice', start, end: start ? addMinutes(start, s.practiceMin) : '', place: s.place,
-      title: d > DISTRICT_DONE ? 'Practice, if we are still playing' : 'Practice',
+      title: d > DISTRICT_DONE ? 'Team practice, if we are still playing' : 'Team practice',
       plan, blocks: practiceBlocks(s.practiceMin, plan, n++, light),
     }));
   }
@@ -320,10 +329,10 @@ export function buildChanges(have: SchedEvent[], away: Away[], s: BuildSettings,
   return { put, drop: have.filter((e) => !keep.has(e.id) && !next.has(e.id)).map((e) => e.id) };
 }
 
-/** How many lessons each pitcher has. */
+/** How many groups each pitcher is in. */
 export function turnCount(events: SchedEvent[], pitchers: string[]): Map<string, number> {
   const n = new Map(pitchers.map((p) => [p, 0]));
-  for (const e of events) if (e.kind === 'lesson') for (const p of e.players ?? []) if (n.has(p)) n.set(p, n.get(p)! + 1);
+  for (const e of events) for (const p of e.players ?? []) if (n.has(p)) n.set(p, n.get(p)! + 1);
   return n;
 }
 
@@ -355,6 +364,42 @@ export interface Check { level: 'fix' | 'ask' | 'ok'; text: string }
 const short = (d: string) => at(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const list = (ds: string[]) => [...new Set(ds)].map(short).join(', ');
 
+export const whoOf = (e: Pick<SchedEvent, 'kind' | 'who' | 'players'>): Who => e.who ?? (e.kind === 'lesson' || e.players?.length ? 'picked' : e.kind === 'practice' ? 'team' : 'pitchers');
+export const isGroup = (e: Pick<SchedEvent, 'kind' | 'who' | 'players'>) => e.kind !== 'game' && e.kind !== 'date' && whoOf(e) === 'picked';
+/** Before Feb 26: one or two players can be coached, any more makes it open throwing. After: practice. */
+export const kindFor = (who: Who, players: number, date: string): SchedKind => (date >= FIRST_PRACTICE ? 'practice' : who === 'picked' && players <= 2 ? 'lesson' : 'open');
+
+const TEAMS: SchedLevel[] = ['Varsity', 'JV', 'Freshman'];
+/** What one pitcher would go to if he played on this team. Nobody's team is on file, so rules look at each. */
+const goesTo = (events: SchedEvent[], name: string | null, team: SchedLevel) => events.filter((e) => (e.level === 'All' || e.level === team) && (whoOf(e) !== 'picked' || (name !== null && (e.players ?? []).includes(name))));
+/** Everyone worth checking: the pitchers, anyone picked, and a player nobody picked. */
+const people = (events: SchedEvent[], pitchers: string[]): Array<string | null> => [...new Set<string | null>([...pitchers, ...events.flatMap((e) => e.players ?? []), ...(pitchers.length ? [] : [null])])];
+
+const meets = (a: SchedEvent, b: SchedEvent) => a.id !== b.id && a.date === b.date && !!a.start && !!b.start && a.start < b.end && b.start < a.end;
+
+/** What breaks a rule on one day, said without the date. */
+export function dayProblems(day: SchedEvent[], pitchers: string[] = []): string[] {
+  const out: string[] = [];
+  if (!day.length) return out;
+  const { date } = day[0];
+  const real = day.filter((e) => e.kind !== 'date');
+  if (real.length && weekday(date) === 0) out.push('West Ada does not allow Sunday practice');
+  if (day.some((e) => (e.kind === 'practice' && date < FIRST_PRACTICE) || (e.kind === 'game' && date < FIRST_GAME))) out.push('Official practice starts Feb 26 and games start Mar 10');
+  if (day.some((l) => l.kind === 'lesson' && day.some((e) => (e.kind === 'open' || e.kind === 'lesson') && meets(l, e)))) {
+    out.push('Two-player groups overlap something else. More than two players in one place counts as open throwing, and coaches can\u2019t teach');
+  }
+  const groups = day.filter(isGroup);
+  const twice = [...new Set(groups.flatMap((a) => (a.players ?? []).filter((p) => groups.some((b) => meets(a, b) && (b.players ?? []).includes(p)))))];
+  if (twice.length) out.push(`In two groups at the same time (${twice.join(', ')})`);
+  const official = day.filter((e) => e.kind === 'practice');
+  const most = Math.max(0, ...people(official, pitchers).flatMap((p) => TEAMS.map((t) => goesTo(official, p, t).reduce((n, e) => {
+    const a = minutesOf(e.start), b = minutesOf(e.end);
+    return a === null || b === null ? n : n + b - a;
+  }, 0))));
+  if (most > DAY_CAP_MIN) out.push('Over West Ada\u2019s 3 hours of practice in a day');
+  return out;
+}
+
 /** Official practice days before the first game, counting at most six in a Sunday-to-Saturday week. */
 export function practiceDaysBefore(events: SchedEvent[], game: string): number {
   const weeks = new Map<string, Set<string>>();
@@ -367,31 +412,22 @@ export function practiceDaysBefore(events: SchedEvent[], game: string): number {
 }
 
 /** Everything about the schedule a coach should fix or ask about, from the written rules. */
-export function checks(events: SchedEvent[], away: Away[]): Check[] {
+export function checks(events: SchedEvent[], away: Away[], pitchers: string[] = []): Check[] {
   const out: Check[] = [];
-  const meets = (a: SchedEvent, b: SchedEvent) => a.id !== b.id && a.date === b.date && a.start && b.start && a.start < b.end && b.start < a.end;
-  const lessons = events.filter((e) => e.kind === 'lesson');
-  const mixed = lessons.filter((l) => events.some((e) => (e.kind === 'open' || e.kind === 'lesson') && meets(l, e)));
-  if (mixed.length) out.push({ level: 'fix', text: `Two-player turns overlap something else: ${list(mixed.map((e) => e.date))}. More than two players in one place counts as open throwing, and coaches can\u2019t teach.` });
-  const sundays = events.filter((e) => e.kind !== 'date' && weekday(e.date) === 0);
-  if (sundays.length) out.push({ level: 'fix', text: `West Ada does not allow Sunday practice: ${list(sundays.map((e) => e.date))}.` });
-  const early = events.filter((e) => (e.kind === 'practice' && e.date < FIRST_PRACTICE) || (e.kind === 'game' && e.date < FIRST_GAME));
-  if (early.length) out.push({ level: 'fix', text: `Official practice starts Feb 26 and games Mar 10. Too early: ${list(early.map((e) => e.date))}.` });
-
-  const byDay = new Map<string, number>();
-  for (const e of events) {
-    const a = minutesOf(e.start), b = minutesOf(e.end);
-    if (e.kind !== 'practice' || a === null || b === null) continue;
-    byDay.set(e.date, (byDay.get(e.date) ?? 0) + b - a);
-  }
-  const long = [...byDay].filter(([, m]) => m > DAY_CAP_MIN).map(([d]) => d);
-  if (long.length) out.push({ level: 'fix', text: `Over West Ada\u2019s 3 hours of practice in a day: ${list(long)}.` });
+  const byDay = new Map<string, SchedEvent[]>();
+  for (const e of events) byDay.set(e.date, [...(byDay.get(e.date) ?? []), e]);
+  const found = new Map<string, string[]>();
+  for (const [d, day] of byDay) for (const t of dayProblems(day, pitchers)) found.set(t, [...(found.get(t) ?? []), d]);
+  for (const [t, days] of found) out.push({ level: 'fix', text: `${t}: ${list(days.sort())}.` });
 
   const first = events.filter((e) => e.kind === 'game').map((e) => e.date).sort()[0];
-  if (first) {
-    const n = practiceDaysBefore(events, first);
-    if (n < PRACTICE_DAYS_NEEDED) out.push({ level: 'fix', text: `Only ${n} practice days before the ${short(first)} game. Each player needs 10.` });
-    else if (n === PRACTICE_DAYS_NEEDED) out.push({ level: 'ask', text: `Exactly 10 practice days before the ${short(first)} game, and each player needs 10. A pitcher who misses one sits that game, unless he just finished another school sport.` });
+  if (first && events.some((e) => e.kind === 'practice')) {
+    const n = people(events.filter((e) => e.kind === 'practice'), pitchers).map((p) => [p, Math.max(...TEAMS.map((t) => practiceDaysBefore(goesTo(events, p, t), first)))] as const);
+    const most = Math.max(...n.map((x) => x[1]));
+    const short10 = n.filter((x) => x[1] < PRACTICE_DAYS_NEEDED);
+    if (most < PRACTICE_DAYS_NEEDED) out.push({ level: 'fix', text: `Only ${most} practice days before the ${short(first)} game. Each player needs 10.` });
+    else if (short10.length) out.push({ level: 'fix', text: `Not enough practice days before the ${short(first)} game. Each player needs 10: ${short10.map(([p, k]) => `${p} has ${k}`).join(', ')}.` });
+    else if (Math.min(...n.map((x) => x[1])) === PRACTICE_DAYS_NEEDED) out.push({ level: 'ask', text: `Exactly 10 practice days before the ${short(first)} game, and each player needs 10. A pitcher who misses one sits that game, unless he just finished another school sport.` });
   }
   const games = events.filter((e) => e.kind === 'game' && e.level === 'Varsity').length;
   if (games > GAME_CAP) out.push({ level: 'fix', text: `${games} varsity games. The limit is 22, or 20 plus a tournament up to 24.` });
@@ -411,13 +447,33 @@ export function checks(events: SchedEvent[], away: Away[]): Check[] {
   return out;
 }
 
-/** What goes to players' phones and the coach view. No lessons, no names, no coach notes. */
-export interface SharedSchedule { events: Array<Omit<SchedEvent, 'coachNote' | 'groupMin' | 'built' | 'updatedAt' | 'blocks' | 'lead' | 'players'> & { blocks?: Array<Omit<Block, 'mode'>> }>; away: Array<Omit<Away, 'id'>> }
-export function forSharing(events: SchedEvent[], away: Away[]): SharedSchedule {
+/** What goes to players' phones. No names and no coach notes: a group carries roster ids, so each phone finds its own time. */
+export type SharedEvent = Pick<SchedEvent, 'id' | 'date' | 'start' | 'end' | 'kind' | 'title' | 'place' | 'level' | 'plan' | 'who'> & {
+  blocks?: Array<Omit<Block, 'mode'>>;
+  /** Only on groups: who is in it, as roster ids. */
+  ids?: string[];
+  /** Set on his own phone: this is his group. */
+  mine?: boolean;
+};
+export interface SharedSchedule { events: SharedEvent[]; away: Array<Omit<Away, 'id'>> }
+export function forSharing(events: SchedEvent[], away: Away[], ids: Record<string, string> = {}): SharedSchedule {
   return {
-    events: events.filter((e) => e.kind !== 'lesson').sort(byTime).map(({ id, date, start, end, kind, title, place, level, plan, blocks }) => ({ id, date, start, end, kind, title, place, level, plan, blocks: (blocks ?? []).map(({ min, title: t, detail }) => ({ min, title: t, detail })) })),
+    events: [...events].sort(byTime).filter((e) => !isGroup(e) || (e.players ?? []).length > 0).map((e) => {
+      const { id, date, start, end, kind, place, level, blocks } = e;
+      // The builder's turns are written to the coach, so his phone just says he has time with one.
+      const forCoach = id.startsWith('t-');
+      return {
+        id, date, start, end, kind, title: forCoach ? 'Time with a coach' : e.title, place, level, plan: forCoach ? '' : e.plan, who: kind === 'game' || kind === 'date' ? undefined : whoOf(e),
+        blocks: (blocks ?? []).map(({ min, title: t, detail }) => ({ min, title: t, detail })),
+        ...(isGroup(e) ? { ids: (e.players ?? []).map((p) => ids[p]).filter(Boolean) } : {}),
+      };
+    }),
     away: [...away].sort((a, b) => a.from.localeCompare(b.from)).map(({ who, from, to, freeBefore }) => ({ who, from, to, freeBefore })),
   };
+}
+/** His copy: everything for the team or the pitchers, and only the groups he is in. Open throwing is open to anyone, so it always shows. */
+export function forPlayer(s: SharedSchedule | null, me: string): SharedSchedule | null {
+  return s && { ...s, events: s.events.filter((e) => !e.ids || e.kind === 'open' || e.ids.includes(me)).map(({ ids, ...e }) => (ids?.includes(me) ? { ...e, mine: true } : e)) };
 }
 
 export function awayLine(a: Omit<Away, 'id'>): string {
@@ -425,9 +481,9 @@ export function awayLine(a: Omit<Away, 'id'>): string {
   return `${a.who} out ${days}${a.freeBefore ? `, free before ${clock(a.freeBefore)}` : ''}`;
 }
 
-/** The schedule as plain text, for a message to the staff. */
+/** The schedule as plain text, for a message. Groups stay out of it. */
 export function asText(s: SharedSchedule, from: string): string {
-  const lines = s.events.filter((e) => e.date >= from).map((e) => {
+  const lines = s.events.filter((e) => e.date >= from && !e.ids).map((e) => {
     const day = at(e.date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
     const t = timeLine(e);
     return `${day}: ${e.kind === 'game' ? `${e.level} ` : ''}${e.title}${t ? `, ${t}` : ''}${e.place ? `, ${e.place}` : ''}`;
