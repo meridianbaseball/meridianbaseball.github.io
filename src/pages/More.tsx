@@ -8,6 +8,7 @@ const ITEMS: Array<[string, string, string]> = [
   ['/program', 'Throwing program', 'What each pitcher throws this week, and where a late starter begins'],
   ['/videos', 'Exercise videos', 'Add, rename or delete an exercise, or switch its video; every player sees it'],
   ['/pitches', 'Pitches', 'Every grip with a video, and cutting the ball in half; every pitcher sees it'],
+  ['/signs', 'Signs', 'Add each sign with a video, pictures or words and a memory aid; players study and get tested'],
   ['/slow-mo', 'Slow-mo check', 'See if a slow-mo clip from your iPhone comes through at full speed'],
   ['/tests', 'Test day', 'Broad jump, med ball speed, height and weight every 6 to 8 weeks, with how to measure'],
   ['/lifts', 'Lifts', 'Squat, hex bar and bench: where each pitcher is and his goal'],

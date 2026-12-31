@@ -17,6 +17,7 @@ import { AddList } from './pages/AddList';
 import { SlowMoCheck } from './pages/SlowMoCheck';
 import { FocusPage } from './pages/Focus';
 import { ExerciseVideos } from './pages/ExerciseVideos';
+import { SignsPage } from './pages/SignsPage';
 import { PitchesPage } from './pages/Pitches';
 import { AthleteForm } from './pages/AthleteForm';
 import { CardView } from './pages/CardView';
@@ -40,7 +41,7 @@ const TABS: Array<[string, string, string]> = [
   ['/gameday', 'Gameday', 'M12 3 21 12 12 21 3 12ZM12 10.5v3M10.5 12h3'],
   ['/more', 'More', 'M5 12h.01M12 12h.01M19 12h.01'],
 ];
-const MORE_PATHS = ['/more', '/coaches', '/focus', '/videos', '/pitches', '/slow-mo', '/program', '/tests', '/lifts', '/arm-strength', '/schedule', '/train', '/settings'];
+const MORE_PATHS = ['/more', '/coaches', '/focus', '/videos', '/pitches', '/signs', '/slow-mo', '/program', '/tests', '/lifts', '/arm-strength', '/schedule', '/train', '/settings'];
 
 export function App() {
   const route = useHashRoute();
@@ -67,6 +68,7 @@ export function App() {
   else if (path === '/focus') page = <FocusPage />;
   else if (path === '/videos') page = <ExerciseVideos />;
   else if (path === '/pitches') page = <PitchesPage />;
+  else if (path === '/signs') page = <SignsPage />;
   else if (path === '/slow-mo') page = <SlowMoCheck />;
   else if (path === '/tests') page = <TestDayPage key={query} pick={param('p')} />;
   else if (path === '/lifts') page = <LiftsPage />;

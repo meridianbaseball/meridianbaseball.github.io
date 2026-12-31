@@ -1,0 +1,152 @@
+// The coaches' side of team signs: add them, show them to players, see who knows them.
+import { useCallback, useEffect, useState } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { must } from '../lib/playerApp';
+import { dataUrlToBlob } from '../lib/cloud';
+import { clipInfo } from '../lib/clipInfo';
+import { shrinkPhoto } from '../plan/photo';
+import { MAX_BYTES, MAX_MEDIA, canTest, deleteSign, linksFor, loadPractice, loadSigns, saveSign, score, setShared, type Media, type MediaKind, type Practice, type Sign, type SignDraft } from '../lib/signs';
+import { Quiz, StudyCard, type Links } from './Signs';
+
+interface Person { id: string; first_name: string; last_name: string }
+type Data = { signs: Sign[]; practice: Practice[]; people: Person[]; links: Links };
+
+export function SignsCoach({ getClient }: { getClient: () => Promise<SupabaseClient> }) {
+  const [d, setD] = useState<Data | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState<string | null>(null); // a sign's id, or 'new'
+  const [sure, setSure] = useState<string | null>(null);
+  const [trying, setTrying] = useState(false);
+  const load = useCallback(async () => {
+    try {
+      const sb = await getClient();
+      const [signs, practice, people] = await Promise.all([loadSigns(sb), loadPractice(sb), sb.from('players').select('id, first_name, last_name, staff').eq('active', true).order('first_name').then(must)]);
+      setD({ signs, practice, people: (people as Array<Person & { staff?: boolean }>).filter((p) => !p.staff), links: await linksFor(sb, signs) });
+      setError('');
+    } catch { setError('The signs didn\u2019t load. Check your connection.'); }
+  }, [getClient]);
+  useEffect(() => { void load(); const t = setInterval(() => void load(), 45 * 60_000); return () => clearInterval(t); }, [load]);
+  async function run(f: (sb: SupabaseClient) => Promise<void>) {
+    setBusy(true); setError('');
+    try { await f(await getClient()); await load(); setOpen(null); setSure(null); } catch (e) { setError((e as Error).message || 'That didn\u2019t save. Try again.'); } finally { setBusy(false); }
+  }
+  if (!d) return error ? <><p className="error" role="alert">{error}</p><button className="btn" onClick={() => void load()}>Try again</button></> : <p className="hint">Loading&hellip;</p>;
+  if (trying) return <Quiz signs={d.signs} all={d.signs} links={d.links} test onAnswer={async () => undefined} onDone={() => setTrying(false)} />;
+  const { signs, practice, people, links } = d;
+  const on = signs.length > 0 && signs.every((s) => s.shared);
+  return (
+    <div>
+      <AidGuide />
+      {signs.length > 0 && (
+        <section className="panel" aria-label="Who sees them">
+          <p>{on ? 'Every player with a login can study these.' : 'Only coaches can see these.'}</p>
+          <div className="row">
+            <button className={`btn ${on ? '' : 'primary'}`} disabled={busy} onClick={() => void run((sb) => setShared(sb, !on))}>{on ? 'Hide from players' : 'Show to players'}</button>
+            {canTest(signs) && <button className="btn" onClick={() => setTrying(true)}>Try the test</button>}
+          </div>
+        </section>
+      )}
+      {error && <p className="error" role="alert">{error}</p>}
+      {open === 'new' ? <SignForm links={links} busy={busy} onCancel={() => setOpen(null)} onSave={(x) => run((sb) => saveSign(sb, null, x, on))} />
+        : <button className="btn primary big" onClick={() => setOpen('new')}>Add a sign</button>}
+      {signs.map((s) => open === s.id ? <SignForm key={s.id} sign={s} links={links} busy={busy} onCancel={() => setOpen(null)} onSave={(x) => run((sb) => saveSign(sb, s, x, on))} /> : (
+        <div key={s.id} className="sign-row">
+          <StudyCard s={s} links={links} />
+          {sure === s.id ? <div className="row"><span>Delete this sign for everyone?</span><button className="btn small danger" disabled={busy} onClick={() => void run((sb) => deleteSign(sb, s))}>Delete</button><button className="btn small ghost" onClick={() => setSure(null)}>Keep</button></div>
+            : <div className="row"><button className="btn small" onClick={() => setOpen(s.id)}>{s.aid ? 'Edit' : 'Edit or add a memory aid'}</button><button className="btn small ghost" onClick={() => setSure(s.id)}>Delete</button></div>}
+        </div>
+      ))}
+      {on && people.length > 0 && <Results signs={signs} practice={practice} people={people} />}
+    </div>
+  );
+}
+
+/** Each player's last test answers, and the signs most often missed. */
+function Results({ signs, practice, people }: { signs: Sign[]; practice: Practice[]; people: Person[] }) {
+  const rows = people.map((p) => ({ p, r: score(signs, practice.filter((x) => x.player_id === p.id)) }));
+  const missed = signs.map((s) => ({ s, n: rows.filter((x) => x.r.missed.some((m) => m.id === s.id)).length })).filter((x) => x.n).sort((a, b) => b.n - a.n).slice(0, 3);
+  const done = rows.filter((x) => x.r.tested).length;
+  return (
+    <section className="panel" aria-label="Who knows them">
+      <h2>Who knows them</h2>
+      <p className="hint">Last test answer on each of the {signs.length} signs. {done} of {people.length} players tested.</p>
+      {missed.length > 0 && <p>Missed most: {missed.map((x) => `${x.s.meaning} (${x.n} of ${done})`).join(', ')}</p>}
+      <ul className="log-list">{rows.map(({ p, r }) => <li key={p.id}><span>{p.first_name} {p.last_name}</span><span className="hint">{r.tested ? `${r.right} of ${r.tested} right${r.tested < signs.length ? `, ${signs.length - r.tested} not tested` : ''}` : 'Not tested yet'}</span></li>)}</ul>
+    </section>
+  );
+}
+
+type Added = { kind: MediaKind; blob: Blob; url: string; warn: boolean };
+function SignForm({ sign, links, busy, onSave, onCancel }: { sign?: Sign; links: Links; busy: boolean; onSave: (d: SignDraft) => Promise<void>; onCancel: () => void }) {
+  const [meaning, setMeaning] = useState(sign?.meaning ?? '');
+  const [look, setLook] = useState(sign?.look ?? '');
+  const [aid, setAid] = useState(sign?.aid ?? '');
+  const [keep, setKeep] = useState<Media[]>(sign?.media ?? []);
+  const [add, setAdd] = useState<Added[]>([]);
+  const [error, setError] = useState('');
+  const count = keep.length + add.length;
+  async function pick(f: File) {
+    setError('');
+    try {
+      let x: Omit<Added, 'url'>;
+      if (f.type.startsWith('image/')) x = { kind: 'image', blob: dataUrlToBlob(await shrinkPhoto(f, 1080))!, warn: false };
+      else {
+        if (f.type !== 'video/mp4' && f.type !== 'video/quicktime') { setError('Use a video from the phone\u2019s camera.'); return; }
+        if (f.size > MAX_BYTES) { setError('That video is over 25 MB. Trim it to a few seconds in Photos, then pick it again.'); return; }
+        const info = await clipInfo(f).catch(() => null);
+        x = { kind: 'video', blob: f, warn: /^h(vc|ev)1$/.test(info?.codec ?? '') };
+      }
+      setAdd((a) => [...a, { ...x, url: URL.createObjectURL(x.blob) }]);
+    } catch { setError('That file didn\u2019t work. Try another.'); }
+  }
+  const drop = (i: number) => { URL.revokeObjectURL(add[i].url); setAdd(add.filter((_, j) => j !== i)); };
+  const show = (kind: MediaKind, url: string | undefined) => (kind === 'video' ? <video src={url} muted playsInline controls preload="metadata" aria-label="Video" /> : <img src={url} alt="Picture" />);
+  return (
+    <form className="panel stack sign-form" aria-label={sign ? 'Edit sign' : 'New sign'} onSubmit={(e) => { e.preventDefault(); void onSave({ meaning, look, aid, keep, add: add.map(({ kind, blob }) => ({ kind, blob })) }); }}>
+      <label>What it means<input value={meaning} onChange={(e) => setMeaning(e.target.value)} maxLength={60} required /></label>
+      {keep.map((m) => <div key={m.path} className="sign-file">{show(m.kind, links[m.path])}<button type="button" className="btn small ghost" onClick={() => setKeep(keep.filter((k) => k !== m))}>Remove</button></div>)}
+      {add.map((m, i) => <div key={m.url} className="sign-file">{show(m.kind, m.url)}{m.warn && <p className="hint">Some Android phones can&rsquo;t play this kind of video. Setting Camera &gt; Formats to Most Compatible on your iPhone fixes the next one.</p>}<button type="button" className="btn small ghost" onClick={() => drop(i)}>Remove</button></div>)}
+      {count < MAX_MEDIA && (
+        <label className="btn big">Add a video or picture
+          <input type="file" accept="video/mp4,video/quicktime,image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void pick(f); }} />
+        </label>
+      )}
+      <p className="hint">One touch or a whole sequence, a few seconds long, with a coach doing it, not a player. Players see it without sound.</p>
+      <label>The sign in words<textarea rows={2} value={look} onChange={(e) => setLook(e.target.value)} maxLength={300} /></label>
+      <label>Memory aid<textarea rows={2} value={aid} onChange={(e) => setAid(e.target.value)} maxLength={300} /></label>
+      <p className="hint">One picture with the sign and the meaning together in it.</p>
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="row">
+        <button className="btn primary" disabled={busy || !meaning.trim() || (!look.trim() && !count)}>{busy ? 'Saving\u2026' : 'Save'}</button>
+        <button type="button" className="btn ghost" disabled={busy} onClick={onCancel}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
+const SOURCES: Array<[string, string]> = [
+  ['Wollen, Weber and Lowry, 1972', 'https://digitalcommons.mtu.edu/michigantech-p/5227'],
+  ['Miyatsu and McDaniel, 2019', 'https://link.springer.com/10.3758/s13421-019-00936-2'],
+  ['Qu and others, 2024', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10839596'],
+  ['Dunlosky, 2013', 'https://www.aft.org/ae/fall2013/dunlosky'],
+];
+/** What the memory research says, in a coach's words. Only studies that were actually read. The example sign is made up. */
+export function AidGuide() {
+  return (
+    <details className="panel fold">
+      <summary><span className="fold-title">What makes a good memory aid</span></summary>
+      <div className="fold-body">
+        <ol className="aid-tips">
+          <li><strong>Start with a sound or letter they share.</strong> It gives him a way from the sign to the meaning.</li>
+          <li><strong>Turn it into one picture with both in it.</strong> In one study, pictures of two things doing something together helped people remember the pair. Pictures of the same things just side by side made it worse.</li>
+          <li><strong>It doesn&rsquo;t have to be weird.</strong> Strange pictures worked no better than normal ones in that study. Clear beats crazy.</li>
+          <li><strong>Yours or his, both work.</strong> A small study of 110 people found no clear difference between aids they were given and aids they made up.</li>
+          <li><strong>Then test him, on different days.</strong> An aid can fade on its own. In two studies, an aid plus pulling the answer from memory beat pulling it from memory alone. The app spaces the practice for you.</li>
+        </ol>
+        <p><strong>Made-up example:</strong> nose means no swing. Both start with &ldquo;no.&rdquo; Picture him holding his nose because the pitch stinks, so he lets it go by.</p>
+        <p className="hint">These studies used word pairs, mostly foreign words, with adults. Nobody in them learned baseball signs, so your players&rsquo; test results are the real check. {SOURCES.map(([n, u], i) => <span key={u}>{i > 0 && ', '}<a href={u} target="_blank" rel="noreferrer">{n}</a></span>)}</p>
+      </div>
+    </details>
+  );
+}

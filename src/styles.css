@@ -925,3 +925,19 @@ label.check input { width: 22px; min-height: 22px; margin: 0; }
 .plan .tabs a:not(:has(svg)) { padding: 0 1px; }
 @media (max-width: 380px) { .plan .tabs a:not(:has(svg)) { font-size: 13px; } }
 .pick-pitches summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; color: var(--accent); }
+
+/* Signs */
+.sign-look { display: grid; gap: 10px; }
+.sign-look video, .sign-look img, .sign-file video, .sign-file img { display: block; width: 100%; max-height: 46vh; object-fit: contain; border-radius: 10px; background: #000; }
+.sign-means, .sign-aid { margin: 12px 0 0; font-size: 20px; font-weight: 700; line-height: 1.3; }
+.sign-aid { font-size: 17px; font-weight: 400; }
+.sign-means span, .sign-aid span { display: block; font-size: 12px; font-weight: 700; color: var(--muted); }
+.sign-choices { display: grid; gap: 8px; margin: 14px 0; }
+.sign-choices.two-up { grid-template-columns: 1fr 1fr; }
+.sign-choices .right:disabled { opacity: 1; background: var(--accent); color: var(--accent-fg); }
+.sign-choices .wrong:disabled { opacity: 1; border-color: var(--miss); color: var(--miss); }
+.sign-row { margin-bottom: 18px; }
+.sign-row .sign-card { margin-bottom: 6px; }
+.aid-tips { padding-left: 20px; margin: 0 0 12px; }
+.aid-tips li { margin-bottom: 8px; }
+.tabs:has(a:nth-child(6)) a:not(:has(svg)) { font-size: 13px; }

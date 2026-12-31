@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { client, player, type BullpenSummary, type RemoteCheckin, type RemotePlayer } from '../lib/playerApp';
 import { logs } from '../lib/logs';
 import { AFTER, AREAS, DAYS, FEELS, feelFromCheckIn, planFor, type DayKind, type Feel, type Plan } from './plans';
@@ -26,6 +26,7 @@ import { shrinkPhoto } from './photo';
 import { NextUp, TeamSchedule, useTeamSchedule } from '../components/ScheduleList';
 import { FirstGame } from '../components/FirstGame';
 import { isPitcher } from '../lib/positions';
+import { PlayerSigns, SignsButton, useMySigns } from '../components/Signs';
 import { MyParts } from '../components/PartPanel';
 import { firstGame, forPlayer, withoutPitching, type SharedSchedule } from '../lib/schedule';
 import { WorkingLines } from '../components/WorkingOn';
@@ -188,7 +189,8 @@ function SignIn({ onDone }: { onDone: () => Promise<void> }) {
 }
 
 function PlayerHome({ me, levels, onSignOut, onParentOk, onProfile }: { me: RemotePlayer; levels: Levels; onSignOut: () => void; onParentOk: () => void; onProfile: () => void }) {
-  const [tab, setTab] = useState<'today' | 'schedule' | 'drills' | 'pitches' | 'bullpens'>('today');
+  const [tab, setTab] = useState<'today' | 'schedule' | 'drills' | 'pitches' | 'bullpens' | 'signs'>('today');
+  const signs = useMySigns(playerClient, me.id);
   const [arsenal, setArsenal] = useState<Arsenal | null>(me.arsenal ?? null);
   const all = useTeamSchedule('player');
   const sched = useMemo(() => ({ ...all, data: forPlayer(all.data, me.local_id) }), [all.data, all.loading, me.local_id]);
@@ -196,10 +198,10 @@ function PlayerHome({ me, levels, onSignOut, onParentOk, onProfile }: { me: Remo
   return (
     <>
       <header className="page-head">
-        <h1>{tab === 'today' ? 'Today' : tab === 'schedule' ? 'Schedule' : tab === 'drills' ? 'Progress' : tab === 'pitches' ? 'Pitches' : 'My bullpens'}</h1>
+        <h1>{tab === 'today' ? 'Today' : tab === 'schedule' ? 'Schedule' : tab === 'drills' ? 'Progress' : tab === 'pitches' ? 'Pitches' : tab === 'signs' ? 'Signs' : 'My bullpens'}</h1>
         <button className="btn ghost" onClick={onSignOut}>Sign out</button>
       </header>
-      {tab === 'today' ? <Today me={me} levels={levels} sched={sched.data} onOpenSchedule={() => setTab('schedule')} onParentOk={onParentOk} onProfile={onProfile} /> : tab === 'schedule' ? <TeamSchedule {...sched} today={boiseDay()} /> : tab === 'drills' ? <MyProgress me={me} /> : tab === 'pitches' ? <Pitches value={arsenal} onChange={setArsenal} /> : <Bullpens me={me} />}
+      {tab === 'signs' ? <PlayerSigns mine={signs} playerId={me.id} getClient={playerClient} onBack={() => setTab('today')} /> : tab === 'today' ? <Today signs={<SignsButton mine={signs} onOpen={() => setTab('signs')} />} me={me} levels={levels} sched={sched.data} onOpenSchedule={() => setTab('schedule')} onParentOk={onParentOk} onProfile={onProfile} /> : tab === 'schedule' ? <TeamSchedule {...sched} today={boiseDay()} /> : tab === 'drills' ? <MyProgress me={me} /> : tab === 'pitches' ? <Pitches value={arsenal} onChange={setArsenal} /> : <Bullpens me={me} />}
       <nav className="tabs" aria-label="Sections">
         <a href="#today" className={tab === 'today' ? 'on' : ''} aria-current={tab === 'today' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('today'); }}>Today</a>
         <a href="#schedule" className={tab === 'schedule' ? 'on' : ''} aria-current={tab === 'schedule' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('schedule'); }}>Schedule</a>
@@ -219,18 +221,20 @@ function Pitches({ value, onChange }: { value: Arsenal | null; onChange: (a: Ars
 
 /** A position player's app: the schedule, his coach's note, and what he is working on in each part. No arm check-in and no throwing plan. */
 function FieldHome({ me, onSignOut }: { me: RemotePlayer; onSignOut: () => void }) {
-  const [tab, setTab] = useState<'today' | 'schedule'>('today');
+  const [tab, setTab] = useState<'today' | 'schedule' | 'signs'>('today');
+  const signs = useMySigns(playerClient, me.id);
   const all = useTeamSchedule('player');
   const data = useMemo(() => withoutPitching(forPlayer(all.data, me.local_id)), [all.data, me.local_id]);
   useTopOn(tab);
   const link = (id: typeof tab, label: string) => <a href={`#${id}`} className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab(id); }}>{label}</a>;
   return (
     <>
-      <header className="page-head"><h1>{tab === 'today' ? 'Today' : 'Schedule'}</h1><button className="btn ghost" onClick={onSignOut}>Sign out</button></header>
-      {tab === 'schedule' ? <TeamSchedule data={data} loading={all.loading} today={boiseDay()} /> : (
+      <header className="page-head"><h1>{tab === 'today' ? 'Today' : tab === 'signs' ? 'Signs' : 'Schedule'}</h1><button className="btn ghost" onClick={onSignOut}>Sign out</button></header>
+      {tab === 'signs' ? <PlayerSigns mine={signs} playerId={me.id} getClient={playerClient} onBack={() => setTab('today')} /> : tab === 'schedule' ? <TeamSchedule data={data} loading={all.loading} today={boiseDay()} /> : (
         <>
           <FirstGame game={firstGame(data?.events ?? [])} today={boiseDay()} />
           <NextUp data={data} today={boiseDay()} onOpen={() => setTab('schedule')} />
+          <SignsButton mine={signs} onOpen={() => setTab('signs')} />
           <FromCoach me={me} />
           <MyParts parts={me.parts} empty />
         </>
@@ -251,7 +255,7 @@ function FromCoach({ me }: { me: RemotePlayer }) {
   );
 }
 
-function Today({ me, levels, sched, onOpenSchedule, onParentOk, onProfile }: { me: RemotePlayer; levels: Levels; sched: SharedSchedule | null; onOpenSchedule: () => void; onParentOk: () => void; onProfile: () => void }) {
+function Today({ signs, me, levels, sched, onOpenSchedule, onParentOk, onProfile }: { signs?: ReactNode; me: RemotePlayer; levels: Levels; sched: SharedSchedule | null; onOpenSchedule: () => void; onParentOk: () => void; onProfile: () => void }) {
   const day = boiseDay();
   const [todays, setTodays] = useState<RemoteCheckin[] | null>(me.arm_permission ? null : []);
   const [again, setAgain] = useState(false);
@@ -306,6 +310,7 @@ function Today({ me, levels, sched, onOpenSchedule, onParentOk, onProfile }: { m
     <>
       {countdown && <FirstGame game={firstGame(sched?.events ?? [])} today={day} />}
       <NextUp data={sched} today={day} onOpen={onOpenSchedule} />
+      {signs}
       <FromCoach me={me} />
       {me.arm_permission && todays === null && <p className="hint">Loading&hellip;</p>}
       {me.arm_permission && todays && (!last || again) && (
