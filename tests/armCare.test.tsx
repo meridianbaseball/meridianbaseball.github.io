@@ -15,17 +15,17 @@ describe('arm care is two jobs', () => {
     for (const r of ['bullpen', 'prep', 'strength', 'recover'] as const) {
       const { plan } = withTrack(planForRole('good', r), { main: 'velo', second: null }, r, 'good', { pct: 80, week: 4 } as never, '2027-02-10');
       const throwing = ids(plan).findIndex((x) => /^(easyCatch|catchPlay|maxLongToss|pulldowns|pen[A-Z])/.test(x));
-      expect(ids(plan).indexOf('bandPunch')).toBeLessThan(throwing);
+      expect(ids(plan).indexOf('reverseThrow')).toBeLessThan(throwing);
     }
   });
   it('a tired or just-back arm skips the hard squeeze, and nobody sprints all-out', () => {
     expect(ids(planForRole('tired', 'recover'))).not.toContain('squeezeCarry');
-    expect(ids(planForRole('tired', 'recover'))).toContain('bandPunch');
+    expect(ids(planForRole('tired', 'recover'))).toContain('reverseThrow');
     expect(EX.buildUps.how).toMatch(/Never all-out/);
   });
   it('the front leg drill is only on a hard day with a normal arm, and never says lock', () => {
     for (const f of ['good', 'tired', 'sore', 'pain'] as const) for (const r of ['bullpen', 'recover', 'strength', 'prep', 'off'] as const) expect(ids(planForRole(f, r)).includes('firmFrontLeg')).toBe(f === 'good' && r === 'bullpen');
-    expect(JSON.stringify(EX.firmFrontLeg)).not.toMatch(/lock/i);
+    expect(JSON.stringify(EX.firmFrontLeg)).not.toMatch(/\block/i);
   });
   it('strength is never before throwing or the day before a bullpen, and only on a normal arm', () => {
     for (const x of armStrength) {
@@ -38,6 +38,17 @@ describe('arm care is two jobs', () => {
     const none = Object.keys(EX).filter((id) => !youtubeId(DEFAULT_VIDEOS[id] ?? ''));
     expect(none.sort()).toEqual(['easyCardio']);
     for (const id of Object.keys(DEFAULT_VIDEOS)) expect(id === 'startRoutine' || !!EX[id], id).toBe(true);
+  });
+  it('the ball reverse throw is an option on a normal arm only, never a step of its own', () => {
+    for (const f of ['good', 'tired', 'sore', 'pain'] as const) for (const r of ['bullpen', 'recover', 'strength', 'prep', 'off'] as const) {
+      const items = planForRole(f, r).blocks.flatMap((b) => b.items);
+      expect(items.some((x) => x.id === 'reverseThrowBall')).toBe(false);
+      expect(items.some((x) => x.alt)).toBe(f === 'good' && r !== 'off');
+    }
+    expect(bandSeries.some((x) => x.alt)).toBe(false);
+    expect(EX.reverseThrowBall.how).toMatch(/instead of the band, not both.*Easy effort/);
+    const { getByText } = render(<ExerciseItems items={armWarmup} />);
+    expect(getByText(/Or: Reverse throws with a ball/)).toBeTruthy();
   });
   it('one picture per move: a move with a video shows no drawing', () => {
     const { container } = render(<ExerciseItems items={[EX.swoops, EX.easyCardio]} />);
@@ -54,9 +65,9 @@ describe('arm care is two jobs', () => {
   it('asks only for the gear the team has', () => {
     expect(JSON.stringify(EX)).not.toMatch(/dumbbell|hammer(?!Turns)|cable (or|machine)|tube/i);
   });
-  it('a weighted ball is only ever held: no throw, drill or bullpen names one', () => {
+  it('a weighted ball is only held, except the easy reverse throw a player may pick instead of the band', () => {
     for (const x of Object.values(EX)) if (/weighted/i.test(x.how)) {
-      expect(['sideLyingEr', 'proneYT']).toContain(x.id);
+      expect(['sideLyingEr', 'proneYT', 'reverseThrowBall']).toContain(x.id);
       expect(x.drill).toBeFalsy();
     }
   });

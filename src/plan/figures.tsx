@@ -118,15 +118,16 @@ Object.assign(FIGURES, {
   cableChop: { label: 'One knee down, pull from high to low across your body', band: [112, 6], bandBoth: true, a: { H: [60, 34], N: [60, 45], Ls: [51, 48], Rs: [69, 48], Le: [72, 38], Lh: [88, 28], Re: [82, 40], Rh: [90, 28], Pv: [60, 76], Lk: [44, 80], Lf: [44, 107], Rk: [68, 104], Rf: [88, 106] }, b: { H: [58, 34], N: [59, 45], Ls: [51, 48], Rs: [68, 48], Le: [40, 58], Lh: [32, 74], Re: [54, 62], Rh: [34, 74], Pv: [60, 76], Lk: [44, 80], Lf: [44, 107], Rk: [68, 104], Rf: [88, 106] } },
 } satisfies Record<string, Fig>);
 Object.assign(FIGURES, {
-  rowRotate: { label: 'Elbow back at shoulder height, then turn the hand up', band: [116, 34], a: p(side, { Re: [76, 34], Rh: [92, 34] }), b: p(side, { Re: [46, 34], Rh: [48, 17] }) },
+  bandITY: { label: 'Arms straight, raise into an I, a T and a Y', a: p(front, { Le: [42, 50], Lh: [38, 64], Re: [78, 50], Rh: [82, 64] }), b: p(front, { Le: [44, 26], Lh: [34, 8], Re: [76, 26], Rh: [86, 8] }), band: [60, 60], bandBoth: true },
   reverseThrow: { label: 'From your follow-through, back up to your throwing position', band: [116, 70], a: p(side, { ...lunge, H: [68, 28], N: [65, 38], Ls: [65, 40], Rs: [65, 40], Re: [78, 52], Rh: [84, 68] }), b: p(side, { Re: [48, 34], Rh: [44, 17] }) },
   forwardThrow: { label: 'Slow throwing motion to your follow-through', band: [4, 34], a: p(side, { Re: [48, 34], Rh: [44, 17] }), b: p(side, { ...lunge, H: [68, 28], N: [65, 38], Ls: [65, 40], Rs: [65, 40], Re: [78, 48], Rh: [86, 62] }) },
-  bandPunch: { label: 'Arm straight out, reach a little farther', band: [4, 38], a: p(side, { Rs: [57, 35], Re: [72, 36], Rh: [88, 36] }), b: p(side, { Rs: [64, 35], Re: [79, 36], Rh: [96, 36] }) },
   pivotPickoff: { label: 'Back to your partner, turn and throw', props: ['ball'], dur: 1.8, a: p(front, { Re: [84, 34], Rh: [84, 18], Le: [40, 40], Lh: [30, 34], Lk: [48, 86], Lf: [42, 107], Rk: [72, 86], Rf: [78, 107] }), b: p(throwB, { Lk: [70, 88], Lf: [80, 107], Rk: [50, 88], Rf: [42, 107] }) },
   hammerTurns: { label: 'Turn the bat palm down, then palm up', props: ['hammer', 'table'], a: p(side, { Re: [66, 62], Rh: [86, 62] }), b: p(side, { Re: [66, 62], Rh: [86, 62] }) },
-  wristCurls: { label: 'Forearm on your leg, curl the wrist up, lower slowly', props: ['dbR', 'table'], a: p(side, { Re: [66, 62], Rh: [86, 66] }), b: p(side, { Re: [66, 62], Rh: [85, 54] }) },
+  wristCurls: { label: 'Roll the weight to your fingertips, close your hand, curl up', props: ['dbR', 'table'], a: p(side, { Re: [66, 62], Rh: [86, 66] }), b: p(side, { Re: [66, 62], Rh: [85, 54] }) },
   sleeperStretch: { label: 'Lie on your throwing side, ease the forearm toward the floor', a: p(sideLying, { Re: [40, 74], Rh: [52, 66], Le: [44, 82], Lh: [52, 68] }), b: p(sideLying, { Re: [40, 74], Rh: [56, 82], Le: [46, 74], Lh: [56, 80] }) },
 } satisfies Record<string, Fig>);
+FIGURES.bandChestFly = { ...FIGURES.bandFlies, label: 'Bring both hands together in front, then back slowly' };
+FIGURES.reverseThrowBall = { ...FIGURES.reverseThrow, band: undefined, props: ['ball'], label: 'Toss the ball behind you, thumb up' };
 if (FIGURES.pushUpPlus) FIGURES.pushUps = { ...FIGURES.pushUpPlus, label: 'Push-ups' };
 
 const SEGS: Array<[keyof Pose, keyof Pose, boolean]> = [

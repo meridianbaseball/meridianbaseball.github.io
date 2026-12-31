@@ -59,7 +59,7 @@ describe('bullpen to bullpen', () => {
     expect(at('catchPlay')).toBeLessThan(at('penCommand'));
   });
 
-  // The lightest weighted ball is allowed only as a hand weight for shoulder raises, never in a throw.
+  // A weighted ball is a hand weight for shoulder raises, or the optional easy reverse throw (tested in armCare). Never a forward throw.
   it('never prescribes weighted or plyo balls, pulldowns, run-and-guns or max-distance throws', () => {
     for (const f of ['good', 'tired', 'sore'] as const) for (const r of ['bullpen', 'recover', 'strength', 'prep'] as const) {
       const text = JSON.stringify(planForRole(f, r)).toLowerCase().replace('no max-distance', '').replaceAll('lightest weighted ball', '');
