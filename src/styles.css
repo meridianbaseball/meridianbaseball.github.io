@@ -804,6 +804,7 @@ details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pil
 
 /* One card per move, full width of the panel, so each one stands on its own */
 .steps .ex-list { margin: 12px 0 4px -44px; }
+.start-day > .steps > .ex-list { margin-left: 0; }
 .steps .ex-list li.ex-item { display: block; margin: 0 0 12px; padding: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 1px 3px rgba(0, 0, 0, .06); }
 .steps .ex-text summary { position: relative; padding: 0 0 0 60px; min-height: 46px; }
 .steps .ex-text summary .ex-play, .steps .ex-text summary .ex-fig { position: absolute; left: 0; top: 2px; width: 46px; height: 46px; }
