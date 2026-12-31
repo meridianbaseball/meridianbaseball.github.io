@@ -12,7 +12,7 @@ describe('road to the season', () => {
   it('before Jan 2 says when it starts and when 100% comes on schedule', () => {
     const r = ramp({ today: '2026-12-30', penDays: [], painDays: [], stopped: false });
     expect(r.state).toBe('not-started');
-    expect(r.headline).toBe('Week 1');
+    expect(r.headline).toBe('On track');
     expect(r.fullPlanned).toBe('2027-02-21');
     expect(weekStart(FULL_ROW)).toBe('2027-02-21');
   });

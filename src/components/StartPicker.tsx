@@ -47,7 +47,7 @@ export function StartPicker({ track, r, recent, ask, today, onSave }: Props) {
         })}
       </div>
       <p className="hint">If his arm hurts, don&rsquo;t pick any of these. Send him to the athletic trainer first.</p>
-      {cur && <p className="hint">Picked {prettyDate(cur.from)}. A new pick starts over from today.{r.state === 'catch' ? ` Throwing days on record since then: ${recent.since}. Ask if he did the catch before his first bullpen.` : ''} <button type="button" className="btn ghost" onClick={() => onSave(answered(track, today, null))}>Put him on the team schedule instead</button></p>}
+      {cur && <p className="hint">Picked {prettyDate(cur.from)}. A new pick starts over from today.{r.state === 'catch' ? ` Throwing days on record since then: ${recent.since}. Ask if he did the catch before he throws a bullpen.` : ''} <button type="button" className="btn ghost" onClick={() => onSave(answered(track, today, null))}>Put him on the team schedule instead</button></p>}
     </div>
   );
 }
