@@ -24,7 +24,7 @@ describe('arm care is two jobs', () => {
   });
   it('every exercise has a clip and a picture, except the ones that need only words', () => {
     const none = Object.keys(EX).filter((id) => !youtubeId(DEFAULT_VIDEOS[id] ?? ''));
-    expect(none.sort()).toEqual(['easyCardio', 'intervals', 'landStrong', 'mixedGrips', 'movingTarget', 'oneEye', 'penArm', 'penArsenal', 'penCommand', 'penVelo', 'sprints']);
+    expect(none.sort()).toEqual(['easyCardio', 'mixedGrips', 'movingTarget', 'oneEye', 'penArm', 'penArsenal', 'penCommand', 'penVelo', 'sprints']);
     for (const id of Object.keys(DEFAULT_VIDEOS)) expect(id === 'startRoutine' || !!EX[id], id).toBe(true);
   });
   it('asks only for the gear the team has', () => {

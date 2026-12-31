@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { db } from '../db';
 import type { Athlete, TrackId } from '../types';
-import { BASIS, PHASES, STEPS, TRACKS, WEEK, dayType, saveTrack, secondAllowed, trackLabel, weekCounts, withTrack, type Suggestion, type WeekCounts } from '../lib/track';
+import { BASIS, STEPS, TRACKS, WEEK, dayType, saveTrack, secondAllowed, trackLabel, weekCounts, withTrack, type Suggestion, type WeekCounts } from '../lib/track';
 import { FIRST_PRACTICE, planForRole } from '../plan/cycle';
 import { StepList } from '../plan/StepList';
 import { BANDS } from '../lib/soreness';
@@ -45,7 +45,7 @@ export function TrackPanel({ a, s, today }: { a: Athlete; s: Suggestion | undefi
 
 const SQUARES: Array<[string, (c: WeekCounts) => number, string]> = [
   ['Velocity', (c) => c.types.velo, 'velo'], ['Skill', (c) => c.types.skill, 'skill'], ['Recovery', (c) => c.types.recovery, 'recovery'], ['Off', (c) => c.types.off, 'off'],
-  ['Arm care', (c) => c.armCare, 'body'], ['Strength', (c) => c.strength, 'body'], ['Conditioning', (c) => c.conditioning, 'body'], ['Mobility', (c) => c.mobility, 'body'],
+  ['Warm-up', (c) => c.armCare, 'body'], ['Strength', (c) => c.strength, 'body'],
 ];
 
 /** One focus on one screen: its three steps, its week, and what it rests on. */
@@ -89,7 +89,6 @@ function WeekDays({ t }: { t: { main: TrackId; second: TrackId | null } }) {
       </div>
       <p><strong>{role === 'bullpen' ? 'Bullpen' : DAY_WORD[dayType(t, role, date)]}</strong>{focus && <span className="hint"> {focus.line}</span>}</p>
       <StepList blocks={plan.blocks} />
-      <p className="hint">{PHASES.map((x) => `${x.label}: ${x.dose}`).join('. ')}. No lifting on bullpen or game days from {new Date(`${FIRST_PRACTICE}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' })}.</p>
     </div>
   );
 }

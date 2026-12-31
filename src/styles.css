@@ -796,3 +796,5 @@ details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pil
 .arm-other { border-top: 1px solid var(--line); margin: 12px 0; padding-top: 6px; }
 .arm-other summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 700; color: var(--accent); }
 .arm-other summary::after { content: '\203A'; margin-left: 8px; font-size: 20px; } .arm-other[open] summary::after { transform: rotate(90deg); }
+
+.extra summary { cursor: pointer; min-height: 32px; }

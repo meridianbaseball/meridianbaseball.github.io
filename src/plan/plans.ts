@@ -1,7 +1,3 @@
-import { LEVELS, type Level } from '../lib/strengthGoals';
-
-/** Body-weight multiples from level 2 to 5, e.g. "1.25x, 1.5x, 1.75x, 2x". */
-const ratioPath = (pick: (l: Level) => number | null) => LEVELS.map(pick).filter((x): x is number => x != null).map((x) => `${x}x`).join(', ').replace(/, ([^,]+)$/, ' and $1');
 // The daily arm plans players see. Fixed, coach-approved content: the page only picks among these,
 // it never builds a workout on the spot. Source: "Meridian arm care routine (draft for trainer review)".
 // Doses: arm strength from the published Thrower's Ten (2 x 10 off-season, 1 x 10 once games start, hold 2 seconds at the top);
@@ -39,10 +35,14 @@ export const EX: Record<string, Exercise> = {
   reverseThrow: { id: 'reverseThrow', dose: '1 x 10, light', name: 'Band reverse throw', how: 'Face the band. Go from your follow-through back up to your throwing position. Take 3 seconds on the way down, that is the part that slows your arm.', band: true },
   forwardThrow: { id: 'forwardThrow', dose: '1 x 10, light', name: 'Band forward throw', how: 'Back to the band. Slow throwing motion in your own arm slot, all the way to your follow-through. Do not snap it.', band: true },
   bandPunch: { id: 'bandPunch', dose: '1 x 10, light', name: 'Band punch', how: 'Back to the band, arm straight out at shoulder height. Keep the elbow straight and reach a little farther, then let it back slowly.', band: true },
-  // The five strength moves. Mostly the muscles that slow the arm down, plus the forearm for the elbow.
+  // The lift, twice a week: hips, legs, push and pull. One leg at a time, so 20 lb kettlebells are enough to start (RJ's gear, Dec 30).
+  splitSquat: { id: 'splitSquat', dose: '3 x 10 each leg', name: 'Split squat, back foot up', how: 'Back foot on a bench, a 20 lb kettlebell in each hand. Lower until your back knee is just off the floor, then stand up strong. New to it? Start with no weight.' },
+  singleLegRdl: { id: 'singleLegRdl', dose: '3 x 10 each leg', name: 'Single-leg deadlift', how: 'Kettlebell in the hand opposite your standing leg. Push your hips back, back flat, until you feel your hamstring, then stand tall.' },
+  pushUps: { id: 'pushUps', dose: '3 sets, stop 2 short of your max', name: 'Push-ups', how: 'Straight line head to heels, chest to a fist off the floor.' },
+  oneArmRow: { id: 'oneArmRow', dose: '3 x 10 each arm', name: 'One-arm row', how: 'Bend over with a flat back, free hand on your knee or a bench. Pull the kettlebell to your hip, hold a second, 3 seconds down.' },
+  // The four arm strength moves. Mostly the muscles that slow the arm down, plus the forearm for the elbow.
   sideLyingEr: { id: 'sideLyingEr', dose: '3 x 10 to 15', name: 'Side-lying rotate out', how: 'Lie on your other side, elbow tucked at your side, lightest weighted ball in your hand. Turn your hand up to the ceiling, then take 3 seconds down. Work up to 5 lb. After that, go slower, not heavier.' },
   proneYT: { id: 'proneYT', dose: '3 x 10 to 15 each', name: 'Face-down Y and T raises', how: 'Face down on a bench or the floor. Raise your arms into a Y, thumbs up, 3 seconds down. Then into a T. Start with empty hands, then the lightest weighted ball. 5 lb is the most. After that, pause 2 seconds at the top.' },
-  oneArmRow: { id: 'oneArmRow', dose: '3 x 10 to 15 each arm', name: 'One-arm row', how: 'Bend over with a flat back, free hand on your knee or a bench. Pull a 10 lb weight or the 20 lb kettlebell to your hip, hold a second, 3 seconds down.' },
   hammerTurns: { id: 'hammerTurns', dose: '3 x 10 to 15 each way', name: 'Bat turns, both ways', how: 'Sit with your forearm on your leg and hold a bat near the middle. Turn it slowly palm down, then palm up. Hold closer to the handle to make it harder.' },
   wristCurls: { id: 'wristCurls', dose: '3 x 10 to 15 each way', name: 'Wrist curls, both ways', how: 'Forearm on your leg with a 5 lb weight, palm up. Curl your wrist up, 3 seconds down. Then palm down and lift the back of your hand. Move up to 10 lb when it gets easy.' },
   sleeperStretch: { id: 'sleeperStretch', dose: '5 x 1 minute', name: 'Sleeper stretch', how: 'Lie on your throwing side, elbow in front of you and bent 90 degrees. Use your other hand to ease your forearm toward the floor. Gentle, never painful. If it pinches, pull your arm across your chest instead.' },
@@ -60,21 +60,15 @@ export const EX: Record<string, Exercise> = {
   threadNeedle: { id: 'threadNeedle', dose: '8 each side', name: 'Thread the needle', how: 'Hands and knees. Reach one arm under your body, then open it up to the ceiling, eyes following the hand. Both sides.' },
   squeezeCarry: { id: 'squeezeCarry', dose: '1 carry each arm, 20 yards', name: 'Squeeze carry', how: 'Hold a 20 lb kettlebell in one hand. Squeeze as hard as you can, stand tall and walk 20 yards. Switch hands. Lighter if your strength coach says so.' },
   sprints: { id: 'sprints', dose: '6 x 20 yards, walk back', name: 'Short sprints', how: 'Fast but relaxed. Walk back and catch your breath before the next one, like the time between pitches.' },
-  intervals: { id: 'intervals', dose: '4 x 2 minutes, 2 minutes easy between', name: 'Hard run or bike', how: 'Work hard for 2 minutes, then go easy for 2, like an inning and then the dugout.' },
   easyCardio: { id: 'easyCardio', dose: '10 minutes', name: 'Easy bike or brisk walk', how: 'You should be able to talk the whole time.' },
-  broadJump: { id: 'broadJump', dose: '3 x 3', name: 'Broad jump', how: 'Swing your arms, jump forward off two feet and stick the landing. Walk back and reset every rep.' },
   medballRotation: { id: 'medballRotation', dose: '3 x 5 each side', name: 'Two-hand med ball throw into a wall', how: 'Side-on to the wall, ball at your back hip, both hands on it. Turn your hips and throw it into the wall as fast as you can. Use the ball your strength coach gives you.' },
   bodySplitSquat: { id: 'bodySplitSquat', dose: '3 x 10 each leg', name: 'Body-weight split squat', how: 'One foot forward, one back, hands on your hips. Lower until the back knee is just off the floor, then stand up tall.' },
   easyCatch: { id: 'easyCatch', dose: '20 to 25 throws', name: 'Easy catch play', how: 'Short and relaxed. Only as far as you can throw without strain.' },
-  // Lifts that make it single-leg and rotational.
-  singleLegRdl: { id: 'singleLegRdl', dose: '3 x 8 each leg', name: 'Single-leg Romanian deadlift', how: '20 lb kettlebell in the hand opposite your standing leg. Push your hips back, back flat, until you feel your hamstring, then stand tall.' },
-  cableChop: { id: 'cableChop', dose: '3 x 8 each side', name: 'Half-kneeling chop', how: 'One knee down, side-on to a band clipped up high. Pull it down across your body with both hands and turn your trunk. Hips stay still.' },
   // Catch-play drills by focus. Five throws each, inside the catch play he already does.
   movingTarget: { id: 'movingTarget', dose: '5 throws', name: 'Moving target', how: 'Your partner moves the glove to a new spot before every throw. Hit it, and change your tempo each time.', drill: true },
   oneEye: { id: 'oneEye', dose: '5 throws', name: 'One-eye throws', how: 'At 45 feet or closer. Close one eye, find the glove, throw easy. Open both eyes before the ball comes back.', drill: true },
   changeupCatch: { id: 'changeupCatch', dose: '5 throws', name: 'Changeup-grip catch', how: 'Changeup grip, fastball arm speed, at the distance you are already throwing.', drill: true },
   mixedGrips: { id: 'mixedGrips', dose: '5 throws', name: 'Mixed grips', how: 'Tell your partner a pitch and a spot, then throw it. Change both every throw. Easy effort.', drill: true },
-  landStrong: { id: 'landStrong', dose: '5 throws', name: 'Land strong', how: 'Stride, land on a firm front leg and throw over it. Hold your finish for a second.', drill: true },
   // Full-effort throwing on a velocity day (RJ, Dec 30). Regular baseball only, one kind a day, and the bullpen after it is short and easy.
   maxLongToss: { id: 'maxLongToss', dose: '8 to 10 throws at your farthest', name: 'Long toss, as far as you can', how: 'Loosen up on an easy arc and move back until you reach your farthest. Throw 8 to 10 there with a crow hop, resting between throws. Then work back in on a line for 5 or 6 throws. Regular baseball. Stop if it gets sore.' },
   pulldowns: { id: 'pulldowns', dose: '6 throws, a minute between', name: 'Pulldowns', how: 'After your full warm-up and catch play. Shuffle or crow hop into it and throw on a line into a net as hard as you can. Regular baseball, radar on, write down your best. Stop if it gets sore or your speed drops.' },
@@ -83,16 +77,8 @@ export const EX: Record<string, Exercise> = {
   penCommand: { id: 'penCommand', dose: 'Your planned pitches', name: 'New target every pitch', how: 'Call a spot before every pitch. Never the same spot twice in a row. Think only about the glove.' },
   penArsenal: { id: 'penArsenal', dose: 'Your planned pitches', name: 'Mix every pitch', how: 'First half: shape and feel, any strike is good. Second half: call the pitch and the spot, then hit it. Never the same pitch three times in a row.' },
   penArm: { id: 'penArm', dose: 'Your planned pitches', name: 'Smooth and easy', how: 'Same easy effort on every pitch, no radar. Stop if it gets sorer as you throw.' },
-  trapBar: { id: 'trapBar', dose: '3 x 5', name: 'Trap bar deadlift', how: `Feet under the bar, chest up, push the floor away. Use a weight you could lift 2 more times with good form. Goal for levels 2 to 5: ${ratioPath((l) => l.trapBar)} your body weight.` },
-  squat: { id: 'squat', dose: '3 x 5', name: 'Squat', how: `Brace, sit down between your heels, knees over toes, stand tall. Level 1 is goblet squats until your strength coach OKs your form. Goal for levels 2 to 5: ${LEVELS.filter((l) => l.squat && l.squat[0] === l.squat[1]).map((l) => `${l.squat?.[0]}x`).join(', ')}, then ${LEVELS[4].squat?.[0]}x to ${LEVELS[4].squat?.[1]}x your body weight.` },
-  splitSquat: { id: 'splitSquat', dose: '3 x 6 each leg', name: 'Rear-foot-elevated split squat', how: 'Back foot on a bench, front shin about straight up. Lower until the back knee is just off the floor. Goal: both legs lift the same weight, within about 10%.' },
-  chinUps: { id: 'chinUps', dose: '3 sets, stop 2 short of your max', name: 'Chin-ups', how: `Palms toward you, chin over the bar, all the way down each rep. Goal for levels 1 to 5: ${LEVELS.map((l) => l.chinUps).join(', ')} or more in a row.` },
-  pushUps: { id: 'pushUps', dose: '3 sets, stop 2 short of your max', name: 'Push-ups', how: `Straight line head to heels, chest to a fist off the floor. Goal for levels 1 to 5: ${LEVELS.map((l) => l.pushUps).join(', ')} or more in a row.` },
-  core: { id: 'core', dose: '2 x 20 seconds each side', name: 'Side plank to finish', how: 'Elbow under shoulder, straight line head to feet. Both sides.' },
 };
 
-export const lifts = [EX.trapBar, EX.squat, EX.splitSquat, EX.chinUps, EX.pushUps, EX.core];
-export const lowerLifts = [EX.trapBar, EX.squat, EX.splitSquat, EX.core];
 
 export const mobility = [EX.openBooks, EX.hip9090, EX.shoulderStretch, EX.balanceReach];
 /** The four light band moves, in order: back and front of the shoulder and the shoulder blade. */
@@ -100,14 +86,17 @@ export const bandSeries = [EX.rowRotate, EX.reverseThrow, EX.forwardThrow, EX.ba
 /** The whole warm-up, every day he throws or lifts. */
 export const armWarmup = [EX.dynamic, ...bandSeries];
 export const WARMUP: Block = { title: 'Warm-up', note: 'About 7 minutes. Light bands, one set. You should feel warm, not tired.', items: armWarmup };
-/** Two days a week, after lifting, never before throwing. */
-export const armStrength = [EX.sideLyingEr, EX.proneYT, EX.oneArmRow, EX.hammerTurns, EX.wristCurls];
+/** One stretch, the last thing every day he throws or lifts. */
+export const STRETCH: Block = { title: 'Stretch', note: 'About 5 minutes.', items: [EX.sleeperStretch] };
+export const LIFT: Block = { title: 'Lift', note: 'About 25 minutes. Throw the med ball first, while you are fresh. When it gets easy, go slower or heavier. 2 sets once games start.', items: [{ ...EX.medballRotation, dose: '3 x 5 each side' }, EX.splitSquat, EX.singleLegRdl, EX.pushUps, EX.oneArmRow] };
+export const LEGS: Block = { title: 'Lift', note: 'About 10 minutes. Legs only today.', items: [EX.splitSquat, EX.singleLegRdl] };
+/** After the lift, never before throwing. The row in the lift covers the upper back. */
+export const armStrength = [EX.sideLyingEr, EX.proneYT, EX.hammerTurns, EX.wristCurls];
 export const STRENGTH_TITLE = 'Arm strength';
-export const ARM_STRENGTH: Block = { title: STRENGTH_TITLE, note: 'About 15 minutes. When all 3 sets reach 15 clean reps, go up a little. 2 sets once games start. Not two days in a row. Hold the ball, never throw it.', items: armStrength };
+export const ARM_STRENGTH: Block = { title: STRENGTH_TITLE, note: 'About 12 minutes. When all 3 sets reach 15 clean reps, go up a little. 2 sets once games start. Hold the ball, never throw it.', items: armStrength };
 /** Recovery day mat flow, in order. Arm number 5 or more skips the two that put weight through the shoulder. */
 export const matFlow = [EX.rollDown, EX.deadBug, EX.singleLegBridge, EX.sideLyingLegLift, EX.sidePlank, EX.birdDog];
 export const matFlowNoShoulder = matFlow.filter((x) => x.id !== 'sidePlank' && x.id !== 'birdDog');
-export const afterThrowing = [EX.sleeperStretch];
 
 export interface Block { title: string; note?: string; items: Exercise[] }
 export interface Plan {
@@ -115,6 +104,8 @@ export interface Plan {
   /** Short lines shown above the workout, most important first. */
   say: string[];
   blocks: Block[];
+  /** Never required and never counted: folded away under his list. */
+  extra?: Exercise[];
   /** Pain: no exercises at all, only stop and tell. */
   stop?: boolean;
   /** What the next few days look like while the arm comes first. */
@@ -140,77 +131,38 @@ export const PAIN_PLAN: Plan = {
   next: [['Tomorrow', 'Your app shows work that doesn\u2019t use your arm.'], ['Once cleared', 'Three easy throwing days, then your next bullpen.']],
 };
 
+const EASY_CATCH = { ...EX.catchPlay, id: 'easyCatch', name: 'Easy catch play', how: 'Short and relaxed. Only as far as you can throw without strain.' };
+const REST: Block = { title: 'Loosen up', note: 'About 6 minutes. No bands.', items: mobility };
+
+/** The whole program: warm up, throw, stretch. Twice a week he also lifts. Nothing else is asked of him. */
 export const PLANS_BY_FEEL: Record<Exclude<Feel, 'pain'>, Record<DayKind, Plan>> = {
   good: {
     throw: {
-      headline: 'Warm up, then throw your planned work.',
+      headline: 'Warm up, throw, stretch.',
       say: [],
-      blocks: [
-        WARMUP,
-        { title: 'Throwing warm-up', note: 'About 10 minutes. Regular baseball only.', items: [EX.catchPlay, EX.rocker, EX.walkingWindup] },
-        { title: 'Throwing', note: 'Throw what your coach planned for today. If anything starts to hurt, stop and tell your coach.', items: [] },
-        { title: 'After throwing', note: 'About 5 minutes. Ice only if you want it.', items: afterThrowing },
-      ],
+      blocks: [WARMUP, { title: 'Throwing', note: 'Throw what your coach planned for today. If anything starts to hurt, stop and tell your coach.', items: [EX.catchPlay, { ...EX.rocker, dose: '5 throws' }] }, STRETCH],
+      extra: [EX.sprints],
     },
-    lift: {
-      headline: 'Warm up, lift, then arm strength.',
-      say: [],
-      blocks: [
-        WARMUP,
-        { title: 'Lift', note: 'Same lifts for everyone. Your strength coach places you in a level from 1 (Learn) to 5 (Elite), and you move up when you hit the numbers with good form. The goal is your own next level, not anyone else\u2019s.', items: lifts },
-        ARM_STRENGTH,
-      ],
-    },
-    off: {
-      headline: 'No throwing today.',
-      say: [],
-      blocks: [{ title: 'Mobility', note: 'About 6 minutes.', items: mobility }],
-    },
+    lift: { headline: 'Warm up, lift, stretch.', say: [], blocks: [WARMUP, LIFT, ARM_STRENGTH, STRETCH], extra: [EX.squeezeCarry] },
+    off: { headline: 'Day off. No throwing.', say: [], blocks: [], extra: matFlow },
   },
   tired: {
     throw: {
       headline: 'Catch play only today.',
       say: ['No bullpen and no hard throws unless your coach says otherwise.', tellCoach],
-      blocks: [
-        { title: 'Before throwing', note: 'Use your lightest band today.', items: [...armWarmup, { ...EX.catchPlay, name: 'Easy catch play', how: 'Short and relaxed on an easy arc. No long toss today.' }] },
-        { title: 'After throwing', note: 'Ice only if you want it.', items: afterThrowing },
-      ],
+      blocks: [{ ...WARMUP, note: 'About 7 minutes. Lightest band today.' }, { title: 'Easy throwing', note: 'About 10 minutes, nothing hard.', items: [EASY_CATCH] }, STRETCH],
     },
-    lift: {
-      headline: 'Light arm care, then lower body and core.',
-      say: ['Skip the shoulder weights today.'],
-      blocks: [
-        { title: 'Before lifting', note: 'Use your lightest band today.', items: armWarmup },
-        { title: 'Lift', note: 'Legs and core only today. No chin-ups or push-ups.', items: lowerLifts },
-      ],
-    },
-    off: {
-      headline: 'No throwing. Easy daily arm care.',
-      say: ['Check in again before your next practice.'],
-      blocks: [{ title: 'Daily arm care', note: 'About 6 minutes, slow and easy.', items: mobility }],
-    },
+    lift: { headline: 'Warm up, legs, stretch.', say: ['Skip the arm weights today.'], blocks: [{ ...WARMUP, note: 'About 7 minutes. Lightest band today.' }, LEGS, STRETCH] },
+    off: { headline: 'Day off. No throwing and no arm work.', say: [], blocks: [], extra: matFlow },
   },
   sore: {
-    throw: {
-      headline: 'No hard throwing today.',
-      say: ['Tell your coach before practice. Your coach decides whether you play light catch.', soreTwice],
-      blocks: [{ title: 'Arm care', note: 'Mobility only. No bands.', items: mobility }],
-    },
-    lift: {
-      headline: 'Mobility, then lower body and core only.',
-      say: ['Nothing that loads your throwing arm today.', soreTwice],
-      blocks: [
-        { title: 'Before lifting', note: 'Mobility only. No bands.', items: mobility },
-        { title: 'Lift', note: 'Legs and core only today. No chin-ups or push-ups.', items: lowerLifts },
-      ],
-    },
-    off: {
-      headline: 'Rest day. Mobility only.',
-      say: ['Tell your coach at your next practice.', soreTwice],
-      blocks: [{ title: 'Arm care', note: 'No bands.', items: mobility }],
-    },
+    throw: { headline: 'No hard throwing today.', say: ['Tell your coach before practice. Your coach decides whether you play light catch.', soreTwice], blocks: [REST] },
+    lift: { headline: 'Loosen up, then legs only.', say: ['Nothing that loads your throwing arm today.', soreTwice], blocks: [REST, { title: 'Legs, body weight', note: 'About 5 minutes. Nothing in your hands.', items: [EX.bodySplitSquat] }] },
+    off: { headline: 'Day off. Rest the arm.', say: [soreTwice], blocks: [], extra: matFlowNoShoulder },
   },
 };
+/** The day before a bullpen, and any other easy throwing day. */
+export const EASY_DAY: Plan = { headline: 'Easy day. Warm up, throw, stretch.', say: [], blocks: [WARMUP, { title: 'Easy throwing', note: 'About 10 minutes, nothing hard.', items: [EASY_CATCH, EX.rocker] }, STRETCH], extra: matFlow };
 
 /** Pain overrides the day: there is no workout to pick. */
 export function planFor(feel: Feel, day: DayKind | null): Plan | null {
