@@ -2,13 +2,13 @@
 // mound), without the max-distance long toss and with a shorter bullpen. Claude's draft for RJ, the trainer and the strength coach.
 import { useState } from 'react';
 import { addMinutes, clock, type SchedEvent } from '../lib/schedule';
-import { AFTER as PLAN_AFTER, EX, bandSeries, type Block } from './plans';
+import { AFTER as PLAN_AFTER, EX, bandSeries, moveWarmup, type Block } from './plans';
 import { ExerciseItems } from './StepList';
 import { WatchVideo } from './videos';
 
 /** Minutes before the first pitch that each step starts. */
 export const START_ROUTINE: Array<Block & { before: number }> = [
-  { before: 45, title: 'Loosen up', note: 'About 9 minutes. Break a sweat.', items: [EX.dynamic, EX.hip9090, EX.openBooks] },
+  { before: 45, title: 'Loosen up', note: 'About 8 minutes. Break a sweat.', items: moveWarmup },
   { before: 36, title: 'Bands, light', note: 'About 5 minutes. Easy, not a workout.', items: bandSeries.map((x) => ({ ...x, dose: '8 easy reps' })) },
   { before: 31, title: 'Med ball', note: 'About 3 minutes.', items: [{ ...EX.medballRotation, dose: '5 each side' }] },
   { before: 28, title: 'Catch play', note: 'About 12 minutes.', items: [{ ...EX.catchPlay, dose: 'Back, then in', how: 'Move back on an easy arc until your arm feels loose. Then work back in on a line. Last 5 throws firm, from about 60 feet. Not as far as you can today.' }] },

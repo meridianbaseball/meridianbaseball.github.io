@@ -7,7 +7,7 @@
 // Plain date rules, no AI. It never clears anyone, and a missed bullpen is never made up.
 import { SCALE_WORDS } from './armScale';
 import type { CheckIn, Concern } from '../types';
-import { EX, PAIN_PLAN, armWarmup, feelFromCheckIn, mobility, AFTER, type Block, type Feel, type Plan } from '../plan/plans';
+import { EX, PAIN_PLAN, lightWarmup, feelFromCheckIn, mobility, AFTER, type Block, type Feel, type Plan } from '../plan/plans';
 import { addDays, planForRole, type Role } from '../plan/cycle';
 
 export const BANDS: Array<{ range: string; name: string; feels: string; today: string }> = [
@@ -95,17 +95,17 @@ const MOBILITY: Block = { title: 'Mobility', note: 'About 8 minutes. No bands.',
 const BACK_DAYS: Array<{ headline: string; warm: Block; throwing: Block }> = [
   {
     headline: 'First day back. Short, easy catch.',
-    warm: { title: 'Warm up', note: 'About 7 minutes. Lightest band.', items: armWarmup },
+    warm: { title: 'Warm up', note: 'About 11 minutes. Lightest band.', items: lightWarmup },
     throwing: { title: 'Throw', note: '20 to 25 throws, no farther than 60 feet.', items: [{ ...EX.easyCatch, dose: '20 to 25 throws', how: 'No farther than 60 feet. Smooth and easy, no spin work and no drills. If it gets sorer as you throw, stop and tell your coach.' }] },
   },
   {
     headline: 'Second day back. Catch play, a little farther.',
-    warm: { title: 'Warm up', note: 'About 7 minutes. Light bands, one set.', items: armWarmup },
+    warm: { title: 'Warm up', note: 'About 11 minutes. Light bands, one set.', items: lightWarmup },
     throwing: { title: 'Throw', note: '30 to 35 throws, no farther than 90 feet.', items: [{ ...EX.easyCatch, dose: '30 to 35 throws', how: 'Move back slowly to 90 feet, then work back in. Still easy. If it gets sorer as you throw, stop and tell your coach.' }] },
   },
   {
     headline: 'Third day back. Normal catch play.',
-    warm: { title: 'Warm up', note: 'About 7 minutes. Light bands, one set.', items: armWarmup },
+    warm: { title: 'Warm up', note: 'About 11 minutes. Light bands, one set.', items: lightWarmup },
     throwing: { title: 'Throw', note: '40 to 45 throws. No mound yet.', items: [{ ...EX.easyCatch, dose: '40 to 45 throws', how: 'Out to 120 feet if it feels easy, then back in on a line. No mound yet.' }] },
   },
 ];

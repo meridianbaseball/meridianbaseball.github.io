@@ -6,14 +6,19 @@ import { DEFAULT_VIDEOS, youtubeId } from '../src/plan/videos';
 
 const ids = (p: { blocks: Array<{ items: Array<{ id: string }> }> }) => p.blocks.flatMap((b) => b.items.map((x) => x.id));
 describe('arm care is two jobs', () => {
-  it('the warm-up is one moving set and four light bands, first on every throwing or lifting day', () => {
-    expect(armWarmup.map((x) => x.id)).toEqual(['dynamic', ...bandSeries.map((x) => x.id)]);
+  it('the warm-up is moving first, then light bands, then one squeeze carry, first on every throwing or lifting day', () => {
+    expect(armWarmup.map((x) => x.id)).toEqual(['jog', 'swoops', 'karaoke', 'skaters', 'hip9090', 'buildUps', ...bandSeries.map((x) => x.id), 'squeezeCarry']);
     for (const r of ['bullpen', 'recover', 'strength', 'prep'] as const) expect(planForRole('good', r).blocks[0].items).toEqual(armWarmup);
     for (const r of ['bullpen', 'prep', 'strength', 'recover'] as const) {
       const { plan } = withTrack(planForRole('good', r), { main: 'velo', second: null }, r, 'good', { pct: 80, week: 4 } as never, '2027-02-10');
       const throwing = ids(plan).findIndex((x) => /^(easyCatch|catchPlay|maxLongToss|pulldowns|pen[A-Z])/.test(x));
       expect(ids(plan).indexOf('bandPunch')).toBeLessThan(throwing);
     }
+  });
+  it('a tired or just-back arm skips the hard squeeze, and nobody sprints all-out', () => {
+    expect(ids(planForRole('tired', 'recover'))).not.toContain('squeezeCarry');
+    expect(ids(planForRole('tired', 'recover'))).toContain('bandPunch');
+    expect(EX.buildUps.how).toMatch(/Never all-out/);
   });
   it('strength is never before throwing or the day before a bullpen, and only on a normal arm', () => {
     for (const x of armStrength) {

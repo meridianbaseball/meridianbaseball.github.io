@@ -53,7 +53,7 @@ describe('bullpen to bullpen', () => {
     const ids = planForRole('good', 'bullpen').blocks.flatMap((b) => b.items).map((x) => x.id);
     const at = (id: string) => ids.indexOf(id);
     for (const b of bandSeries) expect(ids).toContain(b.id);
-    expect(at('dynamic')).toBeLessThan(at(bandSeries[0].id));
+    expect(at('buildUps')).toBeLessThan(at(bandSeries[0].id));
     expect(at('sleeperStretch')).toBeGreaterThan(at('penCommand'));
     expect(at(bandSeries[bandSeries.length - 1].id)).toBeLessThan(at('catchPlay'));
     expect(at('catchPlay')).toBeLessThan(at('penCommand'));
