@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EX, PLAIN, armStrength, armWarmup, bandSeries } from '../src/plan/plans';
+import { EX, PLAIN, armStrength, armWarmup, bandSeries, hasArmStrength } from '../src/plan/plans';
 import { render } from '@testing-library/react';
 import { ExerciseItems } from '../src/plan/StepList';
 import { planForRole } from '../src/plan/cycle';
@@ -27,9 +27,14 @@ describe('arm care is two jobs', () => {
     for (const f of ['good', 'tired', 'sore', 'pain'] as const) for (const r of ['bullpen', 'recover', 'strength', 'prep', 'off'] as const) expect(ids(planForRole(f, r)).includes('firmFrontLeg')).toBe(f === 'good' && r === 'bullpen');
     expect(JSON.stringify(EX.firmFrontLeg)).not.toMatch(/\block/i);
   });
-  it('strength is never before throwing or the day before a bullpen, and only on a normal arm', () => {
+  it('full sets are never on or the day before a bullpen, arm work is after throwing, and only on a normal arm', () => {
     for (const x of armStrength) {
-      for (const r of ['bullpen', 'prep', 'off'] as const) expect(ids(planForRole('good', r))).not.toContain(x.id);
+      expect(ids(planForRole('good', 'off'))).not.toContain(x.id);
+      for (const r of ['bullpen', 'prep'] as const) {
+        const { blocks } = planForRole('good', r);
+        expect(blocks.some(hasArmStrength)).toBe(false);
+        expect(blocks[2].items.find((y) => y.id === x.id)?.dose).toMatch(/^1 x 10.*light$/);
+      }
       for (const r of ['bullpen', 'recover', 'strength', 'prep', 'off'] as const) for (const f of ['tired', 'sore', 'pain'] as const) expect(ids(planForRole(f, r))).not.toContain(x.id);
     }
     for (const r of ['bullpen', 'recover', 'strength', 'prep', 'off'] as const) for (const x of bandSeries) expect(ids(planForRole('sore', r))).not.toContain(x.id);
