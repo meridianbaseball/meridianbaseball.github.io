@@ -177,9 +177,11 @@ dd { margin: 0; }
 .slot.c-Z .slot-type, .slot.c-Z .slot-n, .slot.c-Z .slot-mph { color: #4d3f12; }
 .slot.c-O { background: #5d6673; color: #fff; border-color: #5d6673; }
 .slot.c-O .slot-type, .slot.c-O .slot-n, .slot.c-O .slot-mph { color: #dfe3e8; }
-.slot.planned { border-style: solid; border-color: var(--maize); }
 .slot.sel { outline: 3px solid var(--accent); outline-offset: 1px; }
-.lane-tools { margin: 6px 0 12px; }
+.call-means { font-size: 11px; line-height: 1.2; margin-top: 3px; }
+.call-help { margin-bottom: 8px; }
+.call-help-btn { width: 100%; font-weight: 700; }
+.call-help .panel { margin: 8px 0 0; }
 .finish { margin-top: 6px; }
 .lane-foot { margin-top: 14px; }
 .panel.stop { border-color: var(--miss); }
@@ -632,6 +634,15 @@ button.sched-tap { cursor: pointer; }
 .staff-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.08); }
 .add-coach { align-items: flex-end; }
 
+.add-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 14px; }
+.add-row .btn { padding: 10px 4px; font-size: 15px; }
+.day-time { display: block; font-size: 15px; }
+.names .chip small { opacity: 0.75; }
+.group-list { list-style: none; margin: 0 0 8px; padding: 0; }
+.group-list li { display: flex; flex-direction: column; padding: 8px 0; border-top: 1px solid var(--line); }
+.planner .event-form .toggle input, .planner .stack .toggle input { width: 20px; height: 20px; -webkit-appearance: auto; appearance: auto; padding: 0; margin: 0 8px 0 0; }
+.turns li:has(form) { display: block; }
+
 /* Pitcher page */
 .pitcher-head { align-items: center; gap: 14px; margin: 4px 0 12px; }
 .pitcher-head h1 { margin: 0; }
@@ -836,6 +847,9 @@ label.check input { width: 22px; min-height: 22px; margin: 0; }
 .move-acts .ex-video:has(iframe) { flex: 1 0 100%; }
 .move-acts .danger-text { margin-left: auto; }
 .btn.off { opacity: .5; }
+
+/* Best overall: velo group and trend, stacked at the right edge */
+.overall-pills { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 /* Settings: sign-in first, then the quieter first-time option; button rows never touch */
 .turn-on { margin-top: 14px; }
 #cloud .row + .row { margin-top: 8px; }

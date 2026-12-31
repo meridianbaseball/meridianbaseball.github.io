@@ -5,7 +5,7 @@ import { awayLine, timeLine, type Away, type SchedEvent, type SharedSchedule } f
 type Shown = SharedSchedule['events'][number];
 const at = (d: string) => new Date(`${d}T12:00:00Z`);
 const fmt = (d: string, o: Intl.DateTimeFormatOptions) => at(d).toLocaleDateString('en-US', { ...o, timeZone: 'UTC' });
-export const KIND_LABEL: Record<SchedEvent['kind'], string> = { open: 'Open throwing', lesson: 'Two at a time', practice: 'Practice', game: 'Game', date: 'Date' };
+export const KIND_LABEL: Record<SchedEvent['kind'], string> = { open: 'Open throwing', lesson: 'Pitching group', practice: 'Practice', game: 'Game', date: 'Date' };
 
 /** Loads the shared schedule and keeps the last copy on the phone, so it opens with no signal. */
 export function useTeamSchedule(kind: 'player' | 'staff'): { data: SharedSchedule | null; loading: boolean } {
@@ -48,7 +48,7 @@ export function ScheduleDays({ events, away, today }: { events: Shown[]; away: A
                   {shown.filter((e) => e.date === d).map((e) => {
                     const inner = (
                       <>
-                        <span className="sched-top"><strong>{e.title}</strong>{e.level !== 'All' && <span className="pill">{e.level}</span>}</span>
+                        <span className="sched-top"><strong>{e.title}</strong>{e.mine ? <span className="pill warn">Your time</span> : e.level !== 'All' ? <span className="pill">{e.level}</span> : e.who === 'team' ? <span className="pill">Whole team</span> : null}</span>
                         <span className="hint">{[timeLine(e), e.place].filter(Boolean).join(' · ')}</span>
                         {(e.blocks ?? []).length > 0 ? (
                           <details className="sched-more"><summary>{e.plan || 'The plan'}</summary><ol>{e.blocks!.map((b, i) => <li key={i}><strong>{b.min} min {b.title}</strong> {b.detail}</li>)}</ol></details>
@@ -74,12 +74,17 @@ export function ScheduleDays({ events, away, today }: { events: Shown[]; away: A
 
 /** Player app: read only. */
 export function TeamSchedule({ data, loading, today }: { data: SharedSchedule | null; loading: boolean; today: string }) {
+  const [show, setShow] = useState<'all' | 'game' | 'practice'>('all');
   if (!data) return <p className="hint">{loading ? 'Loading\u2026' : 'The schedule shows up here once your coaches share it.'}</p>;
   const out = data.away.filter((a) => a.to >= today);
+  const events = data.events.filter((e) => show === 'all' || (show === 'game' ? e.kind === 'game' : e.kind !== 'game' && e.kind !== 'date'));
   return (
     <>
       {out.length > 0 && <section className="panel"><h2>Coaches out</h2>{out.map((a) => <p key={a.who + a.from} className="away-line">{awayLine(a)}</p>)}</section>}
-      <ScheduleDays events={data.events} away={data.away} today={today} />
+      <div className="chips types" role="group" aria-label="Show">
+        {([['all', 'All'], ['game', 'Games'], ['practice', 'Practice']] as const).map(([v, label]) => <button key={v} className={`chip ${v === show ? 'on' : ''}`} aria-pressed={v === show} onClick={() => setShow(v)}>{label}</button>)}
+      </div>
+      <ScheduleDays events={events} away={data.away} today={today} />
     </>
   );
 }
@@ -93,7 +98,7 @@ export function NextUp({ data, today, onOpen }: { data: SharedSchedule | null; t
     <button className="panel next-up" onClick={onOpen}>
       <span className="hint">Next up</span>
       <strong>{when}{next.start ? `, ${timeLine({ ...next, end: '' })}` : ''}</strong>
-      <span>{next.kind === 'game' ? `${next.level} ${next.title}` : next.title}</span>
+      <span>{next.mine ? 'Your time: ' : ''}{next.kind === 'game' ? `${next.level} ${next.title}` : next.title}</span>
     </button>
   );
 }

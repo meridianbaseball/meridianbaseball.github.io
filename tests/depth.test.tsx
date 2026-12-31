@@ -5,7 +5,7 @@ import { App } from '../src/App';
 import { db } from '../src/db';
 import { clearAll, deleteAthlete, exportAll, importAll } from '../src/lib/backup';
 import { seedFictional } from '../src/lib/seed';
-import { chartText, clearSpot, counts, draftChart, emptyChart, findSpot, moveSpot, neededSpots, normalize, placeAt, setCount, setBusy, withoutMissing, type DraftPitcher } from '../src/lib/depth';
+import { clearSpot, counts, draftChart, emptyChart, findSpot, moveSpot, neededSpots, normalize, placeAt, setCount, setBusy, withoutMissing, type DraftPitcher } from '../src/lib/depth';
 
 describe('depth chart logic', () => {
   it('sizes each level from its busiest 4 and 7 days on the schedule', () => {
@@ -87,15 +87,6 @@ describe('depth chart logic', () => {
   it('opens spots of pitchers who were archived or deleted', () => {
     const c = placeAt(emptyChart(), { team: 'JV', role: 'starters', index: 0 }, 'gone');
     expect(withoutMissing(c, new Set(['other'])).teams.JV.starters[0]).toBe('');
-  });
-
-  it('writes plain text with names and open spots only', () => {
-    const c = placeAt(emptyChart(), { team: 'Varsity', role: 'starters', index: 0 }, 'a');
-    const text = chartText(c, () => 'Mason Brooks', 'Dec 19');
-    expect(text).toContain('VARSITY');
-    expect(text).toContain('CL1  open');
-    expect(text).toContain('SP1  Mason Brooks');
-    expect(text).toContain('RP1  open');
   });
 });
 

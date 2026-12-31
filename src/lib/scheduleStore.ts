@@ -106,7 +106,7 @@ export function useScheduleStore(getClient: () => Promise<SupabaseClient>): Sche
   useEffect(() => { if (ready) keepFirstGame(events); }, [ready, items]);
 
   // Players' copy: whichever coach's phone sees a change sends it, so it always ends up matching.
-  const shared = ready && settings.live && events.length ? JSON.stringify(forSharing(events, away)) : '';
+  const shared = ready && settings.live && events.length ? JSON.stringify(forSharing(events, away, settings.ids)) : '';
   const sent = useRef('');
   useEffect(() => {
     if (!shared || shared === sent.current) return;

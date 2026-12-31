@@ -32,10 +32,11 @@ import { clearAll } from '../src/lib/backup';
 import { SchedulePage } from '../src/pages/Schedule';
 import { TeamSchedule, NextUp } from '../src/components/ScheduleList';
 import {
-  DEFAULTS, GAMES, buildChanges, buildSchedule, checks, forSharing, giveTurns, isOut, turnCount, practiceDaysBefore, weekday, type Away, type SchedEvent, type SharedSchedule,
+  DEFAULTS, GAMES, buildChanges, buildSchedule, checks, dayProblems, forPlayer, forSharing, giveTurns, isOut, turnCount, practiceDaysBefore, weekday, type Away, type SchedEvent, type SharedSchedule,
 } from '../src/lib/schedule';
 import { coachInvite, readInvite } from '../src/lib/coachInvite';
 import { schedule } from '../src/plan/cycle';
+import { makeGroups, parseGames, syncPitchers } from '../src/lib/groups';
 import { throwingDates } from '../src/plan/PlanPage';
 
 const S = { ...DEFAULTS, wedStart1: '15:30', wedStart2: '17:00', weekdayStart: '15:30' };
@@ -80,7 +81,12 @@ describe('schedule builder', () => {
       const day = all.filter((e) => e.kind === 'lesson' && e.date === d).flatMap((e) => e.players!);
       expect(new Set(day).size).toBe(day.length);
     }
-    expect(JSON.stringify(forSharing(all, []))).not.toMatch(/P3|lesson/);
+    const shared = forSharing(all, [], { P3: 'id-3', P9: 'id-9' });
+    expect(JSON.stringify(shared)).not.toMatch(/P3|coachNote|Film a few/);
+    const his = (id: string) => forPlayer(shared, id)!.events.filter((e) => e.date === '2027-01-06' && e.kind === 'lesson');
+    expect(his('id-3').map((e) => [e.start, e.title, e.mine])).toEqual([['18:50', 'Time with a coach', true]]);
+    expect(his('id-7')).toEqual([]);
+    expect(JSON.stringify(forPlayer(shared, 'id-3'))).not.toMatch(/id-9/);
   });
   it('moves a Wednesday to Tuesday and finishes Saturday early when he is only free mornings', () => {
     const b = buildSchedule(S, [away('2027-02-10', '2027-02-14', '09:00')]);
@@ -138,18 +144,19 @@ describe('coaches planning together', () => {
     localStorage.setItem('playerApp.coachLogin', '{"username":"c","password":"p"}');
     const u = userEvent.setup();
     render(<SchedulePage />);
-    await u.click(await screen.findByRole('button', { name: 'Add my days out' }));
+    await u.click(await screen.findByText('Days coaches are out'));
+    await u.click(screen.getByRole('button', { name: 'Add my days out' }));
     await u.type(screen.getByLabelText('First day out'), '2027-02-17');
     await u.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Coach Rouse out Feb 17');
-    await u.click(screen.getByRole('button', { name: 'Build the schedule' }));
+    await u.click(screen.getByRole('button', { name: 'Fill in the season' }));
     await screen.findByRole('button', { name: /^Sat ?2\D/ });
     expect(stored('b-2027-02-17-1')!.date).toBe('2027-02-16'); // held the day before he is out
     await u.click(screen.getByRole('button', { name: /^Sat ?2\D/ }));
     expect(screen.getByText(/No teaching and no running drills/)).toBeTruthy();
     await u.click(screen.getByRole('button', { name: 'Show to players' }));
     await waitFor(() => expect(server.shared).toBeTruthy(), { timeout: 3000 });
-    expect(JSON.stringify(server.shared)).not.toMatch(/coachNote|groupMin|"teach"|lead/);
+    expect(JSON.stringify(server.shared)).not.toMatch(/coachNote|groupMin|"teach"|"lead"/);
     cleanup();
 
     server.uid = 'u2';
@@ -158,7 +165,7 @@ describe('coaches planning together', () => {
     await u.click(screen.getByRole('button', { name: 'I can\u2019t make it' }));
     expect(document.querySelector('.who-out')!.textContent).toBe('Out: Coach Two');
     await u.click(screen.getByRole('button', { name: 'Edit' }));
-    const form = screen.getByLabelText('What').closest('form')!;
+    const form = screen.getByLabelText('Date').closest('form')!;
     await u.clear(within(form).getByLabelText('Part 2 minutes'));
     await u.type(within(form).getByLabelText('Part 2 minutes'), '20');
     await u.selectOptions(within(form).getByLabelText('Who runs it'), 'Coach Two');
@@ -168,10 +175,10 @@ describe('coaches planning together', () => {
     await screen.findByText('Last change: Coach Two');
     await u.click(screen.getAllByRole('button', { name: 'I\u2019ll take it' })[0]);
     await waitFor(() => expect(stored('t-2027-01-02-1')!.lead).toBe('Coach Two'));
-    await u.click(screen.getByText('Whose turn it is'));
+    await u.click(screen.getByText('Pitchers and groups'));
     await u.type(screen.getByLabelText(/First name and last initial/), 'Avery S., Blake T., Casey R.');
     await u.click(screen.getByRole('button', { name: 'Add pitchers' }));
-    await u.click(await screen.findByRole('button', { name: 'Give out turns evenly' }));
+    await u.click(await screen.findByRole('button', { name: 'Deal the two-player groups out evenly' }));
     await waitFor(() => expect(stored('t-2027-01-02-1')!.players).toEqual(['Avery S.', 'Blake T.']));
     expect(stored('t-2027-01-02-1')!.lead).toBe('Coach Two');
     // The first coach's days out and build are untouched.
@@ -201,5 +208,126 @@ describe('what players see', () => {
     expect(roles['2027-02-10']).toBe('recover');
     expect(roles['2027-02-13']).toBe('bullpen');
     expect(roles['2027-02-14']).toBe('off');
+  });
+});
+
+describe('games, practices and groups by hand', () => {
+  const stored = () => server.items.filter((x) => x.kind === 'event').map((x) => x.data as SchedEvent).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+  const names = ['Avery S.', 'Blake T.', 'Casey R.', 'Drew M.', 'Ellis K.'];
+  const open = async () => {
+    localStorage.setItem('playerApp.coachLogin', '{"username":"c","password":"p"}');
+    server.items = [{ id: 'settings', kind: 'settings', data: { pitchers: names, ids: Object.fromEntries(names.map((n, i) => [n, `id-${i}`])) }, by_name: '' }];
+    render(<SchedulePage />);
+    await screen.findByRole('button', { name: 'Add games' });
+    return userEvent.setup();
+  };
+  const fill = async (u: ReturnType<typeof userEvent.setup>, label: string | RegExp, v: string) => { const el = screen.getByLabelText(label); await u.clear(el); await u.type(el, v); };
+
+  it('puts in the posted games once, adds one, and pastes a list', async () => {
+    const u = await open();
+    await u.click(screen.getByRole('button', { name: 'Add games' }));
+    await u.click(screen.getByRole('button', { name: 'Put in the 21 posted games' }));
+    await waitFor(() => expect(stored()).toHaveLength(21));
+    await u.click(screen.getByRole('button', { name: 'Add games' }));
+    expect(screen.queryByRole('button', { name: /posted games/ })).toBeNull();
+    await u.click(screen.getByRole('button', { name: 'Freshman' }));
+    await u.click(screen.getByRole('button', { name: 'Away' }));
+    await fill(u, 'Other team', 'Kuna');
+    await fill(u, 'Date', '2027-03-24');
+    await fill(u, 'Start', '16:00');
+    await u.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(stored().find((e) => e.level === 'Freshman')).toMatchObject({ date: '2027-03-24', start: '16:00', title: 'at Kuna', kind: 'game', place: 'Away' }));
+    await u.click(screen.getByRole('button', { name: 'Add games' }));
+    await u.click(screen.getByRole('button', { name: 'Paste a list' }));
+    await u.click(screen.getByRole('button', { name: 'JV' }));
+    await u.type(screen.getByLabelText(/One game on each line/), 'Mon 3/29 4:00 PM vs Eagle\nApr 3 @ Boise 11am\n3/25 16:00 vs Centennial\nno date here');
+    expect(screen.getByText('1 already on the schedule.')).toBeTruthy();
+    expect(screen.getByText(/read: no date here/)).toBeTruthy();
+    await u.click(screen.getByRole('button', { name: 'Save 2 games' }));
+    await waitFor(() => expect(stored()).toHaveLength(24));
+  });
+
+  it('repeats a team practice around game days, and warns before a Sunday or a fourth hour', async () => {
+    const u = await open();
+    await u.click(screen.getByRole('button', { name: 'Add practice' }));
+    await fill(u, 'Date', '2027-03-08');
+    await fill(u, 'Start', '15:30');
+    await fill(u, 'End', '19:00');
+    expect(screen.getByRole('button', { name: 'Save anyway' })).toBeTruthy();
+    expect(screen.getByText(/3 hours of practice in a day: Mar 8/)).toBeTruthy();
+    await fill(u, 'End', '17:30');
+    await u.click(screen.getByLabelText('Repeat every week'));
+    for (const d of ['Tue', 'Wed']) await u.click(screen.getByRole('button', { name: d }));
+    await fill(u, 'Last day', '2027-03-17');
+    await u.click(screen.getByRole('button', { name: 'Save 6 practices' }));
+    await waitFor(() => expect(stored()).toHaveLength(6));
+    expect(stored()[0]).toMatchObject({ title: 'Team practice', kind: 'practice', who: 'team' });
+    await u.click(screen.getByRole('button', { name: 'Edit' }));
+    await fill(u, 'Date', '2027-03-07');
+    expect(screen.getByText(/Sunday practice: Mar 7/)).toBeTruthy();
+    await u.click(screen.getByRole('button', { name: 'Delete this and later ones' }));
+    await u.click(screen.getByRole('button', { name: 'Tap again to delete 6' }));
+    await waitFor(() => expect(stored()).toHaveLength(0));
+  });
+
+  it('makes groups of two in January, moves a pitcher, and calls three open throwing', async () => {
+    const u = await open();
+    await u.click(screen.getByRole('button', { name: 'Make groups' }));
+    await fill(u, 'Date', '2027-01-06');
+    await fill(u, 'First group starts', '15:30');
+    await u.click(screen.getByRole('button', { name: 'Save groups' }));
+    await waitFor(() => expect(stored().map((e) => [e.start, e.end, e.kind, e.players])).toEqual([
+      ['15:30', '15:50', 'lesson', ['Avery S.', 'Blake T.']], ['15:50', '16:10', 'lesson', ['Casey R.', 'Drew M.']], ['16:10', '16:30', 'lesson', ['Ellis K.']],
+    ]));
+    await u.click(screen.getByRole('button', { name: 'Change group 1' }));
+    await u.click(screen.getByRole('button', { name: /^Casey R\./ }));
+    expect(screen.getByText(/Three or more before Feb 26 is open throwing/)).toBeTruthy();
+    await u.click(screen.getByRole('button', { name: 'Blake T.' }));
+    expect(screen.getByText(/teach all you want, with nobody else/)).toBeTruthy();
+    await u.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(stored().map((e) => e.players)).toEqual([['Avery S.', 'Casey R.'], ['Drew M.'], ['Ellis K.']]));
+  });
+});
+
+describe('group rules', () => {
+  const practice = (p: Partial<SchedEvent>): SchedEvent => ({ id: Math.random().toString(36), date: '2027-03-01', start: '15:00', end: '17:00', kind: 'practice', title: '', place: '', level: 'All', plan: '', coachNote: '', groupMin: 0, built: false, updatedAt: '', ...p });
+  it('counts 3 hours for each player, not for the field', () => {
+    const team = practice({ who: 'team' });
+    const a = practice({ who: 'picked', players: ['A'], start: '17:00', end: '18:00' });
+    const b = practice({ who: 'picked', players: ['B'], start: '18:00', end: '19:00' });
+    expect(dayProblems([team, a, b], ['A', 'B'])).toEqual([]);
+    expect(dayProblems([team, a, { ...b, players: ['A'] }], ['A', 'B'])[0]).toMatch(/3 hours/);
+    expect(dayProblems([practice({ level: 'Varsity' }), practice({ level: 'JV', start: '17:00', end: '19:00' })], ['A'])).toEqual([]);
+    expect(dayProblems([a, { ...b, players: ['A'], start: '17:30' }], [])[0]).toMatch(/same time \(A\)/);
+  });
+  it('names a pitcher whose groups leave him short of 10 practice days', () => {
+    const built = buildSchedule(S, []).map((e) => (e.date === '2027-03-05' ? { ...e, who: 'picked' as const, players: ['A'] } : e));
+    const text = checks(built, [], ['A', 'B']).map((c) => c.text).join('\n');
+    expect(text).toMatch(/Each player needs 10: B has 9/);
+  });
+  it('deals groups to whoever has had the fewest, once a day, across repeats', () => {
+    const names = ['A', 'B', 'C', 'D', 'E'];
+    const g = makeGroups({ dates: ['2027-01-06', '2027-01-13', '2027-03-03'], start: '15:00', minutes: 20, groups: 2, size: 2, place: '', lead: '', plan: '' }, [], names);
+    const n = [...turnCount(g, names).values()];
+    expect(Math.max(...n) - Math.min(...n)).toBeLessThanOrEqual(1);
+    expect(g.map((e) => e.kind)).toEqual(['lesson', 'lesson', 'lesson', 'lesson', 'practice', 'practice']);
+  });
+  it('keeps the pitcher list on the roster', () => {
+    const r = (id: string, name: string, gone = false) => ({ id, name, gone });
+    const one = syncPitchers({ pitchers: ['Ann B.', 'RJ R.', 'Typed T.'] }, [r('1', 'Ann B.'), r('2', 'Ann B.'), r('3', 'RJ R.', true)])!;
+    expect(one.pitchers).toEqual(['Ann B.', 'Ann B. 2', 'Typed T.']);
+    expect(one.ids).toEqual({ 'Ann B.': '1', 'Ann B. 2': '2' });
+    expect(syncPitchers(one, [r('1', 'Ann B.'), r('2', 'Ann B.')])).toBeNull();
+    expect(syncPitchers({ pitchers: ['Typed T.'], ids: one.ids }, [r('1', 'Ann B.'), r('2', 'Ann B.')])).toBeNull(); // taken off by hand, stays off
+    expect(syncPitchers(one, [r('1', 'Ann C.'), r('2', 'Ann B.')])!.renamed).toEqual({ 'Ann B.': 'Ann C.' });
+    expect(syncPitchers(one, [])).toBeNull();
+  });
+  it('reads games however they are written', () => {
+    const read = (t: string) => parseGames(t, 'JV').games.map((g) => [g.date, g.start, g.title])[0];
+    expect(read('Thu, Mar 25 at Eagle at 4:30 PM')).toEqual(['2027-03-25', '16:30', 'at Eagle']);
+    expect(read('4/6/27\t7:00p\tvs. Mountain Home')).toEqual(['2027-04-06', '19:00', 'vs Mountain Home']);
+    expect(read('2027-04-10 Sun Valley 11:00 AM')).toEqual(['2027-04-10', '11:00', 'vs Sun Valley']);
+    expect(read('3/16 @ Rocky Mountain')).toEqual(['2027-03-16', '', 'at Rocky Mountain']);
+    expect(parseGames('2/31 vs Kuna\n3/9', 'JV').unread).toEqual(['2/31 vs Kuna', '3/9']);
   });
 });
