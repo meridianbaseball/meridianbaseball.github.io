@@ -8,7 +8,6 @@ import { ArmStrengthPage } from './pages/ArmStrength';
 import { LiftsPage } from './pages/Lifts';
 import { useHashRoute, useTopOn } from './components/common';
 import { Brand } from './components/Brand';
-import { Messages } from './pages/Messages';
 import { More } from './pages/More';
 import { CoachesPage } from './pages/Coaches';
 import { DepthChart } from './pages/DepthChart';
@@ -17,14 +16,11 @@ import { SlowMoCheck } from './pages/SlowMoCheck';
 import { FocusPage } from './pages/Focus';
 import { ExerciseVideos } from './pages/ExerciseVideos';
 import { AthleteForm } from './pages/AthleteForm';
-import { Intake } from './pages/Intake';
 import { CardView } from './pages/CardView';
 import { Chart } from './pages/Chart';
 import { Lanes } from './pages/Lanes';
 import { PaperEntry } from './pages/PaperEntry';
-import { Practice } from './pages/Practice';
 import { Helper } from './pages/Helper';
-import { ImportHelper } from './pages/ImportHelper';
 import { PrintCards } from './pages/PrintCards';
 import { Progress } from './pages/Progress';
 import { Program } from './pages/Program';
@@ -40,7 +36,7 @@ const TABS: Array<[string, string, string]> = [
   ['/depth', 'Depth', 'M4 6h16M4 12h16M4 18h10'],
   ['/more', 'More', 'M5 12h.01M12 12h.01M19 12h.01'],
 ];
-const MORE_PATHS = ['/more', '/coaches', '/focus', '/videos', '/slow-mo', '/program', '/tests', '/lifts', '/arm-strength', '/schedule', '/practice', '/train', '/intake', '/settings'];
+const MORE_PATHS = ['/more', '/coaches', '/focus', '/videos', '/slow-mo', '/program', '/tests', '/lifts', '/arm-strength', '/schedule', '/train', '/settings'];
 
 export function App() {
   const route = useHashRoute();
@@ -54,10 +50,8 @@ export function App() {
   if (groupMatch) page = <Lanes key={groupMatch[1]} groupId={decodeURIComponent(groupMatch[1])} />;
   else if (cardMatch) page = <CardView key={cardMatch[1]} id={decodeURIComponent(cardMatch[1])} />;
   else if (path === '/practice/paper') page = <PaperEntry key={query} sessionId={param('session')} />;
-  else if (path === '/practice/messages') page = <Messages date={param('date')} />;
-  else if (path === '/practice/import') page = <ImportHelper />;
   else if (path === '/practice/print') page = <PrintCards groupId={param('group')} />;
-  else if (path.startsWith('/practice')) page = <Practice />;
+  else if (path === '/practice') page = <Chart key={query} pick={null} />;
   else if (path === '/program' || path.startsWith('/readiness')) page = <Program key={query} pick={param('p')} />;
   else if (path === '/chart') page = <Chart key={query} pick={param('p')} />;
   else if (path === '/depth') page = <DepthChart />;
@@ -74,7 +68,6 @@ export function App() {
   else if (athleteMatch && athleteMatch[1] !== 'new' && !athleteMatch[1].endsWith('/edit')) page = <PitcherPage key={athleteMatch[1]} id={decodeURIComponent(athleteMatch[1])} />;
   else if (athleteMatch) page = <AthleteForm key={athleteMatch[1] + query} id={decodeURIComponent(athleteMatch[1].replace(/\/edit$/, ''))} staff={param('staff') === '1'} />;
   else if (route.startsWith('/train')) page = <Trainer />;
-  else if (route.startsWith('/intake')) page = <Intake />;
   else if (route.startsWith('/settings')) page = <Settings />;
   else page = <Roster />;
 
@@ -89,7 +82,7 @@ export function App() {
     );
   }
 
-  const active = athleteMatch ? '/roster' : MORE_PATHS.some((p) => path.startsWith(p)) ? '/more' : TABS.find(([p]) => path.startsWith(p))?.[0] ?? '/roster';
+  const active = athleteMatch ? '/roster' : path.startsWith('/practice') ? '/chart' : MORE_PATHS.some((p) => path.startsWith(p)) ? '/more' : TABS.find(([p]) => path.startsWith(p))?.[0] ?? '/roster';
 
   return (
     <div className="app">

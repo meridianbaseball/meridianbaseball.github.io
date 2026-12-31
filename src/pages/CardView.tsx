@@ -27,7 +27,7 @@ export function CardView({ id }: { id: string }) {
   const [count, setCount] = useState('');
 
   if (data === undefined) return null;
-  if (data === null) return <p>Card not found. <a href="#/practice">Back to Practice</a></p>;
+  if (data === null) return <p>Card not found. <a href="#/roster">Back to Roster</a></p>;
   const { s, rows, athlete, day, others, previous } = data;
   const ceiling = s.ceiling ?? null;
   const over = ceiling !== null && day.usedToday > ceiling;
@@ -92,7 +92,7 @@ export function CardView({ id }: { id: string }) {
       </section>
 
       {s.note && <section className="panel"><h2>Notes</h2><p>{s.note}</p></section>}
-      <button className="btn ghost" onClick={() => navigate('/practice')}>Practice home</button>
+      <button className="btn ghost" onClick={() => navigate(athlete ? `/athlete/${encodeURIComponent(athlete.id)}` : '/roster')}>{athlete ? 'His page' : 'Roster'}</button>
     </div>
   );
 }
