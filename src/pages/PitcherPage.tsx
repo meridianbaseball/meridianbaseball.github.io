@@ -35,7 +35,8 @@ import { catchDay, penLine, rowOn } from '../lib/ramp';
 import { WorkingLines, WorkingOn } from '../components/WorkingOn';
 import { isSet, saveWorking, withDrill } from '../lib/working';
 import { RampPanel } from '../components/RampPanel';
-import { VideoContext, useVideos, type Videos } from '../plan/videos';
+import { VideoContext, type Videos } from '../plan/videos';
+import { EditsContext, applyEdits, useMoves } from '../plan/moves';
 
 /** What he ticked off in the player app, the last 7 days. Empty when the coach login is off or he has no login. */
 function useDoneDays(athleteId: string, today: string): ArmCareLog[] | null {
@@ -91,7 +92,7 @@ export function PitcherPage({ id }: { id: string }) {
   const today = boiseDate();
   const events = useCoachEvents();
   const doneDays = useDoneDays(id, today);
-  const videos = useVideos(playerAppOn() ? ensureCoach : null);
+  const { videos, edits } = useMoves(playerAppOn() ? ensureCoach : null);
   const [pick, setPick] = useState(0);
   const [checkIn, setCheckIn] = useState(false);
   const [playerView, setPlayerView] = useState(false);
@@ -174,7 +175,7 @@ export function PitcherPage({ id }: { id: string }) {
           ? <CheckInForm athleteId={id} date={today} lastScale={arm.find((c) => c.date < today && typeof c.armScale === 'number')?.armScale ?? null} onDone={() => setCheckIn(false)} />
           : <p><button className="btn small" onClick={() => setCheckIn(true)}>Arm check-in</button></p>)}
         {turn && dayFeel !== 'pain' && <p className="today-line">{turn.kind === 'lesson' ? 'Two at a time' : 'His group'}{turn.start ? ` at ${clock(turn.start)}` : ''}{turn.lead ? ` with ${turn.lead}` : ''}.</p>}
-        <ShowSources.Provider value={coach}><VideoContext.Provider value={videos}><PlanView plan={withDrill(withPen(plan, penLine(road, sel.date)), armNow, sel.role, a.working?.drill)} feel={dayFeel} day={null} onReset={() => setPick(0)} resetLabel="Back to today" hideReset quiet focus={focus} /></VideoContext.Provider></ShowSources.Provider>
+        <ShowSources.Provider value={coach}><VideoContext.Provider value={videos}><EditsContext.Provider value={edits}><PlanView plan={withDrill(withPen(applyEdits(plan, edits, armNow.stage === 'full'), penLine(road, sel.date)), armNow, sel.role, a.working?.drill)} feel={dayFeel} day={null} onReset={() => setPick(0)} resetLabel="Back to today" hideReset quiet focus={focus} /></EditsContext.Provider></VideoContext.Provider></ShowSources.Provider>
       </section>
 
       <div className="folds">

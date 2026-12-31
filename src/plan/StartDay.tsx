@@ -1,16 +1,19 @@
-// Game day for the starting pitcher: 45 minutes, in the order Trevor Bauer uses (loosen up, bands, med ball, catch,
+// Game day for the starting pitcher: 45 minutes. Its exercises start as the same list as pre throw (RJ, Dec 31) and coaches edit them
+// apart from it, under Pre game. The order is Trevor Bauer's (loosen up, bands, med ball, catch,
 // mound), without the max-distance long toss and with a shorter bullpen. Claude's draft for RJ, the trainer and the strength coach.
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { addMinutes, clock, type SchedEvent } from '../lib/schedule';
-import { AFTER as PLAN_AFTER, EX, bandSeries, moveWarmup, type Block } from './plans';
+import { AFTER as PLAN_AFTER, EX, armWarmup, moveWarmup, type Block } from './plans';
+import { EditsContext, ROUTINE, editBlock, isRemoved, nameOf, type Section } from './moves';
 import { ExerciseItems } from './StepList';
-import { WatchVideo } from './videos';
+import { DEFAULT_VIDEOS, VideoContext, WatchVideo } from './videos';
 
+/** Moves a coach adds to pre game go at the end of this step. */
+const ARM_STEP = 'Get your arm ready';
 /** Minutes before the first pitch that each step starts. */
 export const START_ROUTINE: Array<Block & { before: number }> = [
-  { before: 45, title: 'Loosen up', note: 'About 8 minutes. Break a sweat.', items: moveWarmup },
-  { before: 36, title: 'Bands, light', note: 'About 5 minutes. Easy, not a workout.', items: bandSeries.map((x) => ({ ...x, dose: '8 easy reps' })) },
-  { before: 31, title: 'Med ball', note: 'About 3 minutes.', items: [{ ...EX.medballRotation, dose: '5 each side' }] },
+  { before: 45, title: 'Get moving', note: 'About 8 minutes. Break a sweat.', items: moveWarmup },
+  { before: 36, title: ARM_STEP, note: 'About 8 minutes. Easy, not a workout.', items: [...armWarmup.slice(moveWarmup.length), EX.firmFrontLeg].map((x) => ({ ...x, part: undefined })) },
   { before: 28, title: 'Catch play', note: 'About 12 minutes.', items: [{ ...EX.catchPlay, dose: 'Back, then in', how: 'Move back on an easy arc until your arm feels loose. Then work back in on a line. Last 5 throws firm, from about 60 feet. Not as far as you can today.' }] },
   { before: 16, title: 'Bullpen', note: '20 to 25 pitches, then stop.', items: [{ ...EX.pen, name: 'Get ready for the first hitter', dose: '20 to 25 pitches', how: '8 fastballs to both sides. 6 changeups and curveballs. 6 from the stretch. Then pitch to a pretend first hitter.' }] },
   { before: 5, title: 'Get set', note: 'Water, a few deep breaths, walk out.', items: [] },
@@ -21,9 +24,19 @@ const AFTER: Block = { title: 'After you pitch', note: 'About 5 minutes.', items
 export function StartDay({ events, day, armOk }: { events: Array<Pick<SchedEvent, 'id' | 'kind' | 'date' | 'start' | 'level' | 'title'>>; day: string; armOk: boolean }) {
   const games = events.filter((e) => e.kind === 'game' && e.date === day);
   const [pick, setPick] = useState(0);
+  const edits = useContext(EditsContext);
+  const videos = useContext(VideoContext);
   if (!games.length) return null;
   if (!armOk) return <p className="panel moved-line">Game today. Tell your coach how your arm feels before you warm up.</p>;
   const game = games[Math.min(pick, games.length - 1)];
+  const steps = START_ROUTINE.map((b) => {
+    const s: Section | null = b.before > 30 ? 'game' : null;
+    return editBlock(b, edits, s, { add: b.title === ARM_STEP });
+  }).filter((b) => b !== null);
+  // After a start it stays the stretch alone, so moves added to post throw are left out.
+  const after = editBlock(AFTER, edits, 'post', { add: false });
+  const routine = nameOf(edits, ROUTINE.id, ROUTINE.name);
+  const his = routine === ROUTINE.name && (!videos[ROUTINE.id] || videos[ROUTINE.id] === DEFAULT_VIDEOS[ROUTINE.id]);
   const when = (n: number) => (game.start ? clock(addMinutes(game.start, -n)) : `${n} min`);
   return (
     <details className="panel start-day">
@@ -34,10 +47,9 @@ export function StartDay({ events, day, armOk }: { events: Array<Pick<SchedEvent
         </div>
       )}
       <p className="hint">{game.start ? `First pitch ${clock(game.start)}.` : 'Minutes before first pitch.'} Do this in place of today&rsquo;s list.</p>
-      <WatchVideo id="startRoutine" label="Watch Trevor Bauer&rsquo;s routine" />
-      <p className="hint">His is longer. Follow the steps and times here.</p>
+      {!isRemoved(edits, 'game', ROUTINE.id) && <><WatchVideo id={ROUTINE.id} label={`Watch ${routine}`} />{his && <p className="hint">His is longer. Follow the steps and times here.</p>}</>}
       <ol className="steps start-steps" aria-label="Start routine">
-        {[...START_ROUTINE.map((b) => ({ b, t: when(b.before) })), { b: AFTER, t: 'After' }].map(({ b, t }) => (
+        {[...steps.map((b) => ({ b, t: when(b.before) })), ...(after ? [{ b: after, t: 'After' }] : [])].map(({ b, t }) => (
           <li key={b.title}>
             <span className="start-when">{t}</span>
             {b.items.length === 0 ? <div className="step-text"><strong>{b.title}</strong><span className="hint">{b.note}</span></div> : (

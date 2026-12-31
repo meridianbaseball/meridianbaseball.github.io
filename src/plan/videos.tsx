@@ -1,6 +1,6 @@
 // Exercise videos: the coach picks one YouTube clip per exercise; every player on the team sees it.
 // Links only to youtube.com or youtu.be (the server checks too). Played inside the page from youtube-nocookie.com.
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export type Videos = Record<string, string>;
@@ -74,18 +74,6 @@ export async function saveVideo(sb: SupabaseClient, exerciseId: string, url: str
   if (res.error) throw new Error(/check/i.test(res.error.message) ? 'Paste a youtube.com or youtu.be link.' : res.error.message);
 }
 
-/** Loads the team's videos once with whichever client this page signs in with. */
-export function useVideos(getClient: (() => Promise<SupabaseClient>) | null): Videos {
-  const [v, setV] = useState<Videos>(() => { try { return JSON.parse(localStorage.getItem('exercise.videos') ?? '{}'); } catch { return {}; } });
-  useEffect(() => {
-    if (!getClient) return;
-    let live = true;
-    getClient().then(loadVideos).then((x) => { if (live) { setV(x); localStorage.setItem('exercise.videos', JSON.stringify(x)); } }, () => undefined);
-    return () => { live = false; };
-  }, [getClient]);
-  return v;
-}
-
 /** One picture per move: with a video there is no moving drawing. */
 export function useHasVideo(): (id: string) => boolean {
   const own = useContext(VideoContext);
@@ -93,9 +81,9 @@ export function useHasVideo(): (id: string) => boolean {
 }
 
 /** A small mark on the exercise line, so he can see there is a clip before opening it. */
-export function VideoMark({ id }: { id: string }) {
+export function VideoMark({ id, label = 'Video and how' }: { id: string; label?: string }) {
   const url = useContext(VideoContext)[id] ?? DEFAULT_VIDEOS[id];
-  return url && youtubeId(url) ? <span className="vid-mark">Video and how</span> : null;
+  return url && youtubeId(url) ? <span className="vid-mark">{label}</span> : null;
 }
 
 export function WatchVideo({ id, label = 'Watch video' }: { id: string; label?: string }) {
