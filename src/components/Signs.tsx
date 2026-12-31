@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Working } from '../types';
 import { WorkingLines } from './WorkingOn';
-import { answered, canTest, choicesFor, current, dueSigns, linksFor, loadBoard, loadPractice, loadSigns, savePractice, saveRound, score, shuffle, type Board, type Practice, type Sign } from '../lib/signs';
+import { answered, canTest, choicesFor, current, dueSigns, knownSigns, linksFor, loadBoard, loadPractice, loadSigns, savePractice, saveRound, score, shuffle, type Board, type Practice, type Sign } from '../lib/signs';
 
 export type Links = Record<string, string>;
 
@@ -19,12 +19,13 @@ export function SignLook({ s, links }: { s: Sign; links: Links }) {
   );
 }
 
-export function StudyCard({ s, links }: { s: Sign; links: Links }) {
+export function StudyCard({ s, links, known }: { s: Sign; links: Links; known?: boolean }) {
   return (
     <section className="panel sign-card" aria-label={s.meaning}>
       <SignLook s={s} links={links} />
       <p className="sign-means"><span>Means</span>{s.meaning}</p>
       {s.aid && <p className="sign-aid"><span>Remember it</span>{s.aid}</p>}
+      {known && <p><strong>You know this one</strong></p>}
     </section>
   );
 }
@@ -120,11 +121,12 @@ export type SignsStart = 'practice' | 'test' | 'list';
 export function MentalPanel({ mine, working, onOpen }: { mine: MySigns; working?: Working | null; onOpen: (start: SignsStart) => void }) {
   if (!mine.signs.length) return null;
   const due = dueSigns(mine.signs, mine.rows, new Date()).length;
-  const last = score(mine.signs, mine.rows);
+  const known = knownSigns(mine.signs, mine.rows).length;
   return (
     <section className="panel working" aria-label="Mental">
       {working?.what ? <WorkingLines title="Mental" what={working.what} cue={working.cue} /> : <h2>Mental</h2>}
-      <p><strong>Signs:</strong> {due ? `${due} to practice` : 'all caught up'}{last.tested > 0 && `, ${last.right} of ${last.tested} right on your last test`}</p>
+      <p><strong>Signs:</strong> {due ? `${due} to practice` : 'all caught up'}</p>
+      <p><strong>You know:</strong> {known} of {mine.signs.length}</p>
       <div className="sign-choices two-up">
         <button className={`btn ${due ? 'primary' : ''}`} onClick={() => onOpen('practice')}>Practice</button>
         {canTest(mine.signs) && <button className="btn" onClick={() => onOpen('test')}>Take the test</button>}
@@ -149,6 +151,7 @@ function TeamBoard({ getClient }: { getClient: () => Promise<SupabaseClient> }) 
       <h2>Practice leaders</h2>
       {b.top.length > 0 ? <ul className="log-list">{b.top.map((x, i) => <li key={i}><span>{x.me ? <strong>{x.name} (you)</strong> : x.name}</span><span>{days(x.days)}</span></li>)}</ul> : <p>Nobody yet. Be the first.</p>}
       <p className="hint">Days practiced in the last 7.{!b.top.some((x) => x.me) && ` You: ${days(b.days)}.`}</p>
+      {b.known?.length > 0 && <><h2>Know the most signs</h2><ul className="log-list">{b.known.map((x, i) => <li key={i}><span>{x.me ? <strong>{x.name} (you)</strong> : x.name}</span><span>{x.n} of {b.total}</span></li>)}</ul></>}
       {!!b.answers && <p><strong>Team score:</strong> {Math.round((100 * (b.right ?? 0)) / b.answers)}% right</p>}
     </section>
   );
@@ -178,6 +181,7 @@ export function PlayerSigns({ mine, playerId, getClient, onBack, start = 'list' 
   }
   const due = dueSigns(signs, rows, new Date());
   const last = score(signs, rows);
+  const known = knownSigns(signs, rows);
   return (
     <div>
       <button className="btn ghost" onClick={onBack}>Back to Today</button>
@@ -185,11 +189,12 @@ export function PlayerSigns({ mine, playerId, getClient, onBack, start = 'list' 
         <button className="btn primary big" onClick={() => setRun({ list: due.length ? due : signs, test: false })}>{due.length ? `Practice ${due.length}` : 'Practice them all again'}</button>
         {canTest(signs) && <button className="btn big" onClick={() => setRun({ list: signs, test: true })}>Take the test</button>}
         {last.tested > 0 && <p className="hint">Your last answers: {last.right} of {last.tested} right. Your coaches see this.</p>}
+        <p className="hint">You know a sign once you get it right on tests on 3 different days, a week or more from first to last. A miss starts it over.</p>
         <p className="hint">Keep these inside the team. No screenshots.</p>
       </section>
       <TeamBoard getClient={getClient} />
       <h2>All the signs</h2>
-      {signs.map((s) => <StudyCard key={s.id} s={s} links={links} />)}
+      {signs.map((s) => <StudyCard key={s.id} s={s} links={links} known={known.includes(s)} />)}
     </div>
   );
 }

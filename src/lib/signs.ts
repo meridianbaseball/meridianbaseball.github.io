@@ -5,15 +5,18 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { StoredFsrs } from '../types';
 import { fromStored, toStored } from './memory';
 import { must } from './playerApp';
+import { boiseDate } from './bullpen';
 
 export type MediaKind = 'video' | 'image';
 export interface Media { path: string; kind: MediaKind }
 export interface Sign { id: string; meaning: string; look: string; aid: string; media: Media[]; v: number; shared: boolean; created_at: string }
-export interface Practice { player_id: string; sign_id: string; v: number; card: StoredFsrs | null; due: string | null; test_ok: boolean | null; tested_at: string | null }
+export interface Practice { player_id: string; sign_id: string; v: number; card: StoredFsrs | null; due: string | null; test_ok: boolean | null; tested_at: string | null; /** Days he got it right on a test since his last miss, and the first of them. */ right_days: number; right_from: string | null }
+/** A coach ran the signs live with him. */
+export interface LiveCheck { id: number; player_id: string; passed: boolean; at: string }
 /** Finished rounds, counted by the server. practices, days and last_practice leave tests out. */
 export interface Totals { player_id: string; practices: number; practices_week: number; days: number; days_week: number; tests: number; last_practice: string | null }
 /** What teammates see of each other: the team's score and who practiced on the most days this week. Never anyone's own score or a low place. */
-export interface Board { right: number | null; answers: number | null; days: number; top: Array<{ name: string; days: number; me: boolean }> }
+export interface Board { right: number | null; answers: number | null; days: number; top: Array<{ name: string; days: number; me: boolean }>; total: number; known: Array<{ name: string; n: number; me: boolean }> }
 export interface SignDraft { meaning: string; look: string; aid: string; keep: Media[]; add: Array<{ kind: MediaKind; blob: Blob }> }
 
 export const MAX_MEDIA = 3;
@@ -36,8 +39,25 @@ export function dueSigns(signs: readonly Sign[], rows: readonly Practice[], now:
 /** After an answer. A miss comes back soonest; each time he gets it, the wait grows. */
 export function answered(s: Sign, playerId: string, old: Practice | null, ok: boolean, test: boolean, now: Date): Practice {
   const next = scheduler.next(old?.card ? fromStored(old.card) : createEmptyCard(now), now, ok ? Rating.Good : Rating.Again).card;
-  return { player_id: playerId, sign_id: s.id, v: s.v, card: toStored(next), due: next.due.toISOString(), test_ok: test ? ok : old?.test_ok ?? null, tested_at: test ? now.toISOString() : old?.tested_at ?? null };
+  const row = { player_id: playerId, sign_id: s.id, v: s.v, card: toStored(next), due: next.due.toISOString() };
+  const [days, from] = [old?.right_days ?? 0, old?.right_from ?? null];
+  // Practice is self-marked, so a miss there costs him nothing and he can be honest.
+  if (!test) return { ...row, test_ok: old?.test_ok ?? null, tested_at: old?.tested_at ?? null, right_days: days, right_from: from };
+  const at = now.toISOString();
+  if (!ok) return { ...row, test_ok: false, tested_at: at, right_days: 0, right_from: null };
+  const sameDay = days > 0 && !!old?.tested_at && boiseDate(new Date(old.tested_at)) === boiseDate(now);
+  return { ...row, test_ok: true, tested_at: at, right_days: sameDay ? days : days + 1, right_from: from ?? at };
 }
+
+export const KNOW_DAYS = 3;
+export const KNOW_SPAN = 7;
+/** He knows it: right on tests on 3 different days, at least a week from first to last, no miss since. Starting numbers, not from a study. */
+export function knows(p: Practice | null): boolean {
+  if (!p?.test_ok || !p.tested_at || !p.right_from || p.right_days < KNOW_DAYS) return false;
+  const day = (iso: string) => Date.parse(boiseDate(new Date(iso)));
+  return (day(p.tested_at) - day(p.right_from)) / 86_400_000 >= KNOW_SPAN;
+}
+export const knownSigns = (signs: readonly Sign[], rows: readonly Practice[]): Sign[] => signs.filter((s) => knows(current(s, rows)));
 
 export function shuffle<T>(list: readonly T[], rand: () => number = Math.random): T[] {
   const a = [...list];
@@ -77,12 +97,23 @@ export async function loadPractice(sb: SupabaseClient, playerId?: string): Promi
   // The server hands back 1,000 rows at most, and a whole team can have more.
   const out: Practice[] = [];
   for (;;) {
-    let q = sb.from('sign_practice').select('player_id, sign_id, v, card, due, test_ok, tested_at');
+    let q = sb.from('sign_practice').select('player_id, sign_id, v, card, due, test_ok, tested_at, right_days, right_from');
     if (playerId) q = q.eq('player_id', playerId);
     const page = (must(await q.order('player_id').order('sign_id').range(out.length, out.length + PAGE - 1)) ?? []) as Practice[];
     out.push(...page);
     if (page.length < PAGE) return out;
   }
+}
+/** Live checks, newest first. */
+export async function loadChecks(sb: SupabaseClient, playerId?: string): Promise<LiveCheck[]> {
+  const q = sb.from('sign_checks').select('id, player_id, passed, at').order('at', { ascending: false });
+  return (must(await (playerId ? q.eq('player_id', playerId) : q)) ?? []) as LiveCheck[];
+}
+export async function saveCheck(sb: SupabaseClient, playerId: string, passed: boolean): Promise<void> {
+  must(await sb.from('sign_checks').insert({ player_id: playerId, passed }));
+}
+export async function undoCheck(sb: SupabaseClient, id: number): Promise<void> {
+  must(await sb.from('sign_checks').delete().eq('id', id));
 }
 /** A round he finished: every sign in it answered. Stopping partway doesn't count. */
 export async function saveRound(sb: SupabaseClient, playerId: string, test: boolean, correct: number, total: number): Promise<void> {
