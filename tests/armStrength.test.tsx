@@ -81,6 +81,16 @@ describe('arm strength screen', () => {
     expect(await db.armTests.count()).toBe(1);
   });
 
+  it('adds a raise to a test saved before the raise existed', async () => {
+    await db.athletes.add(athlete('a1', 'Avery'));
+    const { raise: _r, otherRaise: _o, ...old } = blankArmTest('a1', boiseDate());
+    await db.armTests.add({ ...old, back: [24, null, null] });
+    render(<ArmStrengthPage />);
+    fireEvent.click(await screen.findByRole('button', { name: /Avery Test/ }));
+    type('Raise, throwing arm, pull 2', '18');
+    await waitFor(async () => expect(await db.armTests.get(`a1:${boiseDate()}`)).toMatchObject({ back: [24, null, null], raise: [null, 18, null] }));
+  });
+
   it('pain during the test puts him on hold and closes the test', async () => {
     await db.athletes.add(athlete('a1', 'Avery'));
     render(<ArmStrengthPage />);
