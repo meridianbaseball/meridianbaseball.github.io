@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { client, player, type BullpenSummary, type RemoteCheckin, type RemotePlayer } from '../lib/playerApp';
 import { logs } from '../lib/logs';
 import { AREAS, DAYS, FEELS, PLAN_STATUS, feelFromCheckIn, planFor, type DayKind, type Feel, type Plan } from './plans';
 import { addDays, daysFromGamePlan, planForRole, schedule, type GamePlanDays, type Role } from './cycle';
 import { LogToday, MyProgress, TrainerTick, useTicks } from './PlayerLogs';
-import { VideoContext, useVideos } from './videos';
+import { VideoContext } from './videos';
+import { EditsContext, applyEdits, useMoves } from './moves';
 import { ArmScale } from '../components/ArmScale';
 import { shown, shownOr } from '../lib/armScale';
 import { armState, armStateOn, feelOf, sorePlan, soreWord, stateFromFeel, type ArmState, type Entry, type Hold } from '../lib/soreness';
@@ -50,10 +51,10 @@ export function PlanPage() {
   const askParent = me && !me.arm_permission && !later;
   const [profileLater, setProfileLater] = useState(() => localStorage.getItem(PROFILE_LATER) === boiseDay());
   const askProfile = me && me.arm_permission && !me.profile_at && !profileLater;
-  const videos = useVideos(me ? playerClient : null);
+  const { videos, edits } = useMoves(me ? playerClient : null);
 
   return (
-    <VideoContext.Provider value={videos}>
+    <VideoContext.Provider value={videos}><EditsContext.Provider value={edits}>
     <div className="app plan">
       <Brand who={me ? me.first_name : undefined} />
       {error && <p className="error">{error}</p>}
@@ -63,7 +64,7 @@ export function PlanPage() {
       {me && !askParent && !askProfile && <PlayerHome me={me} onParentOk={() => { localStorage.removeItem(LATER); setLater(false); }} onProfile={() => { localStorage.removeItem(PROFILE_LATER); setProfileLater(false); }} onSignOut={async () => { await player.signOut(); await refresh(); }} />}
       {me === null && <SignIn onDone={refresh} />}
     </div>
-    </VideoContext.Provider>
+    </EditsContext.Provider></VideoContext.Provider>
   );
 }
 
@@ -424,7 +425,8 @@ export function Cycle({ drill, kept, checkedIn, hist, hold, feel, lastBullpen, g
   const stateOn = (d: string): ArmState => (hist ? armStateOn(hist, hold, today, d) : d === today ? stateFromFeel(feel) : stateFromFeel('good'));
   const arm = stateOn(sel.date);
   const focused = dayPlan(arm, sel.role, step?.(sel.date) ?? null, sel.date, catching?.(sel.date));
-  const plan = withDrill(withPen(focused.plan, pen?.(sel.date) ?? null), arm, sel.role, drill);
+  const edits = useContext(EditsContext);
+  const plan = withDrill(withPen(applyEdits(focused.plan, edits, onRegular(arm)), pen?.(sel.date) ?? null), arm, sel.role, drill);
   const ticks = useTicks(playerId, days[0].role, pick === 0 ? plan.blocks.map((b) => b.title) : []);
   const doneN = ticks.done.length + (checkedIn ? 1 : 0);
   const streak = dayStreak(ticks.done.length ? new Set([...(kept ?? []), today]) : kept ?? new Set(), today);

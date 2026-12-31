@@ -1,60 +1,101 @@
-// Pick one YouTube video per exercise. Every player on the team sees it under that exercise in his app.
+// The exercises players do, by when they do them. A coach adds, renames, deletes or swaps a video here; every player's app follows.
 import { useState } from 'react';
-import { EX } from '../plan/plans';
-import { ExerciseFigure } from '../plan/figures';
-import { DEFAULT_VIDEOS, VideoContext, WatchVideo, saveVideo, searchUrl, useVideos, youtubeId } from '../plan/videos';
+import { DEFAULT_VIDEOS, VideoContext, WatchVideo, searchUrl } from '../plan/videos';
+import { SECTIONS, WHEN, newId, saveMove, sectionList, setRemoved, useMoves, type Moves, type Section } from '../plan/moves';
+import type { Exercise } from '../plan/plans';
 import { ensureCoach, playerAppOn } from '../lib/playerApp';
 
 export function ExerciseVideos() {
   const on = playerAppOn();
-  const loaded = useVideos(on ? ensureCoach : null);
-  const [mine, setMine] = useState<Record<string, string | null>>({});
-  const videos = Object.fromEntries(Object.entries({ ...loaded, ...mine }).filter(([, v]) => !!v)) as Record<string, string>;
-  const [draft, setDraft] = useState<Record<string, string>>({});
-  const [msg, setMsg] = useState<Record<string, string>>({});
-  const list = Object.values(EX);
-  const done = list.filter((x) => videos[x.id] ?? DEFAULT_VIDEOS[x.id]).length;
-
-  async function save(id: string, url: string | null) {
-    if (url && !youtubeId(url)) { setMsg({ ...msg, [id]: 'Paste a link from youtube.com or youtu.be.' }); return; }
-    try {
-      await saveVideo(await ensureCoach(), id, url);
-      setMine({ ...mine, [id]: url });
-      setDraft({ ...draft, [id]: '' });
-      setMsg({ ...msg, [id]: url ? 'Saved. Players see it now.' : 'Removed.' });
-    } catch (e) { setMsg({ ...msg, [id]: (e as Error).message }); }
-  }
-
+  const m = useMoves(on ? ensureCoach : null);
   return (
-    <VideoContext.Provider value={videos}>
+    <VideoContext.Provider value={m.videos}>
       <div>
         <header className="page-head"><h1>Exercise videos</h1></header>
-        {!on ? <p>Turn on automatic saving in Settings first. It sets up your coach login.</p> : (
-          <>
-            <p className="hint">Pick one video per exercise. Tap Find on YouTube, open a video you like, tap Share, Copy link, then paste it here. Players see it under that exercise. {done} of {list.length} have a video.</p>
-            <ul className="video-list">
-              {list.map((x) => (
-                <li key={x.id} className="panel">
-                  <div className="row">
-                    <ExerciseFigure id={x.id} size={56} />
-                    <div className="grow"><strong>{x.name}</strong><div className="hint">{videos[x.id] ? 'Has a video' : DEFAULT_VIDEOS[x.id] ? 'Starter video. Paste a link to use your own.' : 'No video yet'}</div></div>
-                  </div>
-                  <WatchVideo id={x.id} />
-                  <div className="row">
-                    <a className="btn" href={searchUrl(x.name)} target="_blank" rel="noreferrer">Find on YouTube</a>
-                    {videos[x.id] && <button className="btn ghost" onClick={() => save(x.id, null)}>Remove</button>}
-                  </div>
-                  <div className="row">
-                    <label className="grow">YouTube link<input inputMode="url" value={draft[x.id] ?? ''} onChange={(e) => setDraft({ ...draft, [x.id]: e.target.value })} /></label>
-                    <button className="btn primary" disabled={!(draft[x.id] ?? '').trim()} onClick={() => save(x.id, draft[x.id])}>Save</button>
-                  </div>
-                  {msg[x.id] && <p className="hint" role="status">{msg[x.id]}</p>}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
+        {!on ? <p>Turn on automatic saving in Settings first. It sets up your coach login.</p>
+          : !m.loaded ? (m.error ? <><p className="error" role="alert">The list didn&rsquo;t load. Check your connection.</p><button className="btn" onClick={() => void m.reload()}>Try again</button></> : <p className="hint">Loading&hellip;</p>)
+            : (
+              <>
+                <p className="hint">Changes show in every player&rsquo;s app. A new name or video follows the exercise into every section.</p>
+                {SECTIONS.map((s) => <SectionPanel key={s.id} s={s} m={m} />)}
+              </>
+            )}
       </div>
     </VideoContext.Provider>
+  );
+}
+
+function SectionPanel({ s, m }: { s: (typeof SECTIONS)[number]; m: Moves }) {
+  const { on, off } = sectionList(m.edits, s.id);
+  /** The row being edited, or 'new'. */
+  const [open, setOpen] = useState<string | null>(null);
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function run(f: () => Promise<void>, done: string) {
+    setBusy(true);
+    setMsg('');
+    try { await f(); await m.reload(); setOpen(null); setMsg(done); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+  }
+  const remove = (x: Exercise, gone: boolean) => run(async () => setRemoved(await ensureCoach(), m.edits, s.id, x.id, gone), gone ? `${x.name} deleted.` : `${x.name} is back.`);
+  const save = (id: string, original?: string) => (d: Draft) => run(async () => saveMove(await ensureCoach(), m.edits, s.id, id, d, original), 'Saved.');
+  return (
+    <section className="moves" aria-labelledby={`moves-${s.id}`}>
+      <h2 id={`moves-${s.id}`}>{s.title}</h2>
+      <p className="hint">{s.hint}</p>
+      <ul className="video-list">
+        {on.map((x) => {
+          const base = s.base.find((b) => b.id === x.id);
+          const when = WHEN[s.id]?.[x.id] ?? (base ? '' : x.dose ?? '');
+          return (
+            <li key={x.id} className="panel">
+              <strong>{x.name}</strong>
+              {when && <div className="hint">{when}</div>}
+              {open === x.id
+                ? <MoveForm section={s.id} own={!base} original={!!DEFAULT_VIDEOS[x.id]} start={{ name: x.name, url: m.videos[x.id] ?? DEFAULT_VIDEOS[x.id] ?? '', dose: x.dose ?? '' }} busy={busy} onSave={save(x.id, base?.name)} onCancel={() => setOpen(null)} />
+                : (
+                  <>
+                    <div className="row move-acts">
+                      <WatchVideo id={x.id} />
+                      <button className="btn small" disabled={busy} aria-label={`Edit ${x.name}`} onClick={() => { setMsg(''); setOpen(x.id); }}>Edit</button>
+                      <button className="btn small ghost danger-text" disabled={busy} aria-label={`Delete ${x.name}`} onClick={() => void remove(x, true)}>Delete</button>
+                    </div>
+                  </>
+                )}
+            </li>
+          );
+        })}
+      </ul>
+      {msg && <p className="hint" role="status">{msg}</p>}
+      {open === 'new'
+        ? <div className="panel"><strong>New exercise</strong><MoveForm section={s.id} own start={{ name: '', url: '', dose: '' }} busy={busy} onSave={(d) => save(newId())(d)} onCancel={() => setOpen(null)} /></div>
+        : <button className="btn big" onClick={() => { setMsg(''); setOpen('new'); }}>Add new exercise</button>}
+      {off.length > 0 && (
+        <details className="panel fold">
+          <summary><span className="fold-title">Deleted</span><span className="fold-value">{off.length}</span></summary>
+          <ul className="fold-body video-list">
+            {off.map((x) => <li key={x.id} className="row"><span className="grow">{x.name}</span><button className="btn small" disabled={busy} aria-label={`Put back ${x.name}`} onClick={() => void remove(x, false)}>Put back</button></li>)}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
+}
+
+interface Draft { name: string; url: string; dose: string }
+function MoveForm({ section, own, original, start, busy, onSave, onCancel }: { section: Section; own: boolean; /** The app came with a video for it. */ original?: boolean; start: Draft; busy: boolean; onSave: (d: Draft) => Promise<void>; onCancel: () => void }) {
+  const [d, setD] = useState(start);
+  return (
+    <form className="stack" onSubmit={(e) => { e.preventDefault(); void onSave(d); }}>
+      <label>Name<input value={d.name} maxLength={80} required onChange={(e) => setD({ ...d, name: e.target.value })} /></label>
+      <label>YouTube link<input inputMode="url" autoCapitalize="none" value={d.url} onChange={(e) => setD({ ...d, url: e.target.value })} /></label>
+      <a className={`btn ${d.name.trim() ? '' : 'off'}`} aria-disabled={!d.name.trim()} href={d.name.trim() ? searchUrl(d.name) : undefined} target="_blank" rel="noreferrer">Find on YouTube</a>
+      <p className="hint">Open a video, tap Share, then Copy link, and paste it above.{original ? ' Leave the link blank for the original video.' : ''}{own ? '' : ' For a different exercise, delete this one and add a new one, because the steps he reads stay the same here.'}</p>
+      {own && <label>Reps or time, if you want one<input value={d.dose} maxLength={80} onChange={(e) => setD({ ...d, dose: e.target.value })} /></label>}
+      {own && section !== 'game' && <p className="hint">Shows on the regular plan. Not on sore days.</p>}
+      <div className="row">
+        <button className="btn primary" disabled={busy || !d.name.trim()}>{busy ? 'Saving\u2026' : 'Save'}</button>
+        <button type="button" className="btn ghost" disabled={busy} onClick={onCancel}>Cancel</button>
+      </div>
+    </form>
   );
 }

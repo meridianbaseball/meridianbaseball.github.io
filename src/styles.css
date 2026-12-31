@@ -827,3 +827,12 @@ details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pil
 .working-add { margin: 8px 0; }
 label.check { display: flex; align-items: center; gap: 10px; }
 label.check input { width: 22px; min-height: 22px; margin: 0; }
+/* Exercise videos: the coach's editable list */
+.moves { margin-top: 26px; }
+.moves > .btn.big { margin-top: 4px; }
+.moves .stack { margin-top: 10px; }
+.move-acts { margin-top: 8px; flex-wrap: wrap; align-items: center; }
+.move-acts .ex-video { margin: 0; } .move-acts .watch { margin: 0; }
+.move-acts .ex-video:has(iframe) { flex: 1 0 100%; }
+.move-acts .danger-text { margin-left: auto; }
+.btn.off { opacity: .5; }
