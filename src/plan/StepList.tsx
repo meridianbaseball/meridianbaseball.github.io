@@ -34,7 +34,7 @@ export function StepList({ blocks, done, onTick, busy, checkedIn }: { checkedIn?
             {b.items.length === 0 ? <div className="step-text">{text}</div> : (
               <details className="step">
                 <summary className="step-text">{text}</summary>
-                {b.note && stepHint(b) !== b.note.replace(/\.$/, '') && <p className="hint">{b.note.replace(stepHint(b), '').replace(/^\.? /, '')}</p>}
+                {b.note && stepHint(b) !== b.note.replace(/\.$/, '') && <p className="hint">{b.note.replace(stepHint(b), '').replace(/^[.,]? /, '').replace(/^./, (c) => c.toUpperCase())}</p>}
                 <ExerciseItems items={b.items} />
               </details>
             )}

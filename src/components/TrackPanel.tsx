@@ -4,7 +4,7 @@ import { WEEK, WEEK_LINE, regularDay } from '../lib/track';
 import { planForRole } from '../plan/cycle';
 import { KIND, ShowSources, SourceNote, WEEK_SOURCES } from '../plan/sources';
 import { StepList } from '../plan/StepList';
-import { BANDS, type ArmState } from '../lib/soreness';
+import { type ArmState } from '../lib/soreness';
 
 const SORE_LINE: Record<Exclude<ArmState['stage'], 'full'>, string> = {
   light: 'He checked in at 3. Easy catch today, and a bullpen day turns into arm care.',
@@ -58,18 +58,5 @@ function WeekDays() {
       <p><strong>{role === 'bullpen' ? 'Hard throwing' : role === 'off' ? 'Off' : 'Easy catch'}</strong>{focus && <span className="hint"> {focus.line}</span>}</p>
       <StepList blocks={plan.blocks} />
     </div>
-  );
-}
-
-/** The soreness scale and what each band means that day. */
-export function SoreGuide() {
-  return (
-    <section className="panel" aria-label="Sore arm plan">
-      <h2>Sore arm plan</h2>
-      <p className="hint">Starts on its own from his check-in number, and ends the same way.</p>
-      <dl className="bands">{BANDS.map((b, i) => <div key={b.range} className={`band b${i}`}><dt>{b.range}<strong>{b.name}</strong></dt><dd><span className="hint">{b.feels}</span>{b.today}</dd></div>)}</dl>
-      <p className="hint">After pain, once the athletic trainer clears him: three easy throwing days, then his next bullpen. A missed bullpen is never made up, and a week with one repeats, so he may open the season with a shorter pitch count.</p>
-      <p className="hint">Sore in the same spot at two check-ins in a row, 3 or higher: athletic trainer. Exercises for a sore spot come only from the athletic trainer&rsquo;s program.</p>
-    </section>
   );
 }

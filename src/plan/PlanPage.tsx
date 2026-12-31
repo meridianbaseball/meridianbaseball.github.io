@@ -1,11 +1,13 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { client, player, type BullpenSummary, type RemoteCheckin, type RemotePlayer } from '../lib/playerApp';
 import { logs } from '../lib/logs';
-import { AREAS, DAYS, FEELS, PLAN_STATUS, feelFromCheckIn, planFor, type DayKind, type Feel, type Plan } from './plans';
+import { AFTER, AREAS, DAYS, FEELS, PLAN_STATUS, feelFromCheckIn, planFor, type DayKind, type Feel, type Plan } from './plans';
 import { addDays, daysFromGamePlan, planForRole, schedule, type GamePlanDays, type Role } from './cycle';
 import { LogToday, MyProgress, TrainerTick, useTicks } from './PlayerLogs';
 import { VideoContext } from './videos';
 import { EditsContext, applyEdits, useMoves } from './moves';
+import { THROWING_IDS, saysThrowing, usePlanLevels, type Levels } from '../lib/planLevels';
+import { OwnPlan } from '../components/OwnPlan';
 import { ArmScale } from '../components/ArmScale';
 import { shown, shownOr } from '../lib/armScale';
 import { armState, armStateOn, feelOf, sorePlan, soreWord, stateFromFeel, type ArmState, type Entry, type Hold } from '../lib/soreness';
@@ -52,6 +54,7 @@ export function PlanPage() {
   const [profileLater, setProfileLater] = useState(() => localStorage.getItem(PROFILE_LATER) === boiseDay());
   const askProfile = me && me.arm_permission && !me.profile_at && !profileLater;
   const { videos, edits } = useMoves(me ? playerClient : null);
+  const { levels } = usePlanLevels(me ? playerClient : null);
 
   return (
     <VideoContext.Provider value={videos}><EditsContext.Provider value={edits}>
@@ -61,7 +64,7 @@ export function PlanPage() {
       {me === undefined && <p className="hint">Loading&hellip;</p>}
       {me && askParent && <ParentOk me={me} onDone={refresh} onLater={() => { localStorage.setItem(LATER, boiseDay()); setLater(true); }} />}
       {me && askProfile && <MyProfile me={me} onDone={refresh} onLater={() => { localStorage.setItem(PROFILE_LATER, boiseDay()); setProfileLater(true); }} />}
-      {me && !askParent && !askProfile && <PlayerHome me={me} onParentOk={() => { localStorage.removeItem(LATER); setLater(false); }} onProfile={() => { localStorage.removeItem(PROFILE_LATER); setProfileLater(false); }} onSignOut={async () => { await player.signOut(); await refresh(); }} />}
+      {me && !askParent && !askProfile && <PlayerHome me={me} levels={levels} onParentOk={() => { localStorage.removeItem(LATER); setLater(false); }} onProfile={() => { localStorage.removeItem(PROFILE_LATER); setProfileLater(false); }} onSignOut={async () => { await player.signOut(); await refresh(); }} />}
       {me === null && <SignIn onDone={refresh} />}
     </div>
     </EditsContext.Provider></VideoContext.Provider>
@@ -177,7 +180,7 @@ function SignIn({ onDone }: { onDone: () => Promise<void> }) {
   );
 }
 
-function PlayerHome({ me, onSignOut, onParentOk, onProfile }: { me: RemotePlayer; onSignOut: () => void; onParentOk: () => void; onProfile: () => void }) {
+function PlayerHome({ me, levels, onSignOut, onParentOk, onProfile }: { me: RemotePlayer; levels: Levels; onSignOut: () => void; onParentOk: () => void; onProfile: () => void }) {
   const [tab, setTab] = useState<'today' | 'schedule' | 'drills' | 'bullpens'>('today');
   const all = useTeamSchedule('player');
   const sched = useMemo(() => ({ ...all, data: forPlayer(all.data, me.local_id) }), [all.data, all.loading, me.local_id]);
@@ -188,7 +191,7 @@ function PlayerHome({ me, onSignOut, onParentOk, onProfile }: { me: RemotePlayer
         <h1>{tab === 'today' ? 'Today' : tab === 'schedule' ? 'Schedule' : tab === 'drills' ? 'Progress' : 'My bullpens'}</h1>
         <button className="btn ghost" onClick={onSignOut}>Sign out</button>
       </header>
-      {tab === 'today' ? <Today me={me} sched={sched.data} onOpenSchedule={() => setTab('schedule')} onParentOk={onParentOk} onProfile={onProfile} /> : tab === 'schedule' ? <TeamSchedule {...sched} today={boiseDay()} /> : tab === 'drills' ? <MyProgress me={me} /> : <Bullpens me={me} />}
+      {tab === 'today' ? <Today me={me} levels={levels} sched={sched.data} onOpenSchedule={() => setTab('schedule')} onParentOk={onParentOk} onProfile={onProfile} /> : tab === 'schedule' ? <TeamSchedule {...sched} today={boiseDay()} /> : tab === 'drills' ? <MyProgress me={me} /> : <Bullpens me={me} />}
       <nav className="tabs" aria-label="Sections">
         <a href="#today" className={tab === 'today' ? 'on' : ''} aria-current={tab === 'today' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('today'); }}>Today</a>
         <a href="#schedule" className={tab === 'schedule' ? 'on' : ''} aria-current={tab === 'schedule' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('schedule'); }}>Schedule</a>
@@ -199,7 +202,7 @@ function PlayerHome({ me, onSignOut, onParentOk, onProfile }: { me: RemotePlayer
   );
 }
 
-function Today({ me, sched, onOpenSchedule, onParentOk, onProfile }: { me: RemotePlayer; sched: SharedSchedule | null; onOpenSchedule: () => void; onParentOk: () => void; onProfile: () => void }) {
+function Today({ me, levels, sched, onOpenSchedule, onParentOk, onProfile }: { me: RemotePlayer; levels: Levels; sched: SharedSchedule | null; onOpenSchedule: () => void; onParentOk: () => void; onProfile: () => void }) {
   const day = boiseDay();
   const [todays, setTodays] = useState<RemoteCheckin[] | null>(me.arm_permission ? null : []);
   const [again, setAgain] = useState(false);
@@ -298,16 +301,10 @@ function Today({ me, sched, onOpenSchedule, onParentOk, onProfile }: { me: Remot
       {showPlan && (planFeel === 'pain' || me.trainer_program.length > 0) && <DayTop streak={dayStreak(keptNow, day)} />}
       {showPlan && planFeel === 'pain' && <PlanView plan={planFor('pain', null)!} feel="pain" day={null} onReset={() => setAskedFeel(null)} resetLabel="Change" hideReset={!!last} />}
       {showPlan && planFeel !== 'pain' && me.trainer_program.length > 0 && (
-        <section className="panel trainer">
-          <h2>From the athletic trainer</h2>
-          {me.trainer_note && <p>{me.trainer_note}</p>}
-          <ol className="ex-list">{me.trainer_program.map((x, i) => <li key={i}><strong>{x}</strong></li>)}</ol>
-          <TrainerTick playerId={me.id} />
-          <p className="hint">Do this in place of the regular arm care until the athletic trainer says you&rsquo;re done. If anything hurts, stop and tell them.</p>
-        </section>
+        <OwnPlan lines={me.trainer_program} note={me.trainer_note} sore={planFeel === 'sore'}><TrainerTick playerId={me.id} /></OwnPlan>
       )}
       {showPlan && planFeel !== 'pain' && me.trainer_program.length === 0 && <StartDay events={sched?.events ?? []} day={day} armOk={hist ? armState(hist, hold, day).stage === 'full' : planFeel === 'good'} />}
-      {showPlan && planFeel !== 'pain' && me.trainer_program.length === 0 && <Cycle drill={me.working_on?.drill} kept={keptNow} checkedIn={!!last && !again} hist={hist} hold={hold} step={road ? (d: string) => rowOn(road, d) : undefined} catching={road ? (d: string) => catchDay(road, d) : undefined} pen={road ? (d: string) => penLine(road, d) : undefined} feel={planFeel!} lastBullpen={lastBullpen} gamePlan={me.game_plan as GamePlanDays | null | undefined} playerId={me.id} dates={penDays} />}
+      {showPlan && planFeel !== 'pain' && me.trainer_program.length === 0 && <Cycle levels={levels} drill={me.working_on?.drill} kept={keptNow} checkedIn={!!last && !again} hist={hist} hold={hold} step={road ? (d: string) => rowOn(road, d) : undefined} catching={road ? (d: string) => catchDay(road, d) : undefined} pen={road ? (d: string) => penLine(road, d) : undefined} feel={planFeel!} lastBullpen={lastBullpen} gamePlan={me.game_plan as GamePlanDays | null | undefined} playerId={me.id} dates={penDays} />}
       {!me.working_on && me.focus.length > 0 && (
         <section className="panel">
           <h2>Coach&rsquo;s points</h2>
@@ -315,7 +312,7 @@ function Today({ me, sched, onOpenSchedule, onParentOk, onProfile }: { me: Remot
         </section>
       )}
       <LogToday me={me} />
-      {road && !(hist && !onRegular(armState(hist, hold, day))) && <RampPanel r={road} today={day} you />}
+      {road && !me.trainer_program.length && !(hist && !onRegular(armState(hist, hold, day))) && <RampPanel r={road} today={day} you />}
     </>
   );
 }
@@ -416,7 +413,7 @@ function Bullpens({ me }: { me: RemotePlayer }) {
 }
 
 /** Today's piece of the plan and every day up to his next bullpen. */
-export function Cycle({ drill, kept, checkedIn, hist, hold, feel, lastBullpen, gamePlan, playerId, dates, pen, catching, step }: { drill?: DayDrill | null; catching?: (date: string) => CatchDay | null; kept?: ReadonlySet<string>; checkedIn?: boolean; hist?: Entry[] | null; hold?: Hold | null; step?: (date: string) => Step | null; pen?: (date: string) => string | null; dates?: Set<string> | null; feel: Feel; lastBullpen: string | null; gamePlan?: GamePlanDays | null; playerId: string }) {
+export function Cycle({ levels, drill, kept, checkedIn, hist, hold, feel, lastBullpen, gamePlan, playerId, dates, pen, catching, step }: { levels?: Levels; drill?: DayDrill | null; catching?: (date: string) => CatchDay | null; kept?: ReadonlySet<string>; checkedIn?: boolean; hist?: Entry[] | null; hold?: Hold | null; step?: (date: string) => Step | null; pen?: (date: string) => string | null; dates?: Set<string> | null; feel: Feel; lastBullpen: string | null; gamePlan?: GamePlanDays | null; playerId: string }) {
   const today = boiseDay();
   const fromCoach = daysFromGamePlan(gamePlan, today);
   const days = fromCoach ?? schedule(today, lastBullpen, undefined, undefined, dates);
@@ -425,7 +422,7 @@ export function Cycle({ drill, kept, checkedIn, hist, hold, feel, lastBullpen, g
   const label = (d: string, i: number) => (i === 0 ? 'Today' : new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }));
   const stateOn = (d: string): ArmState => (hist ? armStateOn(hist, hold, today, d) : d === today ? stateFromFeel(feel) : stateFromFeel('good'));
   const arm = stateOn(sel.date);
-  const focused = dayPlan(arm, sel.role, step?.(sel.date) ?? null, sel.date, catching?.(sel.date));
+  const focused = dayPlan(arm, sel.role, step?.(sel.date) ?? null, sel.date, catching?.(sel.date), levels);
   const edits = useContext(EditsContext);
   const plan = withDrill(withPen(applyEdits(focused.plan, edits, onRegular(arm)), pen?.(sel.date) ?? null), arm, sel.role, drill);
   const ticks = useTicks(playerId, days[0].role, pick === 0 ? plan.blocks.map((b) => b.title) : []);
@@ -456,13 +453,15 @@ export function Cycle({ drill, kept, checkedIn, hist, hold, feel, lastBullpen, g
 const onRegular = (s: ArmState) => s.stage === 'full';
 
 /** One day of his plan: the sore arm plan when his arm comes first, otherwise the regular plan. */
-export function dayPlan(arm: ArmState, role: Role, step: Step | null, date: string, c?: CatchDay | null): { plan: Plan; focus: FocusToday | null } {
+export function dayPlan(arm: ArmState, role: Role, step: Step | null, date: string, c?: CatchDay | null, levels?: Levels): { plan: Plan; focus: FocusToday | null } {
   const catching = c && role !== 'off' ? c : null;
-  const first = sorePlan(arm, roleIn(role, catching));
+  const first = sorePlan(arm, roleIn(role, catching), levels);
   if (first) {
     // A 3 on a day off from throwing stays a day off from throwing.
     const rest = arm.stage === 'light' && catching && !catching.on;
-    return { plan: rest ? { ...first, headline: 'No throwing today.', blocks: first.blocks.filter((b) => b.title !== 'Throw' && b.title !== 'Warm up').map((b) => ({ ...b, title: 'Loosen up' })) } : first, focus: null };
+    // Nothing to warm up for, and no throwing a coach may have put under another step either.
+    const left = first.blocks.filter((b) => b.title !== 'Throw' && b.title !== 'Warm up').map((b) => ({ ...b, title: b.title === AFTER.title ? 'Loosen up' : b.title, items: b.items.filter((x) => !THROWING_IDS.has(x.id) && !saysThrowing(`${x.name}. ${x.dose ?? ''}`)) })).filter((b) => b.items.length);
+    return { plan: rest ? { ...first, headline: 'No throwing today.', blocks: left } : first, focus: null };
   }
   return catching ? { plan: catchPlan(role, catching), focus: null } : regularDay(planForRole('good', role), role, 'good', step, date);
 }

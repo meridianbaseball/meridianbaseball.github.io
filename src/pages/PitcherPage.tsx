@@ -37,6 +37,8 @@ import { isSet, saveWorking, withDrill } from '../lib/working';
 import { RampPanel } from '../components/RampPanel';
 import { VideoContext, type Videos } from '../plan/videos';
 import { EditsContext, applyEdits, useMoves } from '../plan/moves';
+import { usePlanLevels } from '../lib/planLevels';
+import { OwnPlan } from '../components/OwnPlan';
 
 /** What he ticked off in the player app, the last 7 days. Empty when the coach login is off or he has no login. */
 function useDoneDays(athleteId: string, today: string): ArmCareLog[] | null {
@@ -56,6 +58,21 @@ function useDoneDays(athleteId: string, today: string): ArmCareLog[] | null {
     return () => { live = false; };
   }, [athleteId, today]);
   return rows;
+}
+
+/** The plan the athletic trainer gave him, when there is one: his app shows it in place of the week's plan. */
+function useOwnPlan(athleteId: string): { lines: string[]; note: string } | null {
+  const [own, setOwn] = useState<{ lines: string[]; note: string } | null>(null);
+  useEffect(() => {
+    if (!playerAppOn()) return;
+    let live = true;
+    ensureCoach().then((sb) => sb.from('players').select('trainer_program, trainer_note').eq('local_id', athleteId).maybeSingle()).then(({ data }) => {
+      const r = data as { trainer_program: string[] | null; trainer_note: string | null } | null;
+      if (live) setOwn(r?.trainer_program?.length ? { lines: r.trainer_program, note: r.trainer_note ?? '' } : null);
+    }, () => undefined);
+    return () => { live = false; };
+  }, [athleteId]);
+  return own;
 }
 
 const ARM_WORD: Record<string, string> = { full: 'Feeling normal', light: 'Take it easy', easy: 'Sore', trainer: 'Trainer first', stop: 'No throwing' };
@@ -93,6 +110,8 @@ export function PitcherPage({ id }: { id: string }) {
   const events = useCoachEvents();
   const doneDays = useDoneDays(id, today);
   const { videos, edits } = useMoves(playerAppOn() ? ensureCoach : null);
+  const { levels } = usePlanLevels(playerAppOn() ? ensureCoach : null);
+  const own = useOwnPlan(id);
   const [pick, setPick] = useState(0);
   const [checkIn, setCheckIn] = useState(false);
   const [playerView, setPlayerView] = useState(false);
@@ -126,7 +145,7 @@ export function PitcherPage({ id }: { id: string }) {
   const stateOn = (d: string) => armStateOn(entries, holdState, today, d);
   const armNow = stateOn(sel.date);
   const dayFeel: Feel = feelOf(armNow);
-  const { plan, focus } = dayPlan(armNow, sel.role, rowOn(road, sel.date), sel.date, catchDay(road, sel.date));
+  const { plan, focus } = dayPlan(armNow, sel.role, rowOn(road, sel.date), sel.date, catchDay(road, sel.date), levels);
   const turn = turns.get(sel.date);
   const grade = gradeFromGradYear(a.gradYear);
   const gradeLabel = GRADES.find(([n]) => n === grade)?.[1];
@@ -157,7 +176,7 @@ export function PitcherPage({ id }: { id: string }) {
       {coach && !a.staff && <WorkingOn key={a.id} value={a.working} today={today} onSave={(w) => saveWorking(db, a.id, w)} history />}
       {!coach && isSet(a.working) && !!a.working.what && dayFeel !== 'pain' && <section className="panel working"><WorkingLines what={a.working.what} cue={a.working.cue} you /></section>}
       {coach && !a.staff && <Gauges list={gauges} />}
-      {!a.staff && !(coach && ask) && <RampPanel r={road} today={today} />}
+      {!a.staff && !own && !(coach && ask) && <RampPanel r={road} today={today} />}
       {coach && !a.staff && <p><a href={`#/program?p=${encodeURIComponent(id)}`}>Add throwing he didn&rsquo;t log</a></p>}
 
       <section aria-label="His week">
@@ -175,7 +194,7 @@ export function PitcherPage({ id }: { id: string }) {
           ? <CheckInForm athleteId={id} date={today} lastScale={arm.find((c) => c.date < today && typeof c.armScale === 'number')?.armScale ?? null} onDone={() => setCheckIn(false)} />
           : <p><button className="btn small" onClick={() => setCheckIn(true)}>Arm check-in</button></p>)}
         {turn && dayFeel !== 'pain' && <p className="today-line">{turn.kind === 'lesson' ? 'Two at a time' : 'His group'}{turn.start ? ` at ${clock(turn.start)}` : ''}{turn.lead ? ` with ${turn.lead}` : ''}.</p>}
-        <ShowSources.Provider value={coach}><VideoContext.Provider value={videos}><EditsContext.Provider value={edits}><PlanView plan={withDrill(withPen(applyEdits(plan, edits, armNow.stage === 'full'), penLine(road, sel.date)), armNow, sel.role, a.working?.drill)} feel={dayFeel} day={null} onReset={() => setPick(0)} resetLabel="Back to today" hideReset quiet focus={focus} /></EditsContext.Provider></VideoContext.Provider></ShowSources.Provider>
+        {own && dayFeel !== 'pain' ? <OwnPlan lines={own.lines} note={own.note} sore={pick === 0 && dayFeel === 'sore'} /> : <ShowSources.Provider value={coach}><VideoContext.Provider value={videos}><EditsContext.Provider value={edits}><PlanView plan={withDrill(withPen(applyEdits(plan, edits, armNow.stage === 'full'), penLine(road, sel.date)), armNow, sel.role, a.working?.drill)} feel={dayFeel} day={null} onReset={() => setPick(0)} resetLabel="Back to today" hideReset quiet focus={focus} /></EditsContext.Provider></VideoContext.Provider></ShowSources.Provider>}
       </section>
 
       <div className="folds">

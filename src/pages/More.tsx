@@ -4,7 +4,7 @@ import { navigate } from '../components/common';
 const ITEMS: Array<[string, string, string]> = [
   ['/schedule', 'Schedule', 'Games, team practice, pitchers and groups, all in one place for coaches and players'],
   ['/coaches', 'Coaches', 'Add a coach, send a sign-in link, rename or remove'],
-  ['/focus', 'The plan', 'The regular plan, the sore arm plan, and where each exercise comes from'],
+  ['/focus', 'The plan', 'The regular plan, and what a 3, 4 or 5 does. Change it here, or give a pitcher his own'],
   ['/program', 'Throwing program', 'What each pitcher throws this week, and where a late starter begins'],
   ['/videos', 'Exercise videos', 'Add, rename or delete an exercise, or switch its video; every player sees it'],
   ['/slow-mo', 'Slow-mo check', 'See if a slow-mo clip from your iPhone comes through at full speed'],
