@@ -28,6 +28,13 @@ export interface DayDrill { id: string; name: string; how: string; dose: string;
 export type PartId = 'hit' | 'field' | 'mind';
 export type Parts = Partial<Record<PartId, Working>>;
 
+/** Pitch library ids he throws, the one he wants to learn, and what his pitches do as he or a coach sees it. The newest change wins. */
+export interface Arsenal {
+  throws: string[]; learn: string; /** A coach said he can start on it. */ learnOk: boolean; hand: Hand;
+  slot: '' | 'high' | 'mid' | 'low'; fb: '' | 'ride' | 'run' | 'sink' | 'cut' | 'straight'; bb: '' | 'down' | 'both' | 'side' | 'tight' | 'none'; ch: '' | 'drop' | 'fade' | 'slow' | 'none';
+  at: string;
+}
+
 export interface Athlete {
   id: string;
   firstName: string;
@@ -52,6 +59,8 @@ export interface Athlete {
   /** His main development focus. Unset until a coach picks it. */
   track?: Track | null;
   working?: Working | null;
+  /** What he throws from the pitch library. When set, `pitches` (his chart buttons) follows it. */
+  arsenal?: Arsenal | null;
   /** Hitting, fielding and mental: one thing and a cue each. */
   parts?: Parts;
   fictional: boolean;

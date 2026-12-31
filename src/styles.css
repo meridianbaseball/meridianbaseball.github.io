@@ -914,3 +914,14 @@ label.check input { width: 22px; min-height: 22px; margin: 0; }
 .gd-pen { display: flex; align-items: center; gap: 8px; }
 .gd-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; width: 100%; min-height: 44px; font: inherit; color: var(--fg); background: none; border: 0; padding: 4px 0; text-align: left; cursor: pointer; }
 .gd-pick .hint { flex: 1 1 100%; }
+
+/* Pitch library */
+.grip-pic { width: 100%; max-width: 170px; height: auto; display: block; margin: 0 auto; }
+.pitch-pics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+.pitch-pics figure { margin: 0; text-align: center; } .pitch-pics figcaption { font-size: 13px; color: var(--muted); }
+.half-row { display: grid; grid-template-columns: 110px 1fr; gap: 14px; align-items: center; } .half-row p { margin: 0 0 8px; }
+.pitch-lib h2 { margin: 20px 0 8px; } .pitch-lib .fold { margin: 8px 0; } .pitch-acts { margin-top: 12px; } .pitch-acts .chip { min-height: 44px; }
+.pairing { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 8px; } .pairing p { margin: 4px 0; }
+.plan .tabs a:not(:has(svg)) { padding: 0 1px; }
+@media (max-width: 380px) { .plan .tabs a:not(:has(svg)) { font-size: 13px; } }
+.pick-pitches summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; color: var(--accent); }

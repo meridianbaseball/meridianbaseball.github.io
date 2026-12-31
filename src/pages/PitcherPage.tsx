@@ -36,6 +36,8 @@ import { VideoContext, type Videos } from '../plan/videos';
 import { EditsContext, applyEdits, useMoves } from '../plan/moves';
 import { usePlanLevels } from '../lib/planLevels';
 import { OwnPlan } from '../components/OwnPlan';
+import { MyPitches, Pairings } from '../components/PitchBook';
+import { saveArsenal } from '../lib/pitches';
 
 /** What he ticked off in the player app, the last 7 days. Empty when the coach login is off or he has no login. */
 function useDoneDays(athleteId: string, today: string): ArmCareLog[] | null {
@@ -217,6 +219,14 @@ export function PitcherPage({ id }: { id: string }) {
               })}
             </ol>
             <p className="hint">From his app: {doneDays.filter((x) => x.done === 'some').length} part done, {7 - doneDays.length} not logged.</p>
+          </Fold>
+        )}
+
+        {coach && !a.staff && (
+          <Fold title="Pitches" value={a.arsenal?.learn && !a.arsenal.learnOk ? 'Wants to learn one' : a.arsenal?.throws.length ? `Throws ${a.arsenal.throws.length}` : 'Not picked'}>
+            <MyPitches value={a.arsenal} coach onSave={(x) => saveArsenal(db, a.id, x)} />
+            <Pairings value={a.arsenal} coach onSave={(x) => saveArsenal(db, a.id, x)} />
+            <p><a href="#/pitches">Grips and videos</a></p>
           </Fold>
         )}
 

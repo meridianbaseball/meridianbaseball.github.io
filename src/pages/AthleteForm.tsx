@@ -145,6 +145,7 @@ export function AthleteForm({ id, staff = false, field = false }: { id: string; 
 
       {(a.staff || isPitcher(a)) && a.positions.length > 0 && <section className="panel">
         <h2>Pitches he throws</h2>
+        {a.arsenal?.throws.length ? <p className="hint">On his bullpen card: {(a.pitches ?? []).join(', ')}. Change them under Pitches on his page.</p> : <>
         <div className="chips">
           {PITCH_TYPES.map((t) => {
             const on = (a.pitches ?? []).includes(t);
@@ -152,6 +153,7 @@ export function AthleteForm({ id, staff = false, field = false }: { id: string; 
           })}
         </div>
         <p className="hint">These are the choices on his bullpen card. Tap Save when done.</p>
+        </>}
       </section>}
 
 
