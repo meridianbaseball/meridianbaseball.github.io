@@ -175,7 +175,7 @@ describe('backup', () => {
     expect(mason?.photo?.type).toBe('image/svg+xml');
     expect((await mason!.photo!.text()).startsWith('<svg')).toBe(true);
     expect(await db.reviews.count()).toBe(1);
-    await expect(importAll(db, '{"format":"other"}')).rejects.toThrow('not a Meridian Pitching Lab backup');
+    await expect(importAll(db, '{"format":"other"}')).rejects.toThrow('not a Meridian Baseball backup');
   });
 });
 

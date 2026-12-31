@@ -1,6 +1,6 @@
 {
-  "name": "Meridian Pitching Lab",
-  "short_name": "Pitching Lab",
+  "name": "Meridian Baseball",
+  "short_name": "Baseball",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
