@@ -96,9 +96,9 @@ const RECOVER: Record<Exclude<Feel, 'pain'>, Plan> = {
     headline: 'Recovery day. Light arm care, no hard throwing.',
     say: ['The goal is to feel fresh for your next bullpen.', 'Sleep at least 8 hours tonight.'],
     blocks: [
-      { title: 'Recovery', note: 'About 8 minutes, easy pace.', items: [EX.dynamic, EX.shoulderTube, ...mobility] },
+      { title: 'Recovery', note: 'About 8 minutes, easy pace.', items: [EX.dynamic, ...mobility] },
       dailySix,
-      { title: 'Arm strength, light', note: 'One easy set of each with your lightest weight. It should not feel hard.', items: armStrength.map((x) => ({ ...x, dose: '1 x 10' })) },
+      { title: 'Arm strength, light', note: 'One easy set of each. Use the lightest weighted ball, 2 pounds or less. Hold it, never throw it.', items: armStrength.map((x) => ({ ...x, dose: '1 x 10' })) },
       { title: 'Mat flow', note: 'About 8 minutes, slow and controlled.', items: matFlow },
     ],
   },
@@ -119,7 +119,7 @@ const PREP: Record<Exclude<Feel, 'pain'>, Plan> = {
     headline: 'Get ready for your bullpen.',
     say: ['Full arm care, then easy catch play. Nothing hard today.'],
     blocks: [
-      { title: 'Warm-up', note: 'About 12 minutes. Same order as bullpen day.', items: [...fullWarmup, EX.shoulderTube] },
+      { title: 'Warm-up', note: 'About 12 minutes. Same order as bullpen day.', items: fullWarmup },
       dailySix,
       { title: 'Easy throwing', note: 'Nothing hard today. Regular baseball only.', items: [easyCatch, EX.rocker, EX.walkingWindup] },
     ],

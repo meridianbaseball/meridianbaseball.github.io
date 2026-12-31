@@ -12,7 +12,7 @@ import { addDays, planForRole, type Role } from '../plan/cycle';
 
 export const BANDS: Array<{ range: string; name: string; feels: string; today: string }> = [
   { range: '1 to 2', name: 'Full plan', feels: SCALE_WORDS[2], today: 'Everything on his plan.' },
-  { range: '3', name: 'Lighter day', feels: SCALE_WORDS[3], today: 'Lightest band and easy catch. No bullpen, no hard throws, no dumbbell arm work. Legs are fine.' },
+  { range: '3', name: 'Lighter day', feels: SCALE_WORDS[3], today: 'Lightest band and easy catch. No bullpen, no hard throws, no arm weights. Legs are fine.' },
   { range: '4 to 5', name: 'Recovery day', feels: SCALE_WORDS[4], today: 'No throwing and no bands. Easy bike, mobility and floor work. Then two easy throwing days before the full plan is back.' },
   { range: 'Pain', name: 'Stop', feels: 'Sharp, numb or tingling, or it changes how he throws.', today: 'Stop at any number and tell a coach. The athletic trainer sees him and runs the arm. We cover the rest of him.' },
 ];

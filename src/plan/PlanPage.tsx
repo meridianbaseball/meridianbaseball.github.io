@@ -16,6 +16,7 @@ import { RampPanel } from '../components/RampPanel';
 const playerClient = () => Promise.resolve(client('player'));
 import { ExerciseItems, StepList } from './StepList';
 import { DayTop } from './DayTop';
+import { StartDay } from './StartDay';
 import { dayStreak } from '../lib/streak';
 import { Brand } from '../components/Brand';
 import { useTopOn } from '../components/common';
@@ -294,6 +295,7 @@ function Today({ me, sched, onOpenSchedule, onParentOk, onProfile }: { me: Remot
           <p className="hint">Do this in place of the regular arm care until the athletic trainer says you&rsquo;re done. If anything hurts, stop and tell them.</p>
         </section>
       )}
+      {showPlan && planFeel !== 'pain' && me.trainer_program.length === 0 && <StartDay events={sched?.events ?? []} day={day} armOk={hist ? armState(hist, hold, day).stage === 'full' : planFeel === 'good'} />}
       {showPlan && planFeel !== 'pain' && me.trainer_program.length === 0 && <Cycle kept={keptNow} checkedIn={!!last && !again} hist={hist} hold={hold} track={me.track} step={road ? (d: string) => rowOn(road.r, d) : undefined} pen={road ? (d: string) => penLine(road.r, d) : undefined} feel={planFeel!} lastBullpen={lastBullpen} gamePlan={me.game_plan as GamePlanDays | null | undefined} playerId={me.id} dates={penDays} />}
       {me.focus.length > 0 && (
         <section className="panel">

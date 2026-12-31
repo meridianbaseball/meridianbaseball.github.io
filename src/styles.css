@@ -494,7 +494,6 @@ body, button, input, select, textarea { word-spacing: .08em; }
 .fig-anchor { fill: #6b7280; }
 .fig-ball { fill: #fff; stroke: #b23a2e; stroke-width: 1.5; }
 .fig-db { fill: #4b5563; }
-.fig-tube { fill: none; stroke: #4b5563; stroke-width: 3; }
 .fig-hammer { stroke: #4b5563; stroke-width: 3; stroke-linecap: round; }
 .fig-prop { fill: #d6d9df; }
 .fig-prop-line { stroke: #d6d9df; stroke-width: 3; stroke-linecap: round; }
@@ -787,3 +786,6 @@ details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pil
 .ex-text:not([open]) summary:has(.vid-mark)::after { content: none; }
 .ex-text[open] .vid-mark { display: none; }
 .second-round summary { cursor: pointer; min-height: 32px; }
+/* Game day start routine: a clock time beside each step */
+.start-day > summary { cursor: pointer; min-height: 32px; font-size: 18px; } .start-day .chips { margin: 8px 0; }
+.start-when { flex: none; width: 72px; font-weight: 800; font-size: 15px; padding-top: 2px; }

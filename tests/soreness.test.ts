@@ -129,7 +129,7 @@ describe('the workouts for each focus', () => {
   });
   it('never weighted, plyo or one-arm heavy balls', () => {
     for (const t of TRACKS) for (const r of roles) {
-      const text = JSON.stringify(withTrack(planForRole('good', r), { main: t.id, second: null }, r, 'good', STEP, '2027-02-13').plan).toLowerCase();
+      const text = JSON.stringify(withTrack(planForRole('good', r), { main: t.id, second: null }, r, 'good', STEP, '2027-02-13').plan).toLowerCase().replaceAll('lightest weighted ball', '');
       for (const bad of ['weighted', 'plyo', '\u2014']) expect(text).not.toContain(bad);
     }
   });

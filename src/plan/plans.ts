@@ -34,26 +34,26 @@ export const EX: Record<string, Exercise> = {
   shoulderStretch: { id: 'shoulderStretch', dose: '30 seconds, 2 times', name: 'Back-of-shoulder stretch', how: 'Cross-body stretch on your throwing arm. Gentle, no pain.' },
   balanceReach: { id: 'balanceReach', dose: '5 each leg', name: 'Single-leg balance reach', how: 'Stand on one leg and reach out with the other foot. Both legs.' },
   dynamic: { id: 'dynamic', dose: 'About 3 minutes', name: 'Moving warm-up', how: 'Light jog, skips, walking lunges with a twist, leg swings and big arm circles until you break a sweat.' },
-  // The daily arm six (RJ, Dec 30): a few combined moves, a band and a hammer, light enough for every day.
+  // The daily arm six (RJ, Dec 30): a few combined moves, a band, a bat and a ball, light enough for every day.
   rowRotate: { id: 'rowRotate', dose: '10 slow reps', name: 'Band row, then rotate up', how: 'Band at shoulder height. Pull your elbow back at shoulder height, then turn your hand up to the ceiling. Reverse it slowly.', band: true },
   reverseThrow: { id: 'reverseThrow', dose: '10 slow reps', name: 'Band reverse throw', how: 'Face the band. Go from your follow-through back up to your throwing position. Take 3 seconds on the way down, that is the part that slows your arm.', band: true },
   forwardThrow: { id: 'forwardThrow', dose: '10 slow reps', name: 'Band forward throw', how: 'Back to the band. Slow throwing motion in your own arm slot, all the way to your follow-through. Do not snap it.', band: true },
   bandPunch: { id: 'bandPunch', dose: '10 slow reps', name: 'Band punch', how: 'Back to the band, arm straight out at shoulder height. Keep the elbow straight and reach a little farther, then let it back slowly.', band: true },
-  hammerTurns: { id: 'hammerTurns', dose: '10 each way', name: 'Hammer turns and tilts', how: 'Elbow bent at your side, light hammer standing up. Turn it palm down, then palm up. Then arm at your side, tilt it forward and back with only your wrist. Hold closer to the head to make it easier.' },
+  hammerTurns: { id: 'hammerTurns', dose: '10 each way', name: 'Bat turns and tilts', how: 'Elbow bent at your side, hold a bat near the middle, pointing up. Turn it palm down, then palm up. Then arm at your side, tilt it forward and back with only your wrist. Hold closer to the barrel to make it easier, closer to the handle to make it harder.' },
   fingertipSqueeze: { id: 'fingertipSqueeze', dose: '10 x 3 seconds', name: 'Fingertip squeeze', how: 'Hold a baseball with only your fingertips. Squeeze for 3 seconds, then let go all the way.' },
   rocker: { id: 'rocker', dose: "10 throws", name: 'Rocker throws', how: 'Feet apart facing your partner, rock your weight back and forward, then throw. Regular baseball, catch-play effort.', drill: true },
+  pivotPickoff: { id: 'pivotPickoff', dose: '5 throws', name: 'Pivot pickoffs', how: 'Back foot planted, chest facing away from your partner. Turn your hips and shoulders to him and throw. Feet stay put until the ball is gone. Regular baseball, catch-play effort.', drill: true },
   walkingWindup: { id: 'walkingWindup', dose: "10 throws", name: 'Walking windups', how: 'Take a few walking steps into your delivery and throw. Regular baseball, catch-play effort.', drill: true },
-  shoulderTube: { id: 'shoulderTube', dose: 'About 30 seconds each position', name: 'Shoulder tube (if you have one)', how: 'Short shakes with the arm in front, out to the side and overhead. Skip it if the team has none.' },
   catchPlay: { id: 'catchPlay', dose: "About 10 minutes", name: 'Catch play into long toss', how: 'Start short and easy. Move back slowly throwing on an easy arc, only as far as you can throw without strain. Then work back in throwing on a line, a little firmer each step. No max-distance throws.' },
   lightEr: { id: 'lightEr', dose: '10 each', name: 'Light band cool-down', how: 'Easy external rotation, reverse flies and reverse throws with your lightest band.', band: true },
   stretchAgain: { id: 'stretchAgain', dose: '30 seconds each', name: 'Back-of-shoulder stretch and open books', how: 'Same as the warm-up.' },
-  sideLyingEr: { id: 'sideLyingEr', dose: '2 x 10', name: 'Side-lying external rotation', how: 'Light dumbbell, elbow tucked at your side.' },
-  proneYT: { id: 'proneYT', dose: '2 x 10 each', name: 'Prone Y and T raises', how: 'Face down, light dumbbells.' },
+  sideLyingEr: { id: 'sideLyingEr', dose: '2 x 10', name: 'Side-lying external rotation', how: 'Hold the lightest weighted ball, elbow tucked at your side. Turn your hand up to the ceiling, then lower it slowly.' },
+  proneYT: { id: 'proneYT', dose: '2 x 10 each', name: 'Prone Y and T raises', how: 'Face down, lightest weighted ball in each hand, or empty hands. Raise your arms into a Y, then a T, thumbs up. Hold 2 seconds at the top.' },
   d2Diagonal: { id: 'd2Diagonal', dose: '2 x 10', name: 'Band diagonal pull-ups', how: 'Band under the opposite foot. Pull up and out across your body like drawing a sword, thumb ending up.', band: true },
-  scaption: { id: 'scaption', dose: '2 x 10', name: 'Scaption raises', how: 'Light dumbbells, thumbs up, raise to shoulder height slightly in front of your body.' },
-  proneRowEr: { id: 'proneRowEr', dose: '2 x 10', name: 'Prone row into rotation', how: 'Face down, row the dumbbell up, then rotate it forward until your forearm points ahead. Lower slowly.' },
-  elbowCurlPress: { id: 'elbowCurlPress', dose: '2 x 10 each', name: 'Biceps curls and triceps extensions', how: 'Light dumbbells, slow on the way down.' },
-  forearmGrip: { id: 'forearmGrip', dose: '2 x 10 each', name: 'Forearm work for the elbow', how: 'Light dumbbell wrist curls, then slow forearm turns palm up and palm down holding a light hammer near the head. Plus grip squeezes.' },
+  scaption: { id: 'scaption', dose: '2 x 10', name: 'Scaption raises', how: 'Lightest weighted ball in each hand, thumbs up. Raise to shoulder height slightly in front of your body.' },
+  proneRowEr: { id: 'proneRowEr', dose: '2 x 10', name: 'Prone row into rotation', how: 'Face down, lightest weighted ball in your hand. Row it up, then rotate it forward until your forearm points ahead. Lower slowly.' },
+  elbowCurlPress: { id: 'elbowCurlPress', dose: '2 x 10 each', name: 'Biceps curls and triceps extensions', band: true, how: 'Band clipped low: curl it up, 3 seconds back. Band clipped high: elbows at your sides, push down until your arms are straight, 3 seconds back.' },
+  forearmGrip: { id: 'forearmGrip', dose: '2 x 10 each', name: 'Forearm work for the elbow', how: 'Wrist curls with the lightest weighted ball, then slow turns palm up and palm down holding a bat near the middle. Finish with a few fingertip squeezes on a baseball.' },
   // Recovery day mat flow (8 to 10 minutes) and the daily dead bug.
   rollDown: { id: 'rollDown', dose: '5 slow reps', name: 'Roll-down', how: 'Stand tall, chin to chest, roll down one bone at a time, hang, roll back up. Knees soft. Breathe out going down.' },
   deadBug: { id: 'deadBug', dose: '2 x 6 each side', name: 'Dead bug', how: 'On your back, arms up, knees over hips. Lower the opposite arm and leg slowly. Low back stays pressed flat. Breathe out as you reach.' },
@@ -62,7 +62,7 @@ export const EX: Record<string, Exercise> = {
   sidePlank: { id: 'sidePlank', dose: '2 x 20 seconds each side', name: 'Side plank', how: 'Elbow under shoulder, knees down to start. Straight line head to feet.' },
   birdDog: { id: 'birdDog', dose: '1 x 6 each side, 3-second hold', name: 'Bird dog', how: 'Hands and knees. Reach the opposite arm and leg long, no twisting. Back stays flat enough to hold a ball.' },
   threadNeedle: { id: 'threadNeedle', dose: '8 each side', name: 'Thread the needle', how: 'Hands and knees. Reach one arm under your body, then open it up to the ceiling, eyes following the hand. Both sides.' },
-  squeezeCarry: { id: 'squeezeCarry', dose: '1 carry each arm, 20 yards', name: 'Squeeze carry', how: 'Hold a heavy bucket or dumbbell, about 25 pounds, in one hand. Squeeze as hard as you can, stand tall and walk 20 yards. Switch hands. Lighter if your strength coach says so.' },
+  squeezeCarry: { id: 'squeezeCarry', dose: '1 carry each arm, 20 yards', name: 'Squeeze carry', how: 'Hold a 20 lb kettlebell in one hand. Squeeze as hard as you can, stand tall and walk 20 yards. Switch hands. Lighter if your strength coach says so.' },
   sprints: { id: 'sprints', dose: '6 x 20 yards, walk back', name: 'Short sprints', how: 'Fast but relaxed. Walk back and catch your breath before the next one, like the time between pitches.' },
   intervals: { id: 'intervals', dose: '4 x 2 minutes, 2 minutes easy between', name: 'Hard run or bike', how: 'Work hard for 2 minutes, then go easy for 2, like an inning and then the dugout.' },
   easyCardio: { id: 'easyCardio', dose: '10 minutes', name: 'Easy bike or brisk walk', how: 'You should be able to talk the whole time.' },
@@ -71,14 +71,14 @@ export const EX: Record<string, Exercise> = {
   bodySplitSquat: { id: 'bodySplitSquat', dose: '3 x 10 each leg', name: 'Body-weight split squat', how: 'One foot forward, one back, hands on your hips. Lower until the back knee is just off the floor, then stand up tall.' },
   easyCatch: { id: 'easyCatch', dose: '20 to 25 throws', name: 'Easy catch play', how: 'Short and relaxed. Only as far as you can throw without strain.' },
   // Arm care that follows the six wrist and forearm moves, finger strength, push-and-hold and slow-lowering shoulder work.
-  forearmSix: { id: 'forearmSix', dose: '1 x 10 each way', name: 'Forearm, all six ways', how: 'Light dumbbell or hammer, forearm on a bench. Curl the wrist up, then palm down and lift the back of the hand. Turn the palm up, then down. Tilt toward the thumb, then toward the little finger. Slow both ways.' },
+  forearmSix: { id: 'forearmSix', dose: '1 x 10 each way', name: 'Forearm, all six ways', how: 'Forearm on a bench. With the lightest weighted ball, curl the wrist up, then palm down and lift the back of the hand. With a bat held near the middle, turn the palm up, then down. Tilt toward the thumb, then toward the little finger. Slow both ways.' },
   fingers: { id: 'fingers', dose: '2 x 8 each', name: 'Finger strength', how: 'Hold a baseball with only your fingertips and squeeze for 3 seconds. Then put a rubber band around all five fingertips and open your hand slowly.' },
   wallHold: { id: 'wallHold', dose: '3 x 10 seconds each way', name: 'Push into the wall and hold', how: 'Elbow bent 90 degrees at your side. Push the back of your hand into a wall or door frame and hold, then turn and push with your palm. Build up over 3 seconds. Firm, never painful.' },
-  slowEr: { id: 'slowEr', dose: '2 x 10', name: 'Side-lying rotation, slow down', how: 'Light dumbbell, elbow tucked at your side. Lift it in 1 second, lower it in 4.' },
+  slowEr: { id: 'slowEr', dose: '2 x 10', name: 'Side-lying rotation, slow down', how: 'Hold the lightest weighted ball, elbow tucked at your side. Lift it in 1 second, lower it in 4.' },
   // Lifts that make it single-leg and rotational.
-  singleLegRdl: { id: 'singleLegRdl', dose: '3 x 8 each leg', name: 'Single-leg Romanian deadlift', how: 'Dumbbell in the hand opposite your standing leg. Push your hips back, back flat, until you feel your hamstring, then stand tall.' },
-  oneArmRow: { id: 'oneArmRow', dose: '3 x 8 each arm', name: 'One-arm dumbbell row', how: 'Hand and knee on a bench, back flat. Pull the dumbbell to your hip, lower it slowly.' },
-  cableChop: { id: 'cableChop', dose: '3 x 8 each side', name: 'Half-kneeling chop', how: 'One knee down, side-on to a cable or band set high. Pull it down across your body with both hands and turn your trunk. Hips stay still.' },
+  singleLegRdl: { id: 'singleLegRdl', dose: '3 x 8 each leg', name: 'Single-leg Romanian deadlift', how: '20 lb kettlebell in the hand opposite your standing leg. Push your hips back, back flat, until you feel your hamstring, then stand tall.' },
+  oneArmRow: { id: 'oneArmRow', dose: '3 x 8 each arm', name: 'One-arm kettlebell row', how: 'Bend over with a flat back, free hand on your knee or a bench. Pull the 20 lb kettlebell to your hip, hold a second, lower it in 3.' },
+  cableChop: { id: 'cableChop', dose: '3 x 8 each side', name: 'Half-kneeling chop', how: 'One knee down, side-on to a band clipped up high. Pull it down across your body with both hands and turn your trunk. Hips stay still.' },
   // Catch-play drills by focus. Five throws each, inside the catch play he already does.
   movingTarget: { id: 'movingTarget', dose: '5 throws', name: 'Moving target', how: 'Your partner moves the glove to a new spot before every throw. Hit it, and change your tempo each time.', drill: true },
   oneEye: { id: 'oneEye', dose: '5 throws', name: 'One-eye throws', how: 'At 45 feet or closer. Close one eye, find the glove, throw easy. Open both eyes before the ball comes back.', drill: true },
@@ -109,7 +109,7 @@ export const mobility = [EX.openBooks, EX.hip9090, EX.shoulderStretch, EX.balanc
 export const bandSeries = [EX.rowRotate, EX.reverseThrow, EX.forwardThrow, EX.bandPunch];
 export const DAILY_TITLE = 'Daily arm six';
 /** Every day, light. A normal arm does all six; a lighter day keeps only the band moves, inside its warm-up. */
-export const dailySix: Block = { title: DAILY_TITLE, note: 'About 6 minutes. Light band, light hammer, slow and smooth. You should feel warm, not tired.', items: [...bandSeries, EX.hammerTurns, EX.fingertipSqueeze] };
+export const dailySix: Block = { title: DAILY_TITLE, note: 'About 6 minutes. J-bands, a bat and a baseball, slow and smooth. You should feel warm, not tired.', items: [...bandSeries, EX.hammerTurns, EX.fingertipSqueeze] };
 /** Thrower's Ten style arm strength, in order. */
 export const armStrength = [EX.d2Diagonal, EX.sideLyingEr, EX.proneYT, EX.scaption, EX.proneRowEr, EX.elbowCurlPress, EX.forearmGrip];
 export const armWarmup = [EX.dynamic, EX.deadBug, ...mobility, ...bandSeries];
@@ -121,7 +121,7 @@ export const fullWarmup = withoutBands(throwWarmup);
 /** Recovery day mat flow, in order. Arm number 5 or more skips the two that put weight through the shoulder. */
 export const matFlow = [EX.rollDown, EX.deadBug, EX.singleLegBridge, EX.sideLyingLegLift, EX.sidePlank, EX.birdDog];
 export const matFlowNoShoulder = matFlow.filter((x) => x.id !== 'sidePlank' && x.id !== 'birdDog');
-const afterThrowing = [EX.shoulderTube, EX.lightEr, EX.stretchAgain];
+export const afterThrowing = [EX.lightEr, EX.stretchAgain];
 
 export interface Block { title: string; note?: string; items: Exercise[] }
 export interface Plan {
@@ -160,7 +160,7 @@ export const PLANS_BY_FEEL: Record<Exclude<Feel, 'pain'>, Record<DayKind, Plan>>
       headline: 'Full arm care, then throw your planned work.',
       say: [],
       blocks: [
-        { title: 'Warm-up', note: 'About 12 minutes, same order every time.', items: [...fullWarmup, EX.shoulderTube] },
+        { title: 'Warm-up', note: 'About 12 minutes, same order every time.', items: fullWarmup },
         dailySix,
         { title: 'Throwing warm-up', note: 'About 10 minutes. Regular baseball only.', items: [EX.catchPlay, EX.rocker, EX.walkingWindup] },
         { title: 'Throwing', note: 'Throw what your coach planned for today. If anything starts to hurt, stop and tell your coach.', items: [] },
@@ -173,7 +173,7 @@ export const PLANS_BY_FEEL: Record<Exclude<Feel, 'pain'>, Record<DayKind, Plan>>
       blocks: [
         { title: 'Before lifting', note: 'About 10 minutes.', items: withoutBands(armWarmup) },
         dailySix,
-        { title: 'Arm strength', note: 'Light weights, about 2 to 5 pounds. Hold 2 seconds at the top, lower slowly. 1 x 10 once games start. Stop any exercise that hurts.', items: armStrength },
+        { title: 'Arm strength', note: 'Use the lightest weighted ball as the weight, 2 pounds or less. Hold it, never throw it. Hold 2 seconds at the top, lower slowly. 1 x 10 once games start. Stop any exercise that hurts.', items: armStrength },
         { title: 'Lift', note: 'Same lifts for everyone. Your strength coach places you in a level from 1 (Learn) to 5 (Elite), and you move up when you hit the numbers with good form. The goal is your own next level, not anyone else\u2019s.', items: lifts },
       ],
     },
@@ -194,7 +194,7 @@ export const PLANS_BY_FEEL: Record<Exclude<Feel, 'pain'>, Record<DayKind, Plan>>
     },
     lift: {
       headline: 'Light arm care, then lower body and core.',
-      say: ['Skip the dumbbell shoulder work today.'],
+      say: ['Skip the shoulder weights today.'],
       blocks: [
         { title: 'Before lifting', note: 'Use your lightest band today.', items: armWarmup },
         { title: 'Lift', note: 'Legs and core only today. No chin-ups or push-ups.', items: lowerLifts },
