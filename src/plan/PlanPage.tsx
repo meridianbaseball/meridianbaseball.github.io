@@ -30,7 +30,9 @@ import { MyParts } from '../components/PartPanel';
 import { firstGame, forPlayer, withoutPitching, type SharedSchedule } from '../lib/schedule';
 import { WorkingLines } from '../components/WorkingOn';
 import { isSet, withDrill } from '../lib/working';
-import type { DayDrill } from '../types';
+import type { Arsenal, DayDrill } from '../types';
+import { HalfCard, MyPitches, Pairings, PitchLibrary } from '../components/PitchBook';
+import { setMyArsenal } from '../lib/pitches';
 
 /** Today's date in Boise, the same calendar the coach's phone uses. */
 export function boiseDay(d: Date = new Date()): string {
@@ -186,25 +188,33 @@ function SignIn({ onDone }: { onDone: () => Promise<void> }) {
 }
 
 function PlayerHome({ me, levels, onSignOut, onParentOk, onProfile }: { me: RemotePlayer; levels: Levels; onSignOut: () => void; onParentOk: () => void; onProfile: () => void }) {
-  const [tab, setTab] = useState<'today' | 'schedule' | 'drills' | 'bullpens'>('today');
+  const [tab, setTab] = useState<'today' | 'schedule' | 'drills' | 'pitches' | 'bullpens'>('today');
+  const [arsenal, setArsenal] = useState<Arsenal | null>(me.arsenal ?? null);
   const all = useTeamSchedule('player');
   const sched = useMemo(() => ({ ...all, data: forPlayer(all.data, me.local_id) }), [all.data, all.loading, me.local_id]);
   useTopOn(tab);
   return (
     <>
       <header className="page-head">
-        <h1>{tab === 'today' ? 'Today' : tab === 'schedule' ? 'Schedule' : tab === 'drills' ? 'Progress' : 'My bullpens'}</h1>
+        <h1>{tab === 'today' ? 'Today' : tab === 'schedule' ? 'Schedule' : tab === 'drills' ? 'Progress' : tab === 'pitches' ? 'Pitches' : 'My bullpens'}</h1>
         <button className="btn ghost" onClick={onSignOut}>Sign out</button>
       </header>
-      {tab === 'today' ? <Today me={me} levels={levels} sched={sched.data} onOpenSchedule={() => setTab('schedule')} onParentOk={onParentOk} onProfile={onProfile} /> : tab === 'schedule' ? <TeamSchedule {...sched} today={boiseDay()} /> : tab === 'drills' ? <MyProgress me={me} /> : <Bullpens me={me} />}
+      {tab === 'today' ? <Today me={me} levels={levels} sched={sched.data} onOpenSchedule={() => setTab('schedule')} onParentOk={onParentOk} onProfile={onProfile} /> : tab === 'schedule' ? <TeamSchedule {...sched} today={boiseDay()} /> : tab === 'drills' ? <MyProgress me={me} /> : tab === 'pitches' ? <Pitches value={arsenal} onChange={setArsenal} /> : <Bullpens me={me} />}
       <nav className="tabs" aria-label="Sections">
         <a href="#today" className={tab === 'today' ? 'on' : ''} aria-current={tab === 'today' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('today'); }}>Today</a>
         <a href="#schedule" className={tab === 'schedule' ? 'on' : ''} aria-current={tab === 'schedule' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('schedule'); }}>Schedule</a>
         <a href="#drills" className={tab === 'drills' ? 'on' : ''} aria-current={tab === 'drills' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('drills'); }}>Progress</a>
+        <a href="#pitches" className={tab === 'pitches' ? 'on' : ''} aria-current={tab === 'pitches' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('pitches'); }}>Pitches</a>
         <a href="#bullpens" className={tab === 'bullpens' ? 'on' : ''} aria-current={tab === 'bullpens' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('bullpens'); }}>Bullpens</a>
       </nav>
     </>
   );
+}
+
+/** Every grip, what he throws, and what would go with it. */
+function Pitches({ value, onChange }: { value: Arsenal | null; onChange: (a: Arsenal) => void }) {
+  const save = async (a: Arsenal) => onChange(await setMyArsenal(client('player'), a));
+  return <><HalfCard /><MyPitches value={value} onSave={save} /><Pairings value={value} onSave={save} /><PitchLibrary value={value} onSave={save} /></>;
 }
 
 /** A position player's app: the schedule, his coach's note, and what he is working on in each part. No arm check-in and no throwing plan. */

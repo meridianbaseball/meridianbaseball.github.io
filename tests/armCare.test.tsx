@@ -42,7 +42,7 @@ describe('arm care is two jobs', () => {
   it('every exercise has a clip and a picture, except the ones that need only words', () => {
     const none = Object.keys(EX).filter((id) => !youtubeId(DEFAULT_VIDEOS[id] ?? ''));
     expect(none.sort()).toEqual(['easyCardio', ...PLAIN].sort());
-    for (const id of Object.keys(DEFAULT_VIDEOS)) expect(id === 'startRoutine' || !!EX[id], id).toBe(true);
+    for (const id of Object.keys(DEFAULT_VIDEOS).filter((x) => !x.startsWith('pitch-'))) expect(id === 'startRoutine' || !!EX[id], id).toBe(true);
   });
   it('the ball reverse throw is an option on a normal arm only, never a step of its own', () => {
     for (const f of ['good', 'tired', 'sore', 'pain'] as const) for (const r of ['bullpen', 'recover', 'strength', 'prep', 'off'] as const) {

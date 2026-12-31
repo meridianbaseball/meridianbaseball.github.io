@@ -52,6 +52,15 @@ vi.mock('@supabase/supabase-js', () => {
           Object.assign(me, { first_name: a.first_name.trim(), last_name: a.last_name.trim(), photo: a.photo ?? me.photo ?? null, profile_at: new Date().toISOString() });
           return { data: null, error: null };
         }
+        // As the server's set_my_arsenal does: his own row, and the coach's OK stays the coach's.
+        if (fn === 'set_my_arsenal') {
+          const n = (args as unknown as { a: Row }).a;
+          const me = (server.tables.players ?? []).find((r) => r.user_id === server.session?.user.id);
+          if (!me) return { data: null, error: { message: 'Not signed in' } };
+          const was = me.arsenal as Row | undefined;
+          me.arsenal = { ...n, learnOk: !!n.learn && was?.learn === n.learn && !!was?.learnOk, at: new Date().toISOString() };
+          return { data: me.arsenal, error: null };
+        }
         if (fn === 'rename_coach') {
           const a = args as unknown as { coach_user: string; new_name: string };
           const c = (server.tables.coaches ?? []).find((r) => r.user_id === a.coach_user);
@@ -664,5 +673,32 @@ describe('position players', () => {
     const mine = (await db.athletes.get('L1'))!.parts!;
     expect([mine.hit!.what, mine.field!.what]).toEqual(['Newer hit', 'Field thing']);
     expect(server.writes.some(([t, , v]) => t === 'players' && !!(v as Record<string, unknown>)?.game_plan)).toBe(false);
+  });
+});
+
+describe('pitches', () => {
+  it('he picks a pitch and one to learn, sees what pairs, and it lands on the coach phone', async () => {
+    await clearAll(db);
+    const now = new Date().toISOString();
+    await db.athletes.add({ id: 'L1', firstName: 'Avery', lastName: 'Stone', preferredName: '', pronunciation: '', birthDate: '', gradYear: null, level: '', jersey: '', throws: '', positions: ['P'], photo: null, pronunciationAudio: null, faceCue: '', mnemonic: '', fictional: false, archived: false, createdAt: now, updatedAt: now });
+    server.session = { user: { id: 'u1' }, access_token: 't' };
+    const user = userEvent.setup();
+    render(<PlanPage />);
+    await user.click(await screen.findByRole('link', { name: 'Pitches' }));
+    const card = (name: string) => screen.getAllByText(name).find((e) => e.closest('details.fold'))!.closest('details')! as HTMLElement;
+    await user.click(within(card('Sinker')).getByRole('button', { name: 'I throw this' }));
+    await waitFor(() => expect(within(card('Sinker')).getByText('Throws it')).toBeTruthy());
+    await user.click(within(card('Splitter')).getByRole('button', { name: 'I want to learn this' }));
+    expect(await screen.findByText(/Talk to your coach before you throw it/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Sinks' }));
+    expect(await screen.findByText(/Changeup first/)).toBeTruthy();
+    expect(server.tables.players[0].arsenal).toMatchObject({ throws: ['sinker'], learn: 'splitter', learnOk: false, fb: 'sink' });
+    cleanup();
+
+    server.tables.users.push({ id: 'c1', email: 'coach@accounts.meridian-pitching-lab.app', password: 'x' });
+    localStorage.setItem('playerApp.coachLogin', JSON.stringify({ username: 'coach', password: 'x' }));
+    server.session = { user: { id: 'c1' }, access_token: 't' };
+    await syncPlayers(db);
+    expect(await db.athletes.get('L1')).toMatchObject({ arsenal: { throws: ['sinker'], learn: 'splitter' }, pitches: ['Fastball', 'Splitter', 'Sinker'].sort((x, y) => ['Fastball', 'Sinker', 'Splitter'].indexOf(x) - ['Fastball', 'Sinker', 'Splitter'].indexOf(y)) });
   });
 });

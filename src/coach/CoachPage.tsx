@@ -25,6 +25,8 @@ import { fieldLabel, isPitcher, playsField } from '../lib/positions';
 import { PARTS, setPlayerPart, tabsFor, type CardTab } from '../lib/parts';
 import { PartPanel, PartTabs } from '../components/PartPanel';
 import { setPlayerWorking } from '../lib/working';
+import { MyPitches, Pairings } from '../components/PitchBook';
+import { setPlayerArsenal } from '../lib/pitches';
 
 const sb = () => client('staff');
 const staffClient = async () => sb();
@@ -97,7 +99,7 @@ function CoachSignIn({ onDone }: { onDone: () => Promise<void> }) {
 }
 
 async function loadTeam(today: string): Promise<Team> {
-  const players = (must(await sb().from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_name, parent_ok_at, parent_ok_by, profile_at, coach_note, coach_note_at, focus, track, working_on, arm_hold, trainer_program, trainer_note, game_plan, positions, parts, staff, active').eq('active', true).order('first_name')) as RemotePlayer[])
+  const players = (must(await sb().from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_name, parent_ok_at, parent_ok_by, profile_at, coach_note, coach_note_at, focus, track, working_on, arsenal, arm_hold, trainer_program, trainer_note, game_plan, positions, parts, staff, active').eq('active', true).order('first_name')) as RemotePlayer[])
     .map((p) => ({ ...p, focus: p.focus ?? [], trainer_program: p.trainer_program ?? [], trainer_note: p.trainer_note ?? '' }));
   const ids = players.map((p) => p.id);
   const from = shift(today, -42);
@@ -294,6 +296,8 @@ function PlayerDetail({ p, team, today, onChange }: { p: RemotePlayer; team: Tea
           {saveError && <p className="error" role="alert">{saveError}</p>}
         </section>
       )}
+      {!p.staff && <MyPitches value={p.arsenal} coach onSave={async (x) => { await setPlayerArsenal(sb(), p.id, x); await onChange(); }} />}
+      {!p.staff && <details className="panel fold"><summary><span className="fold-title">What pairs well</span></summary><div className="fold-body"><Pairings value={p.arsenal} coach onSave={async (x) => { await setPlayerArsenal(sb(), p.id, x); await onChange(); }} /></div></details>}
       {!p.working_on && p.focus.length > 0 && <p><strong>Focus:</strong> {p.focus.join('; ')}</p>}
       {!p.staff && <section className="panel"><h2>Note to him</h2><CoachNoteBox key={p.id + (p.coach_note_at ?? '')} note={p.coach_note ?? ''} at={p.coach_note_at} onSave={async (t) => { await setCoachNote(sb(), p.id, t); await onChange(); }} /></section>}
       {!p.staff && <section className="panel"><h2>Athletic trainer</h2><OwnPlanEditor key={p.id + p.trainer_program.join('|') + p.trainer_note} lines={p.trainer_program} note={p.trainer_note} onSave={async (l, n) => { await setTrainerProgram(sb(), p.id, l, n); await onChange(); }} /></section>}

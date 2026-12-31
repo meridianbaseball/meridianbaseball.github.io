@@ -6,9 +6,10 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { LabDB } from '../db';
 import { saveTrack } from './track';
 import { saveWorking } from './working';
+import { saveArsenal } from './pitches';
 import { isPitcher } from './positions';
 import { mergeParts, sameParts } from './parts';
-import type { Athlete, Parts, PitchRecord, PitchSession, TestDay, Track, Working } from '../types';
+import type { Arsenal, Athlete, Parts, PitchRecord, PitchSession, TestDay, Track, Working } from '../types';
 import { boiseDate, pool, saveCheckIn } from './bullpen';
 import { best } from './testDay';
 import { SYNC_PUBLIC_KEY, SYNC_URL, ensureTeamKey } from './sync';
@@ -41,6 +42,8 @@ export interface RemotePlayer {
   track?: Track | null;
   /** The one thing he is working on, its cue and his drill. */
   working_on?: Working | null;
+  /** What he throws and wants to learn. */
+  arsenal?: Arsenal | null;
   /** Where he plays. Missing or empty: a pitcher. */
   positions?: string[];
   /** Hitting, fielding and mental: one thing and a cue each. */
@@ -245,7 +248,7 @@ export function testSummary(t: TestDay): TestSummary {
  */
 export async function syncPlayers(db: LabDB): Promise<SyncResult> {
   const sb = await ensureCoach();
-  const players = (must(await sb.from('players').select('id, local_id, focus, active, staff, arm_permission, profile_at, track, working_on, positions, parts')) as Array<Pick<RemotePlayer, 'id' | 'local_id' | 'focus' | 'active' | 'staff' | 'arm_permission' | 'profile_at' | 'track' | 'working_on' | 'positions' | 'parts'>>);
+  const players = (must(await sb.from('players').select('id, local_id, focus, active, staff, arm_permission, profile_at, track, working_on, arsenal, positions, parts')) as Array<Pick<RemotePlayer, 'id' | 'local_id' | 'focus' | 'active' | 'staff' | 'arm_permission' | 'profile_at' | 'track' | 'working_on' | 'arsenal' | 'positions' | 'parts'>>);
   const byId = new Map(players.map((p) => [p.id, p]));
   const byLocal = new Map(players.map((p) => [p.local_id, p]));
   const today = boiseDate();
@@ -365,6 +368,13 @@ export async function syncPlayers(db: LabDB): Promise<SyncResult> {
       must(await sb.from('players').update({ working_on: a.working }).eq('id', p.id));
       out.focus++;
     }
+    // The pitches he throws: he picks them in his app or a coach does, and the newest change wins, both ways.
+    const [ours, his] = [a.arsenal?.at ?? '', p.arsenal?.at ?? ''];
+    if (his > ours) await saveArsenal(db, a.id, p.arsenal!);
+    else if (ours > his) {
+      must(await sb.from('players').update({ arsenal: a.arsenal }).eq('id', p.id));
+      out.focus++;
+    }
     // Where he plays goes up from this phone. Hitting, fielding and mental: the newest of each part wins, both ways.
     const spots = a.positions?.length ? a.positions : ['P'];
     if (JSON.stringify(spots) !== JSON.stringify(p.positions?.length ? p.positions : ['P'])) must(await sb.from('players').update({ positions: spots }).eq('id', p.id));
@@ -421,7 +431,7 @@ export const player = {
     const sb = client('player');
     const { data } = await sb.auth.getSession();
     if (!data.session) return null;
-    const row = must(await sb.from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_at, profile_at, coach_note, coach_note_at, focus, track, working_on, arm_hold, trainer_program, trainer_note, game_plan, positions, parts, active').eq('user_id', data.session.user.id).maybeSingle());
+    const row = must(await sb.from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_at, profile_at, coach_note, coach_note_at, focus, track, working_on, arsenal, arm_hold, trainer_program, trainer_note, game_plan, positions, parts, active').eq('user_id', data.session.user.id).maybeSingle());
     if (!row) return null;
     const r = row as RemotePlayer;
     return { ...r, focus: r.focus ?? [], trainer_program: r.trainer_program ?? [], trainer_note: r.trainer_note ?? '' };
