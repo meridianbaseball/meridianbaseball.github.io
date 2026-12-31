@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { EX } from '../plan/plans';
 import { ExerciseFigure } from '../plan/figures';
-import { VideoContext, WatchVideo, saveVideo, searchUrl, useVideos, youtubeId } from '../plan/videos';
+import { DEFAULT_VIDEOS, VideoContext, WatchVideo, saveVideo, searchUrl, useVideos, youtubeId } from '../plan/videos';
 import { ensureCoach, playerAppOn } from '../lib/playerApp';
 
 export function ExerciseVideos() {
@@ -13,7 +13,7 @@ export function ExerciseVideos() {
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<Record<string, string>>({});
   const list = Object.values(EX);
-  const done = list.filter((x) => videos[x.id]).length;
+  const done = list.filter((x) => videos[x.id] ?? DEFAULT_VIDEOS[x.id]).length;
 
   async function save(id: string, url: string | null) {
     if (url && !youtubeId(url)) { setMsg({ ...msg, [id]: 'Paste a link from youtube.com or youtu.be.' }); return; }
@@ -37,7 +37,7 @@ export function ExerciseVideos() {
                 <li key={x.id} className="panel">
                   <div className="row">
                     <ExerciseFigure id={x.id} size={56} />
-                    <div className="grow"><strong>{x.name}</strong><div className="hint">{videos[x.id] ? 'Has a video' : 'No video yet'}</div></div>
+                    <div className="grow"><strong>{x.name}</strong><div className="hint">{videos[x.id] ? 'Has a video' : DEFAULT_VIDEOS[x.id] ? 'Starter video. Paste a link to use your own.' : 'No video yet'}</div></div>
                   </div>
                   <WatchVideo id={x.id} />
                   <div className="row">

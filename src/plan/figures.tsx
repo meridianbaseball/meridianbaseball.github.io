@@ -115,6 +115,14 @@ Object.assign(FIGURES, {
   wallHold: { label: 'Elbow at your side, push into the wall and hold', props: ['wall'], a: p(front, { Ls: [20, 34], N: [30, 31], H: [30, 20], Rs: [40, 34], Le: [18, 50], Lh: [18, 64], Pv: [30, 64], Lk: [24, 86], Lf: [23, 107], Rk: [36, 86], Rf: [37, 107], Re: [42, 50], Rh: [10, 50] }), b: p(front, { Ls: [21, 34], N: [31, 31], H: [31, 20], Rs: [41, 34], Le: [18, 50], Lh: [18, 64], Pv: [30, 64], Lk: [24, 86], Lf: [23, 107], Rk: [36, 86], Rf: [37, 107], Re: [43, 50], Rh: [10, 50] }) },
   fingers: { label: 'Squeeze a ball with your fingertips', props: ['ball'], a: p(side, { Re: [64, 50], Rh: [82, 46] }), b: p(side, { Re: [64, 50], Rh: [82, 43] }) },
 } satisfies Record<string, Fig>);
+Object.assign(FIGURES, {
+  rowRotate: { label: 'Elbow back at shoulder height, then turn the hand up', band: [116, 34], a: p(side, { Re: [76, 34], Rh: [92, 34] }), b: p(side, { Re: [46, 34], Rh: [48, 17] }) },
+  reverseThrow: { label: 'From your follow-through, back up to your throwing position', band: [116, 70], a: p(side, { ...lunge, H: [68, 28], N: [65, 38], Ls: [65, 40], Rs: [65, 40], Re: [78, 52], Rh: [84, 68] }), b: p(side, { Re: [48, 34], Rh: [44, 17] }) },
+  forwardThrow: { label: 'Slow throwing motion to your follow-through', band: [4, 34], a: p(side, { Re: [48, 34], Rh: [44, 17] }), b: p(side, { ...lunge, H: [68, 28], N: [65, 38], Ls: [65, 40], Rs: [65, 40], Re: [78, 48], Rh: [86, 62] }) },
+  bandPunch: { label: 'Arm straight out, reach a little farther', band: [4, 38], a: p(side, { Rs: [57, 35], Re: [72, 36], Rh: [88, 36] }), b: p(side, { Rs: [64, 35], Re: [79, 36], Rh: [96, 36] }) },
+  hammerTurns: { ...FIGURES.forearmGrip, label: 'Turn the hammer palm down, then palm up' },
+  fingertipSqueeze: { ...FIGURES.fingers, label: 'Squeeze a ball with your fingertips' },
+} satisfies Record<string, Fig>);
 if (FIGURES.pushUpPlus) FIGURES.pushUps = { ...FIGURES.pushUpPlus, label: 'Push-ups' };
 
 const SEGS: Array<[keyof Pose, keyof Pose, boolean]> = [

@@ -34,13 +34,13 @@ export const EX: Record<string, Exercise> = {
   shoulderStretch: { id: 'shoulderStretch', dose: '30 seconds, 2 times', name: 'Back-of-shoulder stretch', how: 'Cross-body stretch on your throwing arm. Gentle, no pain.' },
   balanceReach: { id: 'balanceReach', dose: '5 each leg', name: 'Single-leg balance reach', how: 'Stand on one leg and reach out with the other foot. Both legs.' },
   dynamic: { id: 'dynamic', dose: 'About 3 minutes', name: 'Moving warm-up', how: 'Light jog, skips, walking lunges with a twist, leg swings and big arm circles until you break a sweat.' },
-  bandFwdExt: { id: 'bandFwdExt', dose: '10', name: 'Band forearm extensions', how: 'Band clipped behind you, step into a lunge and straighten your forearms forward overhead. Elbows stay still.', band: true },
-  bandSideExt: { id: 'bandSideExt', dose: '10 each way', name: 'Band side and diagonal reaches', how: 'From a lunge, reach out to the side, then up on a diagonal, from your back hip through your fingertips.', band: true },
-  bandFlies: { id: 'bandFlies', dose: '10 each way', name: 'Band forward and reverse flies', how: 'Clip at chest height. Bring your palms together with soft elbows, then turn around and pull them apart.', band: true },
-  bandIrEr: { id: 'bandIrEr', dose: '10 each way', name: 'Band internal and external rotation', how: 'Clip at hip height, elbow pinned to your side. Turn the arm in, then out. Both directions.', band: true },
-  bandElevated: { id: 'bandElevated', dose: '10 each way', name: 'Band rotation, arm up', how: 'Clip at shoulder height, elbow up at shoulder level. Rotate forward, then back. Elbow stays still.', band: true },
-  bandThrows: { id: 'bandThrows', dose: '10 each way', name: 'Band reverse and forward throws', how: 'Clip at waist height. Slow full arm circles backward, then forward, in your own arm slot.', band: true },
-  pushUpPlus: { id: 'pushUpPlus', dose: '10', name: 'Push-up plus or wall slides', how: 'Push all the way through at the top.' },
+  // The daily arm six (RJ, Dec 30): a few combined moves, a band and a hammer, light enough for every day.
+  rowRotate: { id: 'rowRotate', dose: '10 slow reps', name: 'Band row, then rotate up', how: 'Band at shoulder height. Pull your elbow back at shoulder height, then turn your hand up to the ceiling. Reverse it slowly.', band: true },
+  reverseThrow: { id: 'reverseThrow', dose: '10 slow reps', name: 'Band reverse throw', how: 'Face the band. Go from your follow-through back up to your throwing position. Take 3 seconds on the way down, that is the part that slows your arm.', band: true },
+  forwardThrow: { id: 'forwardThrow', dose: '10 slow reps', name: 'Band forward throw', how: 'Back to the band. Slow throwing motion in your own arm slot, all the way to your follow-through. Do not snap it.', band: true },
+  bandPunch: { id: 'bandPunch', dose: '10 slow reps', name: 'Band punch', how: 'Back to the band, arm straight out at shoulder height. Keep the elbow straight and reach a little farther, then let it back slowly.', band: true },
+  hammerTurns: { id: 'hammerTurns', dose: '10 each way', name: 'Hammer turns and tilts', how: 'Elbow bent at your side, light hammer standing up. Turn it palm down, then palm up. Then arm at your side, tilt it forward and back with only your wrist. Hold closer to the head to make it easier.' },
+  fingertipSqueeze: { id: 'fingertipSqueeze', dose: '10 x 3 seconds', name: 'Fingertip squeeze', how: 'Hold a baseball with only your fingertips. Squeeze for 3 seconds, then let go all the way.' },
   rocker: { id: 'rocker', dose: "10 throws", name: 'Rocker throws', how: 'Feet apart facing your partner, rock your weight back and forward, then throw. Regular baseball, catch-play effort.', drill: true },
   walkingWindup: { id: 'walkingWindup', dose: "10 throws", name: 'Walking windups', how: 'Take a few walking steps into your delivery and throw. Regular baseball, catch-play effort.', drill: true },
   shoulderTube: { id: 'shoulderTube', dose: 'About 30 seconds each position', name: 'Shoulder tube (if you have one)', how: 'Short shakes with the arm in front, out to the side and overhead. Skip it if the team has none.' },
@@ -105,13 +105,19 @@ export const lifts = [EX.trapBar, EX.squat, EX.splitSquat, EX.chinUps, EX.pushUp
 export const lowerLifts = [EX.trapBar, EX.squat, EX.splitSquat, EX.core];
 
 export const mobility = [EX.openBooks, EX.hip9090, EX.shoulderStretch, EX.balanceReach];
-/** The full band series, in order, done the same way every time. */
-export const bandSeries = [EX.bandFwdExt, EX.bandSideExt, EX.bandFlies, EX.bandIrEr, EX.bandElevated, EX.bandThrows];
+/** The four band moves of the daily six, in order. Together they work the back and front of the shoulder and the shoulder blade. */
+export const bandSeries = [EX.rowRotate, EX.reverseThrow, EX.forwardThrow, EX.bandPunch];
+export const DAILY_TITLE = 'Daily arm six';
+/** Every day, light. A normal arm does all six; a lighter day keeps only the band moves, inside its warm-up. */
+export const dailySix: Block = { title: DAILY_TITLE, note: 'About 6 minutes. Light band, light hammer, slow and smooth. You should feel warm, not tired.', items: [...bandSeries, EX.hammerTurns, EX.fingertipSqueeze] };
 /** Thrower's Ten style arm strength, in order. */
 export const armStrength = [EX.d2Diagonal, EX.sideLyingEr, EX.proneYT, EX.scaption, EX.proneRowEr, EX.elbowCurlPress, EX.forearmGrip];
-export const armWarmup = [EX.dynamic, EX.deadBug, ...mobility, ...bandSeries, EX.pushUpPlus];
+export const armWarmup = [EX.dynamic, EX.deadBug, ...mobility, ...bandSeries];
 /** Before throwing: the same warm-up with one heavy squeeze carry per arm after the moving warm-up and dead bug (RJ, Dec 29). */
 export const throwWarmup = [EX.dynamic, EX.deadBug, EX.squeezeCarry, ...armWarmup.slice(2)];
+/** On a normal day the band moves are in the daily six, so the warm-up leaves them out. */
+const withoutBands = (x: Exercise[]) => x.filter((y) => !bandSeries.includes(y));
+export const fullWarmup = withoutBands(throwWarmup);
 /** Recovery day mat flow, in order. Arm number 5 or more skips the two that put weight through the shoulder. */
 export const matFlow = [EX.rollDown, EX.deadBug, EX.singleLegBridge, EX.sideLyingLegLift, EX.sidePlank, EX.birdDog];
 export const matFlowNoShoulder = matFlow.filter((x) => x.id !== 'sidePlank' && x.id !== 'birdDog');
@@ -154,7 +160,8 @@ export const PLANS_BY_FEEL: Record<Exclude<Feel, 'pain'>, Record<DayKind, Plan>>
       headline: 'Full arm care, then throw your planned work.',
       say: [],
       blocks: [
-        { title: 'Warm-up', note: 'About 20 minutes, same order every time. Light band, smooth and controlled.', items: [...throwWarmup, EX.shoulderTube] },
+        { title: 'Warm-up', note: 'About 12 minutes, same order every time.', items: [...fullWarmup, EX.shoulderTube] },
+        dailySix,
         { title: 'Throwing warm-up', note: 'About 10 minutes. Regular baseball only.', items: [EX.catchPlay, EX.rocker, EX.walkingWindup] },
         { title: 'Throwing', note: 'Throw what your coach planned for today. If anything starts to hurt, stop and tell your coach.', items: [] },
         { title: 'After throwing', note: 'About 5 minutes. Ice only if you want it.', items: afterThrowing },
@@ -164,7 +171,8 @@ export const PLANS_BY_FEEL: Record<Exclude<Feel, 'pain'>, Record<DayKind, Plan>>
       headline: 'Arm care warm-up, then lift.',
       say: ['This warm-up counts as one of your three arm care days this week.'],
       blocks: [
-        { title: 'Before lifting', note: 'About 15 minutes. The band series builds strength on lifting days.', items: armWarmup },
+        { title: 'Before lifting', note: 'About 10 minutes.', items: withoutBands(armWarmup) },
+        dailySix,
         { title: 'Arm strength', note: 'Light weights, about 2 to 5 pounds. Hold 2 seconds at the top, lower slowly. 1 x 10 once games start. Stop any exercise that hurts.', items: armStrength },
         { title: 'Lift', note: 'Same lifts for everyone. Your strength coach places you in a level from 1 (Learn) to 5 (Elite), and you move up when you hit the numbers with good form. The goal is your own next level, not anyone else\u2019s.', items: lifts },
       ],
@@ -172,7 +180,7 @@ export const PLANS_BY_FEEL: Record<Exclude<Feel, 'pain'>, Record<DayKind, Plan>>
     off: {
       headline: 'No throwing today. Just your 10-minute daily arm care.',
       say: ['Every day, even off days: keeps the arm moving without tiring it.'],
-      blocks: [{ title: 'Daily arm care', note: 'About 10 minutes. Lightest band, one easy round.', items: [EX.dynamic, EX.deadBug, ...mobility, ...bandSeries.map((x) => ({ ...x, dose: '10' }))] }],
+      blocks: [dailySix, { title: 'Mobility', note: 'About 6 minutes.', items: mobility }],
     },
   },
   tired: {

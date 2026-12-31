@@ -101,12 +101,12 @@ const BACK_DAYS: Array<{ headline: string; warm: Block; throwing: Block }> = [
   },
   {
     headline: 'Second day back. Catch play, a little farther.',
-    warm: { title: 'Warm-up', note: 'About 20 minutes, same order every time.', items: throwWarmup },
+    warm: { title: 'Warm-up', note: 'About 15 minutes, same order every time.', items: throwWarmup },
     throwing: { title: 'Catch play', note: '30 to 35 throws, no farther than 90 feet.', items: [{ ...EX.easyCatch, dose: '30 to 35 throws', how: 'Move back slowly to 90 feet, then work back in. Still easy. If it gets sorer as you throw, stop and tell your coach.' }] },
   },
   {
     headline: 'Third day back. Normal catch play.',
-    warm: { title: 'Warm-up', note: 'About 20 minutes, same order every time.', items: throwWarmup },
+    warm: { title: 'Warm-up', note: 'About 15 minutes, same order every time.', items: throwWarmup },
     throwing: { title: 'Catch play', note: '40 to 45 throws. No mound yet.', items: [{ ...EX.easyCatch, dose: '40 to 45 throws', how: 'Out to 120 feet if it feels easy, then back in on a line. No mound yet.' }] },
   },
 ];
