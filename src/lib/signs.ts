@@ -6,6 +6,7 @@ import type { StoredFsrs } from '../types';
 import { fromStored, toStored } from './memory';
 import { must } from './playerApp';
 import { boiseDate } from './bullpen';
+import { weekday } from './schedule';
 
 export type MediaKind = 'video' | 'image';
 export interface Media { path: string; kind: MediaKind }
@@ -14,9 +15,9 @@ export interface Practice { player_id: string; sign_id: string; v: number; card:
 /** A coach ran the signs live with him. */
 export interface LiveCheck { id: number; player_id: string; passed: boolean; at: string }
 /** Finished rounds, counted by the server. practices, days and last_practice leave tests out. */
-export interface Totals { player_id: string; practices: number; practices_week: number; days: number; days_week: number; tests: number; last_practice: string | null }
-/** What teammates see of each other: the team's score and who practiced on the most days this week. Never anyone's own score or a low place. */
-export interface Board { right: number | null; answers: number | null; days: number; top: Array<{ name: string; days: number; me: boolean }>; total: number; known: Array<{ name: string; n: number; me: boolean }> }
+export interface Totals { player_id: string; practices: number; practices_week: number; days: number; days_week: number; tests: number; last_practice: string | null; /** Days he finished the test, Monday to Saturday. The week starts Monday. */ test_days: number; test_days_week: number; test_today: boolean }
+/** What teammates see of each other: the team's score, and the days each took the test. Never anyone's own score. */
+export interface Board { right: number | null; answers: number | null; players: Array<{ name: string; week: number; all: number; today: boolean; me: boolean }> }
 export interface SignDraft { meaning: string; look: string; aid: string; keep: Media[]; add: Array<{ kind: MediaKind; blob: Blob }> }
 
 export const MAX_MEDIA = 3;
@@ -48,6 +49,17 @@ export function answered(s: Sign, playerId: string, old: Practice | null, ok: bo
   const sameDay = days > 0 && !!old?.tested_at && boiseDate(new Date(old.tested_at)) === boiseDate(now);
   return { ...row, test_ok: true, tested_at: at, right_days: sameDay ? days : days + 1, right_from: from ?? at };
 }
+
+/** Sunday is off. */
+export const isTestDay = (now: Date): boolean => weekday(boiseDate(now)) !== 0;
+/** Test days so far this week, Monday to Saturday. Today is in only once he has done it, so nobody looks behind in the morning. */
+export function daysSoFar(now: Date, doneToday: boolean): number {
+  const d = weekday(boiseDate(now));
+  return d === 0 ? 6 : d - 1 + (doneToday ? 1 : 0);
+}
+/** Today's test covers every sign. */
+export const testedToday = (signs: readonly Sign[], rows: readonly Practice[], now: Date): boolean =>
+  signs.length > 0 && signs.every((s) => { const at = current(s, rows)?.tested_at; return !!at && boiseDate(new Date(at)) === boiseDate(now); });
 
 export const KNOW_DAYS = 3;
 export const KNOW_SPAN = 7;
@@ -120,7 +132,7 @@ export async function saveRound(sb: SupabaseClient, playerId: string, test: bool
   must(await sb.from('sign_rounds').insert({ player_id: playerId, test, correct, total }));
 }
 export async function loadTotals(sb: SupabaseClient, playerId?: string): Promise<Totals[]> {
-  const q = sb.from('sign_round_totals').select('player_id, practices, practices_week, days, days_week, tests, last_practice');
+  const q = sb.from('sign_round_totals').select('player_id, practices, practices_week, days, days_week, tests, last_practice, test_days, test_days_week, test_today');
   return (must(await (playerId ? q.eq('player_id', playerId) : q)) ?? []) as Totals[];
 }
 export async function savePractice(sb: SupabaseClient, p: Practice): Promise<void> {

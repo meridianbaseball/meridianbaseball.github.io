@@ -2,10 +2,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { must } from '../lib/playerApp';
+import { boiseDate } from '../lib/bullpen';
+import { FIRST_PRACTICE } from '../lib/schedule';
 import { dataUrlToBlob } from '../lib/cloud';
 import { clipInfo } from '../lib/clipInfo';
 import { shrinkPhoto } from '../plan/photo';
-import { MAX_BYTES, MAX_MEDIA, canTest, deleteSign, knownSigns, linksFor, loadChecks, loadPractice, loadSigns, loadTotals, saveCheck, saveSign, score, setShared, teamScore, undoCheck, type LiveCheck, type Media, type MediaKind, type Practice, type Sign, type SignDraft, type Totals } from '../lib/signs';
+import { MAX_BYTES, MAX_MEDIA, canTest, daysSoFar, deleteSign, isTestDay, knownSigns, linksFor, loadChecks, loadPractice, loadSigns, loadTotals, saveCheck, saveSign, score, setShared, teamScore, undoCheck, type LiveCheck, type Media, type MediaKind, type Practice, type Sign, type SignDraft, type Totals } from '../lib/signs';
 import { Quiz, StudyCard, type Links } from './Signs';
 
 interface Person { id: string; first_name: string; last_name: string }
@@ -41,6 +43,7 @@ export function SignsCoach({ getClient }: { getClient: () => Promise<SupabaseCli
       {signs.length > 0 && (
         <section className="panel" aria-label="Who sees them">
           <p>{on ? 'Every player with a login can study these.' : 'Only coaches can see these.'}</p>
+          {boiseDate() < FIRST_PRACTICE && <p className="hint">Before Feb 26, players can&rsquo;t be required to do this. Check with your AD before you turn on the daily test.</p>}
           <div className="row">
             <button className={`btn ${on ? '' : 'primary'}`} disabled={busy} onClick={() => void run((sb) => setShared(sb, !on))}>{on ? 'Hide from players' : 'Show to players'}</button>
             {canTest(signs) && <button className="btn" onClick={() => setTrying(true)}>Try the test</button>}
@@ -69,23 +72,20 @@ const scoreLine = (r: ReturnType<typeof score>, total: number) => (r.tested ? `$
 const KNOWS = 'Knows means right on tests on 3 different days, a week or more from first to last, with no miss since.';
 const liveLine = (c: LiveCheck) => `Live check ${c.passed ? 'passed' : 'not yet'}, ${day(c.at)}`;
 
-/** How the team is doing: one score for everybody, then each player's score and how much he practices. */
+/** How the team is doing: one score for everybody, who took today's test, then each player. */
 function Results({ signs, practice, totals, checks, people }: { signs: Sign[]; practice: Practice[]; totals: Totals[]; checks: LiveCheck[]; people: Person[] }) {
   const [week, setWeek] = useState(true);
   const [by, setBy] = useState<'most' | 'least' | 'score'>('most');
+  const now = new Date();
   const rows = people.map((p) => {
     const t = totals.find((x) => x.player_id === p.id);
     const mine = practice.filter((x) => x.player_id === p.id);
-    const r = score(signs, mine);
-    return { p, r, t, known: knownSigns(signs, mine).length, live: checks.find((x) => x.player_id === p.id), times: (week ? t?.practices_week : t?.practices) ?? 0, days: (week ? t?.days_week : t?.days) ?? 0 };
+    return { p, r: score(signs, mine), known: knownSigns(signs, mine).length, live: checks.find((x) => x.player_id === p.id), today: !!t?.test_today, days: (week ? t?.test_days_week : t?.test_days) ?? 0 };
   });
   const team = teamScore(signs, practice, people.map((p) => p.id));
   const missed = signs.map((s) => ({ s, n: rows.filter((x) => x.r.missed.some((m) => m.id === s.id)).length })).filter((x) => x.n).sort((a, b) => b.n - a.n).slice(0, 3);
-  // Ties in rounds go to more days, since spread out beats all at once.
-  const more = (a: (typeof rows)[number], b: (typeof rows)[number]) => b.times - a.times || b.days - a.days;
+  const more = (a: (typeof rows)[number], b: (typeof rows)[number]) => b.days - a.days;
   const sorted = [...rows].sort(by === 'most' ? more : by === 'least' ? (a, b) => more(b, a) : (a, b) => b.known - a.known || (b.r.tested ? 1 : 0) - (a.r.tested ? 1 : 0) || b.r.right - a.r.right || a.r.missed.length - b.r.missed.length);
-  const names = (n: number) => { const x = rows.filter((r) => r.times === n).map((r) => r.p.first_name + ' ' + r.p.last_name); return `${x.slice(0, 3).join(', ')}${x.length > 3 ? ` and ${x.length - 3} more` : ''} (${n})`; };
-  const [top, low] = [Math.max(...rows.map((x) => x.times)), Math.min(...rows.map((x) => x.times))];
   const chip = (on: boolean, label: string, go: () => void) => <button type="button" className={`chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={go}>{label}</button>;
   return (
     <section className="panel" aria-label="Who knows them">
@@ -94,16 +94,15 @@ function Results({ signs, practice, totals, checks, people }: { signs: Sign[]; p
       <p className="hint">{team.answers > 0 && `${team.right} of ${team.answers} answers, using each player\u2019s last test answer on each sign. `}{team.tested} of {plural(people.length, 'player')} tested. {team.perfect} got all {signs.length} right.</p>
       <p>{rows.filter((x) => x.known === signs.length).length} of {plural(people.length, 'player')} know every sign.</p>
       {missed.length > 0 && <p>Missed most: {missed.map((x) => `${x.s.meaning} (${x.n} of ${team.tested})`).join(', ')}</p>}
-      <h2>Who is practicing</h2>
-      <div className="chips" role="group" aria-label="Count practice from">{chip(week, 'Last 7 days', () => setWeek(true))}{chip(!week, 'All time', () => setWeek(false))}</div>
-      {top === 0 ? <p>{week ? 'Nobody has practiced in the last 7 days.' : 'Nobody has practiced yet.'}</p> : top === low ? <p>Everyone has practiced the same amount ({top}).</p> : <><p>Most: {names(top)}</p><p>Least: {names(low)}</p></>}
-      <h2>Each player</h2>
-      <div className="chips" role="group" aria-label="Order">{chip(by === 'most', 'Most practice', () => setBy('most'))}{chip(by === 'least', 'Least practice', () => setBy('least'))}{chip(by === 'score', 'Knows most', () => setBy('score'))}</div>
-      <ul className="log-list" aria-label="Each player">{sorted.map(({ p, r, t, times, days, known, live }) => (
-        <li key={p.id}><span>{p.first_name} {p.last_name}</span><span className="hint sign-stat"><strong>Knows {known} of {signs.length}</strong><br />Last test: {scoreLine(r, signs.length).toLowerCase()}<br />{live && <>{liveLine(live)}<br /></>}{times ? `Practiced ${plural(times, 'time')} on ${plural(days, 'day')}` : t?.last_practice ? `Last practiced ${day(t.last_practice)}` : 'No practice yet'}</span></li>
+      <h2>Daily test</h2>
+      <p className="big-line">{isTestDay(now) ? `${rows.filter((x) => x.today).length} of ${plural(people.length, 'player')} today` : 'Sunday off'}</p>
+      <div className="chips" role="group" aria-label="Count from">{chip(week, 'This week', () => setWeek(true))}{chip(!week, 'All time', () => setWeek(false))}</div>
+      <div className="chips" role="group" aria-label="Order">{chip(by === 'most', 'Most days', () => setBy('most'))}{chip(by === 'least', 'Fewest days', () => setBy('least'))}{chip(by === 'score', 'Knows most', () => setBy('score'))}</div>
+      <ul className="log-list" aria-label="Each player">{sorted.map(({ p, r, today, days, known, live }) => (
+        <li key={p.id}><span>{p.first_name} {p.last_name}</span><span className="hint sign-stat"><strong>{week ? `${days} of ${daysSoFar(now, today)} days` : plural(days, 'day')}{today && ', done today'}</strong><br />Knows {known} of {signs.length}<br />Last test: {scoreLine(r, signs.length).toLowerCase()}{live && <><br />{liveLine(live)}</>}</span></li>
       ))}</ul>
+      <p className="hint">Monday to Saturday, a new week every Monday. Today only counts once it is done.</p>
       <p className="hint">{KNOWS}</p>
-      <p className="hint">One time is a practice round finished to the end. Tests are not counted as practice.</p>
     </section>
   );
 }
@@ -145,7 +144,7 @@ export function SignsForPlayer({ getClient, localId, playerId }: { getClient: ()
       <p className="big-line">Knows {known} of {signs.length}</p>
       <p>Last test: {scoreLine(r, signs.length).toLowerCase()}</p>
       {r.missed.length > 0 && <p>Missed: {r.missed.map((s) => s.meaning).join(', ')}</p>}
-      <p className="hint">{t?.practices ? `Practiced ${plural(t.practices, 'time')} on ${plural(t.days, 'day')}, ${t.practices_week} in the last 7 days.${t.last_practice ? ` Last on ${day(t.last_practice)}.` : ''}` : 'No practice yet.'}{t?.tests ? ` Took the test ${plural(t.tests, 'time')}.` : ''}</p>
+      <p className="hint">{t?.practices ? `Practiced ${plural(t.practices, 'time')} on ${plural(t.days, 'day')}, ${t.practices_week} in the last 7 days.${t.last_practice ? ` Last on ${day(t.last_practice)}.` : ''}` : 'No practice yet.'}{t?.tests ? ` Took the test on ${plural(t.test_days, 'day')}, ${t.test_days_week} this week.` : ''}</p>
       <p className="hint">{KNOWS}</p>
       <h2>Live check</h2>
       <p className="hint">Give him a full sequence with decoys at game speed. He tells you the play.</p>

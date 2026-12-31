@@ -24,6 +24,7 @@ import { WorkingOn } from '../components/WorkingOn';
 import { fieldLabel, isPitcher, playsField } from '../lib/positions';
 import { PARTS, setPlayerPart, tabsFor, type CardTab } from '../lib/parts';
 import { SignsCoach, SignsForPlayer } from '../components/SignsCoach';
+import { AttendanceCoach } from '../components/Attendance';
 import { PartPanel, PartTabs } from '../components/PartPanel';
 import { setPlayerWorking } from '../lib/working';
 import { MyPitches, Pairings } from '../components/PitchBook';
@@ -171,6 +172,7 @@ function CoachHome({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
       )}
       {team && player && <PlayerCard key={player.id} first={side} p={player} team={team} today={today} onChange={load} />}
       {!player && tab === 'schedule' && <FirstGame game={firstGame(sched.events)} today={today} />}
+      {!player && tab === 'schedule' && <AttendanceCoach events={sched.events} ids={sched.settings.ids} today={today} getClient={staffClient} />}
       {!player && tab === 'schedule' && <SchedulePlanner store={sched} today={today} getClient={staffClient} />}
       {!player && tab === 'gameday' && <CoachGameday events={sched.events} today={today} getClient={staffClient} />}
       {!player && tab === 'plan' && <PlanBoard getClient={staffClient} />}

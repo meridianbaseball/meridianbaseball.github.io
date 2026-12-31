@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Working } from '../types';
 import { WorkingLines } from './WorkingOn';
-import { answered, canTest, choicesFor, current, dueSigns, knownSigns, linksFor, loadBoard, loadPractice, loadSigns, savePractice, saveRound, score, shuffle, type Board, type Practice, type Sign } from '../lib/signs';
+import { answered, canTest, choicesFor, current, daysSoFar, dueSigns, isTestDay, knownSigns, linksFor, loadBoard, loadPractice, loadSigns, savePractice, saveRound, score, shuffle, testedToday, type Board, type Practice, type Sign } from '../lib/signs';
 
 export type Links = Record<string, string>;
 
@@ -120,38 +120,41 @@ export type SignsStart = 'practice' | 'test' | 'list';
 /** Mental on Today, once there are signs to learn: what his coach set there, then signs practice and the test. */
 export function MentalPanel({ mine, working, onOpen }: { mine: MySigns; working?: Working | null; onOpen: (start: SignsStart) => void }) {
   if (!mine.signs.length) return null;
-  const due = dueSigns(mine.signs, mine.rows, new Date()).length;
+  const now = new Date();
+  const done = testedToday(mine.signs, mine.rows, now);
   const known = knownSigns(mine.signs, mine.rows).length;
   return (
     <section className="panel working" aria-label="Mental">
       {working?.what ? <WorkingLines title="Mental" what={working.what} cue={working.cue} /> : <h2>Mental</h2>}
-      <p><strong>Signs:</strong> {due ? `${due} to practice` : 'all caught up'}</p>
+      {canTest(mine.signs) && <p><strong>Signs test:</strong> {done ? 'done today' : isTestDay(now) ? 'not done today' : 'Sunday off'}</p>}
       <p><strong>You know:</strong> {known} of {mine.signs.length}</p>
       <div className="sign-choices two-up">
-        <button className={`btn ${due ? 'primary' : ''}`} onClick={() => onOpen('practice')}>Practice</button>
-        {canTest(mine.signs) && <button className="btn" onClick={() => onOpen('test')}>Take the test</button>}
+        {canTest(mine.signs) && <button className={`btn ${!done && isTestDay(now) ? 'primary' : ''}`} onClick={() => onOpen('test')}>Take the test</button>}
+        <button className="btn" onClick={() => onOpen('practice')}>Practice</button>
       </div>
       <button className="btn ghost" onClick={() => onOpen('list')}>See all the signs</button>
     </section>
   );
 }
 
-/** The week's practice leaders. It ranks days, which anyone can win and cramming can't, and it stops at the top. */
-function TeamBoard({ getClient }: { getClient: () => Promise<SupabaseClient> }) {
+/** Everyone, most to least, by days he took the test. RJ's call: the whole list, so the team keeps each other going. */
+function TeamBoard({ getClient, tick }: { getClient: () => Promise<SupabaseClient>; tick: number }) {
   const [b, setB] = useState<Board | null>(null);
+  const [week, setWeek] = useState(true);
   useEffect(() => {
     let live = true;
     getClient().then(loadBoard).then((x) => { if (live) setB(x); }, () => undefined);
     return () => { live = false; };
-  }, [getClient]);
-  if (!b) return null;
-  const days = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
+  }, [getClient, tick]);
+  if (!b?.players) return null;
+  const now = new Date();
+  const list = week ? b.players : [...b.players].sort((x, y) => y.all - x.all);
+  const chip = (on: boolean, label: string, go: () => void) => <button type="button" className={`chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={go}>{label}</button>;
   return (
-    <section className="panel" aria-label="Practice leaders">
-      <h2>Practice leaders</h2>
-      {b.top.length > 0 ? <ul className="log-list">{b.top.map((x, i) => <li key={i}><span>{x.me ? <strong>{x.name} (you)</strong> : x.name}</span><span>{days(x.days)}</span></li>)}</ul> : <p>Nobody yet. Be the first.</p>}
-      <p className="hint">Days practiced in the last 7.{!b.top.some((x) => x.me) && ` You: ${days(b.days)}.`}</p>
-      {b.known?.length > 0 && <><h2>Know the most signs</h2><ul className="log-list">{b.known.map((x, i) => <li key={i}><span>{x.me ? <strong>{x.name} (you)</strong> : x.name}</span><span>{x.n} of {b.total}</span></li>)}</ul></>}
+    <section className="panel" aria-label="Who took the test">
+      <h2>Who took the test</h2>
+      <div className="chips" role="group" aria-label="Count from">{chip(week, 'This week', () => setWeek(true))}{chip(!week, 'All time', () => setWeek(false))}</div>
+      <ol className="log-list">{list.map((x, i) => <li key={i}><span>{x.me ? <strong>{x.name} (you)</strong> : x.name}</span><span>{week ? `${x.week} of ${daysSoFar(now, x.today)}` : x.all} days{x.today ? ', done today' : ''}</span></li>)}</ol>
       {!!b.answers && <p><strong>Team score:</strong> {Math.round((100 * (b.right ?? 0)) / b.answers)}% right</p>}
     </section>
   );
@@ -165,6 +168,7 @@ export function PlayerSigns({ mine, playerId, getClient, onBack, start = 'list' 
     return start === 'test' ? { list: signs, test: true } : { list: due.length ? due : signs, test: false };
   });
   const [links, setLinks] = useState<Links>({});
+  const [saved, setSaved] = useState(0);
   useEffect(() => {
     let live = true;
     const go = () => { if (document.visibilityState !== 'hidden') getClient().then((sb) => linksFor(sb, signs)).then((l) => { if (live) setLinks(l); }, () => undefined); };
@@ -173,7 +177,7 @@ export function PlayerSigns({ mine, playerId, getClient, onBack, start = 'list' 
     return () => { live = false; clearInterval(t); };
   }, [getClient, signs]);
   if (run) {
-    return <Quiz signs={run.list} all={signs} links={links} test={run.test} onDone={() => setRun(null)} onFinish={async (right, total) => saveRound(await getClient(), playerId, run.test, right, total)} onAnswer={async (s, ok) => {
+    return <Quiz signs={run.list} all={signs} links={links} test={run.test} onDone={() => setRun(null)} onFinish={async (right, total) => { await saveRound(await getClient(), playerId, run.test, right, total); setSaved((n) => n + 1); }} onAnswer={async (s, ok) => {
       const p = answered(s, playerId, current(s, rows), ok, run.test, new Date());
       mine.setRows((r) => [...r.filter((x) => x.sign_id !== s.id), p]);
       await savePractice(await getClient(), p);
@@ -192,7 +196,7 @@ export function PlayerSigns({ mine, playerId, getClient, onBack, start = 'list' 
         <p className="hint">You know a sign once you get it right on tests on 3 different days, a week or more from first to last. A miss starts it over.</p>
         <p className="hint">Keep these inside the team. No screenshots.</p>
       </section>
-      <TeamBoard getClient={getClient} />
+      <TeamBoard getClient={getClient} tick={saved} />
       <h2>All the signs</h2>
       {signs.map((s) => <StudyCard key={s.id} s={s} links={links} known={known.includes(s)} />)}
     </div>

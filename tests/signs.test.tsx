@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { answered, canTest, choicesFor, current, dueSigns, knows, loadPractice, score, teamScore, type Board, type Practice, type Sign } from '../src/lib/signs';
+import { answered, canTest, choicesFor, current, daysSoFar, dueSigns, isTestDay, knows, loadPractice, score, teamScore, testedToday, type Board, type Practice, type Sign } from '../src/lib/signs';
 import { MentalPanel, Quiz, PlayerSigns, useMySigns, type SignsStart } from '../src/components/Signs';
 import { SignsCoach, SignsForPlayer } from '../src/components/SignsCoach';
 
@@ -98,7 +98,7 @@ describe('a player', () => {
     render(<Player get={s.get} />);
     const panel = await screen.findByRole('region', { name: 'Mental' });
     expect(panel.textContent).toContain('Test focus');
-    expect(panel.textContent).toContain('1 to practice');
+    expect(panel.textContent).toContain('You know: 0 of 1');
     await user.click(screen.getByRole('button', { name: 'Practice' }));
     expect(screen.queryByText('Meaning 1')).toBeNull();
     expect(screen.queryByText('Test aid')).toBeNull();
@@ -114,7 +114,7 @@ describe('a player', () => {
     expect((s.t.sign_practice[0] as unknown as Practice).test_ok).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Done' }));
     await user.click(await screen.findByRole('button', { name: 'Back to Today' }));
-    expect((await screen.findByRole('region', { name: 'Mental' })).textContent).toContain('all caught up');
+    expect((await screen.findByRole('region', { name: 'Mental' })).textContent).toContain('You know: 0 of 1');
     expect(JSON.stringify({ ...localStorage })).not.toMatch(/Meaning/);
   });
   it('takes the test and the coach sees the result', async () => {
@@ -139,25 +139,26 @@ describe('a player', () => {
     expect(box.textContent).toContain('Last test: not tested yet');
     expect(box.textContent).toContain('Missed most: Meaning 2 (1 of 1)');
   });
-  it('sees the practice leaders and his own days, and a team score only when the server sends one', async () => {
+  it('sees every player, most days to fewest, and a team score only when the server sends one', async () => {
     const s = server([mk(1), mk(2)]);
-    s.board.now = { right: null, answers: null, days: 1, top: [{ name: 'Riley V.', days: 4, me: false }], total: 2, known: [] };
+    s.board.now = { right: null, answers: null, players: [{ name: 'Riley V.', week: 3, all: 4, today: true, me: false }, { name: 'Avery S.', week: 0, all: 9, today: false, me: true }] };
     const user = userEvent.setup();
     render(<Player get={s.get} />);
     await user.click(await screen.findByRole('button', { name: 'See all the signs' }));
-    let box = await screen.findByRole('region', { name: 'Practice leaders' });
-    expect(box.textContent).toContain('Riley V.4 days');
-    expect(box.textContent).toContain('You: 1 day.');
+    let box = await screen.findByRole('region', { name: 'Who took the test' });
+    const names = () => within(box).getAllByRole('listitem').map((x) => x.textContent!);
+    expect(names()[0]).toMatch(/^Riley V\.3 of \d days, done today$/);
+    expect(names()[1]).toMatch(/^Avery S\. \(you\)0 of \d days$/);
+    await user.click(within(box).getByRole('button', { name: 'All time' }));
+    expect(names()).toEqual(['Avery S. (you)9 days', 'Riley V.4 days, done today']);
     expect(box.textContent).not.toContain('Team score');
     cleanup();
-    s.board.now = { right: 15, answers: 20, days: 4, top: [{ name: 'Avery S.', days: 4, me: true }], total: 2, known: [{ name: 'Riley V.', n: 2, me: false }] };
+    s.board.now = { right: 15, answers: 20, players: [{ name: 'Avery S.', week: 1, all: 1, today: false, me: true }] };
     render(<Player get={s.get} />);
     await user.click(await screen.findByRole('button', { name: 'See all the signs' }));
-    box = await screen.findByRole('region', { name: 'Practice leaders' });
+    box = await screen.findByRole('region', { name: 'Who took the test' });
     expect(box.textContent).toContain('Avery S. (you)');
-    expect(box.textContent).not.toContain('You:');
     expect(box.textContent).toContain('Team score: 75% right');
-    expect(box.textContent).toContain('Know the most signsRiley V.2 of 2');
   });
   it('sees nothing about signs until there are some', async () => {
     const s = server([]);
@@ -228,7 +229,7 @@ describe('a coach', () => {
 });
 
 describe('scores and practice', () => {
-  const tot = (player_id: string, practices: number, practices_week: number, last_practice: string | null = null) => ({ player_id, practices, practices_week, days: practices, days_week: practices_week, tests: 0, last_practice });
+  const tot = (player_id: string, practices: number, practices_week: number, last_practice: string | null = null) => ({ player_id, practices, practices_week, days: practices, days_week: practices_week, tests: 0, last_practice, test_days: practices, test_days_week: practices_week, test_today: practices_week > 0 });
   const order = () => within(screen.getByRole('list', { name: 'Each player' })).getAllByRole('listitem').map((x) => x.textContent!.split(' ')[0]);
   it('counts only signs that were tested, and only a full set as all right', () => {
     const all = [mk(1), mk(2)];
@@ -236,20 +237,17 @@ describe('scores and practice', () => {
     expect(teamScore(all, rows, ['a', 'b', 'c'])).toEqual({ right: 2, answers: 3, tested: 2, perfect: 1 });
     expect(teamScore(all, [], ['a'])).toEqual({ right: 0, answers: 0, tested: 0, perfect: 0 });
   });
-  it('shows who practices most and least, for the week and for all time', async () => {
+  it('shows who tests on the most and fewest days, for the week and for all time', async () => {
     const s = server([mk(1), mk(2)]);
     s.t.sign_round_totals = [tot('p1', 2, 2, '2027-01-05T18:00:00Z'), tot('p2', 5, 0, '2026-12-20T18:00:00Z')];
     const user = userEvent.setup();
     render(<SignsCoach getClient={s.get} />);
-    expect(await screen.findByText('Most: Avery Stone (2)')).toBeTruthy();
-    expect(screen.getByText('Least: Riley Vale (0)')).toBeTruthy();
+    await screen.findByRole('list', { name: 'Each player' });
     expect(screen.getByText('Nobody has taken the test yet.')).toBeTruthy();
     expect(order()).toEqual(['Avery', 'Riley']);
-    expect(screen.getByText(/Last practiced Dec 20/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'All time' }));
-    expect(screen.getByText('Most: Riley Vale (5)')).toBeTruthy();
     expect(order()).toEqual(['Riley', 'Avery']);
-    await user.click(screen.getByRole('button', { name: 'Least practice' }));
+    await user.click(screen.getByRole('button', { name: 'Fewest days' }));
     expect(order()).toEqual(['Avery', 'Riley']);
   });
   it('knows a sign after right answers on 3 days a week apart, and one test miss starts it over', () => {
@@ -267,6 +265,16 @@ describe('scores and practice', () => {
     // 11 PM and 1 AM in Boise are two days, though both are the 6th in UTC.
     expect(run([[on(6, 6), true], [on(6, 8), true]])!.right_days).toBe(2);
   });
+  it('counts Monday to Saturday, and today only once it is done', () => {
+    const at = (d: number, h = 18) => new Date(Date.UTC(2027, 0, d, h)); // Jan 4, 2027 is a Monday
+    expect([daysSoFar(at(4), false), daysSoFar(at(4), true), daysSoFar(at(9), false), daysSoFar(at(9), true), daysSoFar(at(10), false)]).toEqual([0, 1, 5, 6, 6]);
+    expect([isTestDay(at(9)), isTestDay(at(10)), isTestDay(at(11, 6)), isTestDay(at(11, 8))]).toEqual([true, false, false, true]);
+    const [a, b] = [mk(1), mk(2)];
+    const one = answered(a, 'p1', null, false, true, at(5));
+    expect(testedToday([a, b], [one], at(5))).toBe(false);
+    expect(testedToday([a, b], [one, answered(b, 'p1', null, true, true, at(5, 20))], at(5, 22))).toBe(true);
+    expect(testedToday([a], [one], at(6))).toBe(false);
+  });
   it('a coach marks a live check and can take it back', async () => {
     const s = server([mk(1)]);
     const user = userEvent.setup();
@@ -282,13 +290,13 @@ describe('scores and practice', () => {
     const s = server([mk(1), mk(2)]);
     s.t.players[0].local_id = 'L1';
     s.t.sign_practice = [answered(mk(1), 'p1', null, false, true, now), answered(mk(2), 'p1', null, true, true, now)] as never;
-    s.t.sign_round_totals = [{ ...tot('p1', 3, 1, '2027-01-05T18:00:00Z'), tests: 1 }];
+    s.t.sign_round_totals = [{ ...tot('p1', 3, 1, '2027-01-05T18:00:00Z'), tests: 1, test_days: 1, test_days_week: 0 }];
     for (const who of [{ playerId: 'p1' }, { localId: 'L1' }]) {
       render(<SignsForPlayer getClient={s.get} {...who} />);
       const box = await screen.findByRole('region', { name: 'Signs' });
       expect(box.textContent).toContain('1 of 2 right');
       expect(box.textContent).toContain('Missed: Meaning 1');
-      expect(box.textContent).toContain('Practiced 3 times on 3 days, 1 in the last 7 days. Last on Jan 5. Took the test 1 time.');
+      expect(box.textContent).toContain('Practiced 3 times on 3 days, 1 in the last 7 days. Last on Jan 5. Took the test on 1 day, 0 this week.');
       cleanup();
     }
     s.t.team_signs.forEach((x) => { x.shared = false; });
