@@ -1,0 +1,113 @@
+// Team signs: what a coach saves, what a player practices, and which ones come up next. The signs live only on the server, behind
+// logins. Nothing here is kept on the phone, and no real sign belongs in this code, its tests or its examples: the code is public.
+import { createEmptyCard, fsrs, Rating } from 'ts-fsrs';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { StoredFsrs } from '../types';
+import { fromStored, toStored } from './memory';
+import { must } from './playerApp';
+
+export type MediaKind = 'video' | 'image';
+export interface Media { path: string; kind: MediaKind }
+export interface Sign { id: string; meaning: string; look: string; aid: string; media: Media[]; v: number; shared: boolean; created_at: string }
+export interface Practice { player_id: string; sign_id: string; v: number; card: StoredFsrs | null; due: string | null; test_ok: boolean | null; tested_at: string | null }
+export interface SignDraft { meaning: string; look: string; aid: string; keep: Media[]; add: Array<{ kind: MediaKind; blob: Blob }> }
+
+export const MAX_MEDIA = 3;
+export const MAX_BYTES = 25 * 1024 * 1024;
+const BUCKET = 'signs';
+const LINK_SECONDS = 3600;
+
+// Whole days only: a sign he got today comes back another day, not in ten minutes.
+const scheduler = fsrs({ enable_fuzz: true, request_retention: 0.92, enable_short_term: false });
+
+/** His record for a sign, unless the sign has changed since. */
+export const current = (s: Sign, rows: readonly Practice[]): Practice | null => rows.find((p) => p.sign_id === s.id && p.v === s.v) ?? null;
+
+/** Ready to practice: never done, changed since, or its day has come. */
+export function dueSigns(signs: readonly Sign[], rows: readonly Practice[], now: Date): Sign[] {
+  return signs.filter((s) => { const p = current(s, rows); return !p?.due || new Date(p.due) <= now; });
+}
+
+/** After an answer. A miss comes back soonest; each time he gets it, the wait grows. */
+export function answered(s: Sign, playerId: string, old: Practice | null, ok: boolean, test: boolean, now: Date): Practice {
+  const next = scheduler.next(old?.card ? fromStored(old.card) : createEmptyCard(now), now, ok ? Rating.Good : Rating.Again).card;
+  return { player_id: playerId, sign_id: s.id, v: s.v, card: toStored(next), due: next.due.toISOString(), test_ok: test ? ok : old?.test_ok ?? null, tested_at: test ? now.toISOString() : old?.tested_at ?? null };
+}
+
+export function shuffle<T>(list: readonly T[], rand: () => number = Math.random): T[] {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** The right meaning and up to three others from the team's own signs, no meaning twice. */
+export function choicesFor(s: Sign, all: readonly Sign[], rand: () => number = Math.random): string[] {
+  const others: string[] = [];
+  for (const x of shuffle(all, rand)) if (!same(x.meaning, s.meaning) && !others.some((m) => same(m, x.meaning))) others.push(x.meaning);
+  return shuffle([s.meaning, ...others.slice(0, 3)], rand);
+}
+/** A test needs at least two different answers. */
+export const canTest = (signs: readonly Sign[]): boolean => signs.some((s) => !same(s.meaning, signs[0].meaning));
+
+/** One player's last answers on the signs as they are now. */
+export function score(signs: readonly Sign[], rows: readonly Practice[]): { right: number; tested: number; missed: Sign[]; day: string | null } {
+  const mine = signs.map((s) => ({ s, p: current(s, rows) })).filter((x) => x.p?.tested_at);
+  return { right: mine.filter((x) => x.p!.test_ok).length, tested: mine.length, missed: mine.filter((x) => !x.p!.test_ok).map((x) => x.s), day: mine.map((x) => x.p!.tested_at!).sort().at(-1) ?? null };
+}
+
+// ---------------------------------------------------------------------------
+// Server
+
+export async function loadSigns(sb: SupabaseClient): Promise<Sign[]> {
+  return (must(await sb.from('team_signs').select('id, meaning, look, aid, media, v, shared, created_at').order('created_at')) ?? []) as Sign[];
+}
+export async function loadPractice(sb: SupabaseClient, playerId?: string): Promise<Practice[]> {
+  const q = sb.from('sign_practice').select('player_id, sign_id, v, card, due, test_ok, tested_at');
+  return (must(await (playerId ? q.eq('player_id', playerId) : q)) ?? []) as Practice[];
+}
+export async function savePractice(sb: SupabaseClient, p: Practice): Promise<void> {
+  must(await sb.from('sign_practice').upsert({ ...p, updated_at: new Date().toISOString() }, { onConflict: 'player_id,sign_id' }));
+}
+/** Links to the private files that stop working after an hour. */
+export async function linksFor(sb: SupabaseClient, signs: readonly Sign[]): Promise<Record<string, string>> {
+  const paths = signs.flatMap((s) => s.media.map((m) => m.path));
+  if (!paths.length) return {};
+  const { data, error } = await sb.storage.from(BUCKET).createSignedUrls(paths, LINK_SECONDS);
+  if (error) throw new Error(error.message);
+  return Object.fromEntries((data ?? []).flatMap((d) => (d.path && d.signedUrl ? [[d.path, d.signedUrl] as const] : [])));
+}
+
+/** Files go up first, then the sign, so a sign never points at a file that isn't there. */
+export async function saveSign(sb: SupabaseClient, old: Sign | null, d: SignDraft, shared: boolean): Promise<void> {
+  const team = must(await sb.rpc('coach_team')) as string;
+  const store = sb.storage.from(BUCKET);
+  const added: Media[] = [];
+  try {
+    for (const f of d.add) {
+      const type = f.kind === 'image' ? 'image/jpeg' : f.blob.type === 'video/quicktime' ? 'video/quicktime' : 'video/mp4';
+      const path = `${team}/${crypto.randomUUID()}.${f.kind === 'image' ? 'jpg' : type === 'video/quicktime' ? 'mov' : 'mp4'}`;
+      const { error } = await store.upload(path, f.blob, { contentType: type });
+      if (error) throw new Error('That file didn\u2019t upload. Check your connection and try again.');
+      added.push({ path, kind: f.kind });
+    }
+    const row = { meaning: d.meaning.trim(), look: d.look.trim(), aid: d.aid.trim(), media: [...d.keep, ...added] };
+    // A new memory aid alone doesn't reset anyone's practice.
+    const changed = !!old && (row.meaning !== old.meaning || row.look !== old.look || JSON.stringify(row.media) !== JSON.stringify(old.media));
+    if (old) must(await sb.from('team_signs').update({ ...row, v: old.v + (changed ? 1 : 0) }).eq('id', old.id));
+    else must(await sb.from('team_signs').insert({ team_id: team, ...row, shared }));
+  } catch (e) {
+    if (added.length) await store.remove(added.map((m) => m.path)).catch(() => undefined);
+    throw e;
+  }
+  const gone = (old?.media ?? []).filter((m) => !d.keep.some((k) => k.path === m.path)).map((m) => m.path);
+  if (gone.length) await store.remove(gone).catch(() => undefined);
+}
+export async function deleteSign(sb: SupabaseClient, s: Sign): Promise<void> {
+  must(await sb.from('team_signs').delete().eq('id', s.id));
+  if (s.media.length) await sb.storage.from(BUCKET).remove(s.media.map((m) => m.path)).catch(() => undefined);
+}
+/** Shows every sign to the team's players, or hides them all. */
+export async function setShared(sb: SupabaseClient, shared: boolean): Promise<void> {
+  const team = must(await sb.rpc('coach_team')) as string;
+  must(await sb.from('team_signs').update({ shared }).eq('team_id', team));
+}
