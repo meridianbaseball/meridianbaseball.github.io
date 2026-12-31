@@ -54,9 +54,9 @@ describe('bullpen to bullpen', () => {
     const at = (id: string) => ids.indexOf(id);
     for (const b of bandSeries) expect(ids).toContain(b.id);
     expect(at('buildUps')).toBeLessThan(at(bandSeries[0].id));
-    expect(at('sleeperStretch')).toBeGreaterThan(at('penCommand'));
+    expect(at('sleeperStretch')).toBeGreaterThan(at('pen'));
     expect(at(bandSeries[bandSeries.length - 1].id)).toBeLessThan(at('catchPlay'));
-    expect(at('catchPlay')).toBeLessThan(at('penCommand'));
+    expect(at('catchPlay')).toBeLessThan(at('pen'));
   });
 
   // A weighted ball is a hand weight for shoulder raises, or the optional easy reverse throw (tested in armCare). Never a forward throw.

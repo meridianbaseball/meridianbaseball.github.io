@@ -25,6 +25,9 @@ export const DAYS: Array<{ id: DayKind; label: string; hint: string }> = [
 
 export interface Exercise { id: string; name: string; how: string; /** What it does for him, one line. */ why: string; dose?: string; /** Small heading inside a longer list. */ part?: string; band?: boolean; /** A throwing drill: only on a Good day. */ drill?: boolean; /** Another move he may do instead, by id. */ alt?: string }
 
+/** RJ, Dec 31: catch ends with a feel for the changeup. Inside the throws he already makes, never extra. */
+export const CHANGEUP_FINISH = 'As you come back in, use your changeup grip for the last 5 throws.';
+
 export const EX: Record<string, Exercise> = {
   openBooks: { id: 'openBooks', dose: '10 each side', name: 'Open books', why: 'Loosens your upper back so your arm does not have to do all the turning.', how: 'Lie on your side, knees bent, and rotate your top arm open. Both sides.' },
   hip9090: { id: 'hip9090', dose: '10 switches', name: '90/90 hip switches', why: 'Loosens your hips so you can stride and turn.', how: 'Sit with both knees bent at 90 degrees and rotate side to side. Both sides.' },
@@ -62,30 +65,28 @@ export const EX: Record<string, Exercise> = {
   rocker: { id: 'rocker', dose: "10 throws", name: 'Rocker throws', why: 'Teaches you to move your weight into the throw.', how: 'Feet apart facing your partner, rock your weight back and forward, then throw. Regular baseball, catch-play effort.', drill: true },
   pivotPickoff: { id: 'pivotPickoff', dose: '5 throws', name: 'Pivot pickoffs', why: 'Teaches your hips to start the throw, not your arm.', how: 'Back foot planted, chest facing away from your partner. Turn your hips and shoulders to him and throw. Feet stay put until the ball is gone. Regular baseball, catch-play effort.', drill: true },
   walkingWindup: { id: 'walkingWindup', dose: "10 throws", name: 'Walking windups', why: 'Teaches you to carry speed toward the plate.', how: 'Take a few walking steps into your delivery and throw. Regular baseball, catch-play effort.', drill: true },
-  catchPlay: { id: 'catchPlay', dose: "About 10 minutes", name: 'Catch play into long toss', why: 'Gets your arm loose and ready to throw hard.', how: 'Start short and easy. Move back slowly throwing on an easy arc, only as far as you can throw without strain. Then work back in throwing on a line, a little firmer each step. No max-distance throws.' },
+  catchPlay: { id: 'catchPlay', dose: "About 10 minutes", name: 'Catch play into long toss', why: 'Gets your arm loose and ready to throw hard.', how: `Start easy and move back as your arm gets loose. Build up to the same effort as your bullpen. ${CHANGEUP_FINISH}` },
   // For a sore arm: legs and hips only.
   singleLegBridge: { id: 'singleLegBridge', dose: '2 x 6 each leg, 2-second hold', name: 'Single-leg bridge', why: 'Keeps your legs strong while your arm rests.', how: 'One foot flat, other knee pulled in. Drive through the heel, hips level, no arching. Feel it in the glute, not the low back.' },
   easyCardio: { id: 'easyCardio', dose: '10 minutes', name: 'Easy bike or brisk walk', why: 'Gets your blood moving with no stress on your arm.', how: 'You should be able to talk the whole time.' },
   medballRotation: { id: 'medballRotation', dose: '3 x 5 each side', name: 'Two-hand med ball throw into a wall', why: 'Trains your hips and trunk to turn fast.', how: 'Side-on to the wall, ball at your back hip, both hands on it. Turn your hips and throw it into the wall as fast as you can. Use the ball your strength coach gives you.' },
   bodySplitSquat: { id: 'bodySplitSquat', dose: '3 x 10 each leg', name: 'Body-weight split squat', why: 'Keeps your legs strong while your arm rests.', how: 'One foot forward, one back, hands on your hips. Lower until the back knee is just off the floor, then stand up tall.' },
-  easyCatch: { id: 'easyCatch', dose: '20 to 25 throws', name: 'Easy catch play', why: 'Builds your arm a little every day and gives you time to work on control.', how: 'Short and relaxed. Only as far as you can throw without strain.' },
-  // Catch-play drills by focus. Five throws each, inside the catch play he already does.
-  movingTarget: { id: 'movingTarget', dose: '5 throws', name: 'Moving target', why: 'No two pitches in a game go to the same spot. This trains you to adjust.', how: 'Your partner moves the glove to a new spot before every throw. Hit it, and change your tempo each time.', drill: true },
-  changeupCatch: { id: 'changeupCatch', dose: '5 throws', name: 'Changeup-grip catch', why: 'Makes your changeup feel like your fastball, so hitters cannot tell.', how: 'Changeup grip, fastball arm speed, at the distance you are already throwing.', drill: true },
+  easyCatch: { id: 'easyCatch', dose: '20 to 25 throws', name: 'Easy catch play', why: 'Builds your arm a little every day and gives you time to work on control.', how: 'Easy effort the whole time. Only as far as you can throw without strain.' },
   // Full-effort throwing on a velocity day (RJ, Dec 30). Regular baseball only, one kind a day, and the bullpen after it is short and easy.
-  maxLongToss: { id: 'maxLongToss', dose: '8 to 10 throws at your farthest', name: 'Long toss, as far as you can', why: 'Practices throwing with everything you have, without a mound.', how: 'Loosen up on an easy arc and move back until you reach your farthest. Throw 8 to 10 there with a crow hop, resting between throws. Then work back in on a line for 5 or 6 throws. Regular baseball. Stop if it gets sore.' },
+  maxLongToss: { id: 'maxLongToss', dose: '8 to 10 throws at your farthest', name: 'Long toss, as far as you can', why: 'Practices throwing with everything you have, without a mound.', how: 'Loosen up on an easy arc and move back until you reach your farthest. Throw 8 to 10 there with a crow hop, resting between throws. Then work back in on a line for 5 or 6 throws, the last few with your changeup grip. Regular baseball. Stop if it gets sore.' },
   pulldowns: { id: 'pulldowns', dose: '6 throws, a minute between', name: 'Pulldowns', why: 'Practices moving and throwing as fast as you can.', how: 'After your full warm-up and catch play. Shuffle or crow hop into it and throw on a line into a net as hard as you can. Regular baseball, radar on, write down your best. Stop if it gets sore or your speed drops.' },
   // The lifts he tracks. Goals are in src/lib/lifts.ts.
   squat: { id: 'squat', dose: 'Heaviest clean set of 3 to 5', name: 'Squat', why: 'Leg strength. Your legs start every pitch.', how: 'Brace, sit down between your heels until your thighs are level, then stand tall. Use a rack and a spotter. New to it? Learn it with your strength coach first.' },
   hexBar: { id: 'hexBar', dose: 'Heaviest clean set of 3 to 5', name: 'Hex bar deadlift', why: 'Hip and back strength, for pushing off the mound.', how: 'Stand in the middle of the bar, chest up, back flat. Push the floor away and stand tall. Set it down under control.' },
   bench: { id: 'bench', dose: 'Heaviest clean set of 3 to 5', name: 'Bench press', why: 'Upper body strength. Squat and hex bar come first.', how: 'Shoulder blades pulled back, feet flat. Lower to your chest with your elbows about 45 degrees from your sides, then press. Always use a spotter. Stop if your shoulder hurts.' },
   // How to throw the bullpen he already has. Never adds a pitch.
-  penVelo: { id: 'penVelo', dose: 'Your planned pitches', name: 'Fastball first', why: 'Practice throwing your best fastball from the mound.', how: 'Most of it fastballs, then your changeup. One thought: smooth, then fast at the end.' },
-  penCommand: { id: 'penCommand', dose: 'Your planned pitches', name: 'New target every pitch', why: 'Hitting spots gets outs. This is where you practice it.', how: 'Call a spot before every pitch. Never the same spot twice in a row. Think only about the glove.' },
-  penArsenal: { id: 'penArsenal', dose: 'Your planned pitches', name: 'Mix every pitch', why: 'Hitters see every pitch. Practice switching between them.', how: 'First half: shape and feel, any strike is good. Second half: call the pitch and the spot, then hit it. Never the same pitch three times in a row.' },
+  pen: { id: 'pen', dose: 'Your planned pitches', name: 'Bullpen', why: 'Practice pitching from the mound.', how: 'Throw to the glove at today\u2019s effort.' },
   penArm: { id: 'penArm', dose: 'Your planned pitches', name: 'Smooth and easy', why: 'Keeps your feel for the mound while your arm stays fresh.', how: 'Same easy effort on every pitch, no radar. Stop if it gets sorer as you throw.' },
 };
 
+
+/** Ordinary throwing is one plain line: no video and no picture (RJ, Dec 31), unless a coach saves a video for it. */
+export const PLAIN = new Set(['easyCatch', 'catchPlay', 'maxLongToss', 'pen', 'penArm']);
 
 export const mobility = [EX.openBooks, EX.hip9090, EX.shoulderStretch, EX.balanceReach];
 /** The four light J-band moves, in RJ's order. */
@@ -148,7 +149,7 @@ const OFF: Plan = { headline: 'Day off. No throwing.', say: [], blocks: [] };
 /** The whole program: warm up, throw, after you throw. Six days a week, nothing on Sunday. */
 export const PLANS_BY_FEEL: Record<Exclude<Feel, 'pain'>, Record<DayKind, Plan>> = {
   good: {
-    throw: { headline: 'Hard throwing day.', say: [], blocks: [HARD_WARMUP, { title: 'Throw', note: 'Throw what your coach planned for today.', items: [EX.catchPlay, EX.penCommand] }, AFTER] },
+    throw: { headline: 'Hard throwing day.', say: [], blocks: [HARD_WARMUP, { title: 'Throw', note: 'Throw what your coach planned for today.', items: [EX.catchPlay, EX.pen] }, AFTER] },
     lift: { headline: 'Catch day, plus arm strength.', say: [], blocks: [WARMUP, CATCH, AFTER_STRONG] },
     off: OFF,
   },

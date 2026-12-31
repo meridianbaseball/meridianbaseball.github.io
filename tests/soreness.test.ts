@@ -96,8 +96,17 @@ describe('what is on those days', () => {
 
 describe('the workouts for each focus', () => {
   const STEP = { pct: 100, week: 8 };
-  it('one drill on a catch day, five throws, picked by his focus', () => {
-    for (const t of TRACKS) expect(drillFor(t.id).dose).toBe('5 throws');
+  it('velocity and arm health get one catch-day drill, five throws; the others just play catch', () => {
+    expect(TRACKS.map((t) => drillFor(t.id)?.dose ?? null)).toEqual(['5 throws', '5 throws', null, null]);
+  });
+  it('catch builds to the bullpen, ends with changeups on a normal arm, and nobody is told to change targets', () => {
+    const how = (main: 'command' | 'arm' | 'velo', r: Role, pct: number, d = '2027-01-20') => withTrack(planForRole('good', r), { main, second: null }, r, 'good', { pct, week: 2 }, d).plan.blocks[1].items;
+    expect(how('command', 'bullpen', 80)[0].how).toMatch(/about 80%, same as your bullpen.*changeup grip for the last 5/);
+    expect(how('command', 'bullpen', 80)[1].how).toMatch(/About 80% effort/);
+    expect(how('command', 'bullpen', 100, '2027-02-24')[0].how).toMatch(/about 90%/);
+    expect(how('arm', 'bullpen', 80)[0].how).toMatch(/smooth and easy/);
+    for (const r of ['recover', 'prep', 'strength'] as Role[]) expect(how('command', r, 80)[0].how).toMatch(/Easy effort.*last 5 throws/);
+    expect(JSON.stringify([how('command', 'bullpen', 80), how('command', 'prep', 80)])).not.toMatch(/target|spot/i);
   });
   it('a focus changes the day but never adds a step, and hard days are only Wednesday and Saturday', () => {
     for (const t of [null, ...TRACKS]) for (const r of roles) for (const d of ['2027-02-10', '2027-02-13']) {
