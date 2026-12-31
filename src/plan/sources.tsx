@@ -70,6 +70,7 @@ export const WEEK_SOURCES: Array<[string, Source]> = [
   ['Catch six days a week', { kind: 'draft', text: 'Your pick. Bauer was reported to long toss 3 to 5 times a week in season (2015). No study found that six days is better.', url: 'https://www.si.com/edge/2015/04/15/training-with-trevor-bauer-cleveland-indians-long-toss' }],
   ['Hard throwing Wednesday and Saturday', { kind: 'draft', text: 'Your practice days. PRO Athlete PT also keeps hard work on a few days with easy ones between.' }],
   ['Pitch counts that build to March 10', { kind: 'draft', text: 'Normal coaching practice, not tested numbers. Holding effort down early does lower elbow load (2023 review of 13 studies).', url: DISTANCE }],
+  ['Sore at 3: easy catch, and arm care in place of a bullpen', { kind: 'draft', text: 'Your pick. No study tested it. Regularly pitching with a tired arm went with far higher odds of elbow or shoulder surgery (Olsen 2006, 140 pitchers aged 14 to 20, looking back), which is why the bullpen goes and only easy throws stay.' }],
   ['Arm work after every throw', { kind: 'draft', text: 'Your pick. PRO Athlete PT does it differently: heavier sets on hard days and none on recovery days. That is why four of our six days are one light set.' }],
 ];
 

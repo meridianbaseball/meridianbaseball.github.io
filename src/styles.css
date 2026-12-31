@@ -708,18 +708,10 @@ details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pil
 /* Main focus */
 .track { border-left: 6px solid var(--accent); }
 .track-kicker { display: block; font-size: 12px; font-weight: 700; color: var(--muted); }
-.track-second { margin-left: 8px; color: var(--muted); font-weight: 600; }
-.track-why .btn { margin-top: 10px; }
 .track .chips { margin-top: 12px; }
-.track-list { list-style: none; margin: 0; padding: 0; }
-.track-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
-.track-list li:first-child { border-top: 0; }
-.track-list p { margin: 2px 0 0; }
-.track-list .btn { flex: none; }
 .focus-line { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: var(--accent); color: var(--accent-fg); }
 .focus-line span { display: block; font-size: 12px; font-weight: 700; opacity: 0.85; }
 .focus-line strong { font-size: 17px; line-height: 1.35; }
-.ramp-holding { border-left: 6px solid #e0a800; }
 
 /* Gauges */
 .gauges { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
@@ -753,9 +745,6 @@ details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pil
 .step .ex-list { margin-top: 10px; }
 .draft-line { text-align: center; }
 /* Each focus on one screen */
-.guide-steps { margin: 12px 0; padding-left: 24px; }
-.guide-steps li { margin-bottom: 10px; }
-.guide-steps p { margin: 2px 0 0; }
 /* The sore-arm plan: what each number feels like, and the next few days */
 .scale-word { margin: 6px 0 10px; font-weight: 600; min-height: 1.4em; }
 .next-days dl, .bands { margin: 0; }
@@ -828,6 +817,7 @@ details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pil
 .src-tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--line); color: var(--fg); white-space: nowrap; }
 .src-tag.k-study { background: #2e7d32; border-color: #2e7d32; color: #fff; } .src-tag.k-muscle { border-color: #2e7d32; } .src-tag.k-trusted { background: #ffcb05; border-color: #ffcb05; color: #00274c; } .src-tag.k-draft { border-style: dashed; }
 .src .hint { margin: 6px 0 0; }
-.focus-change { border-left: 4px solid #ffcb05; padding: 2px 0 2px 12px; margin: 12px 0; } .focus-change p { margin: 4px 0 0; }
 .week-line { margin: 8px 0; } .week-line > div { padding: 8px 0; border-top: 1px solid var(--line); } .week-line > div:first-child { border-top: 0; }
 .week-line dt { font-weight: 700; display: flex; justify-content: space-between; gap: 8px; align-items: center; } .week-line dd { margin: 2px 0 0; } .week-line dd .hint { margin: 0; }
+.extras { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); } .extras p { margin: 2px 0 0; }
+.hurt.switch { flex: none; } .hurt.switch.on i { background: #2e7d32; }

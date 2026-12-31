@@ -144,11 +144,11 @@ export const PAIN_PLAN: Plan = {
 };
 
 const REST: Block = { title: 'Loosen up', note: 'About 6 minutes. No bands.', items: mobility };
-const CATCH: Block = { title: 'Throw', note: 'About 10 minutes, easy.', items: [EX.easyCatch] };
+export const CATCH: Block = { title: 'Throw', note: 'About 10 minutes, easy.', items: [EX.easyCatch] };
 /** Wednesday and Saturday: one front leg drill, last thing before he throws. */
 export const HARD_WARMUP: Block = { ...WARMUP, note: WARMUP.note!.replace('12', '13'), items: [...armWarmup, EX.firmFrontLeg] };
-const LIGHT_WARMUP: Block = { ...WARMUP, note: 'About 11 minutes. Lightest band today.', items: lightWarmup };
-const TIRED: Plan = { headline: 'Catch play only today.', say: ['No bullpen and no hard throws unless your coach says otherwise.', tellCoach], blocks: [LIGHT_WARMUP, CATCH, AFTER] };
+export const LIGHT_WARMUP: Block = { ...WARMUP, note: 'About 11 minutes. Lightest band today.', items: lightWarmup };
+const TIRED: Plan = { headline: 'Easy catch today.', say: ['No bullpen and no hard throws unless your coach says otherwise.', tellCoach], blocks: [LIGHT_WARMUP, CATCH, AFTER] };
 const SORE: Plan = { headline: 'No hard throwing today.', say: ['Tell your coach before practice. Your coach decides whether you play light catch.', soreTwice], blocks: [REST] };
 const OFF: Plan = { headline: 'Day off. No throwing.', say: [], blocks: [] };
 

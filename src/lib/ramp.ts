@@ -48,10 +48,7 @@ const weeksBetween = (a: string, b: string) => Math.round((at(sunday(b)).getTime
 export const weekOf = (d: string) => weeksBetween(RAMP_START, d);
 export const weekStart = (w: number) => plus(sunday(RAMP_START), w * 7);
 
-/** While arm health is his main focus: the last step at about 85%. He never holds above it. */
-export const ARM_FIRST_ROW = 5;
-
-export type RampState = 'holding' | 'not-started' | 'on-track' | 'behind' | 'stopped' | 'full';
+export type RampState = 'not-started' | 'on-track' | 'behind' | 'stopped' | 'full';
 export interface RampWeek { week: number; start: string; row: number; result: 'done' | 'missed' | 'held' | 'now' | 'ahead' }
 export interface Ramp {
   state: RampState;
@@ -77,15 +74,15 @@ export interface RampInput {
   painDays: readonly string[];
   /** An open hold, or pain today: stop. */
   stopped: boolean;
-  /** Days his arm number was well above his usual: that week repeats. */
+  /** Days that make the week repeat, see `repeats`. */
   heldDays?: readonly string[];
-  /** Stretches when a coach had arm health as his main focus (to = the day it ended). Those weeks repeat, at 85% or less. */
-  armFirst?: ReadonlyArray<{ from: string; to: string | null }>;
 }
 
+/** The week repeats after a 4 or 5 any day, or a 3 on a Wednesday or Saturday: his bullpen became an arm care day, so he has not built it yet. */
+export const repeats = (date: string, saved: number | null | undefined): boolean => (saved ?? 0) >= 5 || ((saved ?? 0) >= 3 && [3, 6].includes(at(date).getUTCDay()));
+
 export function ramp(input: RampInput): Ramp {
-  const { today, penDays, painDays, stopped, heldDays = [], armFirst = [] } = input;
-  const armFirstIn = (from: string, to: string) => armFirst.some((x) => x.from <= to && (x.to === null || x.to > from));
+  const { today, penDays, painDays, stopped, heldDays = [] } = input;
   const now = Math.max(0, weekOf(today));
   const fullPlanned = weekStart(FULL_ROW);
   const weeks: RampWeek[] = [];
@@ -97,32 +94,30 @@ export function ramp(input: RampInput): Ramp {
     const inWeek = (d: string) => d >= from && d <= to && d >= RAMP_START;
     const threw = penDays.some(inWeek);
     const hurt = painDays.some(inWeek);
-    const armWeek = armFirstIn(from, to);
-    if (armWeek) row = Math.min(row, ARM_FIRST_ROW);
-    const held = armWeek || heldDays.some(inWeek);
+    const held = heldDays.some(inWeek);
     if (threw && !hurt && !held) { weeks.push({ week: w, start: from, row, result: 'done' }); row = Math.min(row + 1, ROWS.length - 1); missedRun = 0; }
     else if (threw) { weeks.push({ week: w, start: from, row, result: 'held' }); missedRun = 0; }
     else { missedRun++; weeks.push({ week: w, start: from, row, result: 'missed' }); if (missedRun >= 2) row = Math.max(0, row - 1); }
   }
   // This week counts once he has thrown it.
-  const holding = armFirst.some((x) => x.from <= today && (x.to === null || x.to > today));
-  if (holding) row = Math.min(row, ARM_FIRST_ROW);
   const thisFrom = weekStart(now);
   const doneNow = today >= RAMP_START && penDays.some((d) => d >= thisFrom && d <= today) && !painDays.some((d) => d >= thisFrom && d <= today);
   weeks.push({ week: now, start: thisFrom, row, result: 'now' });
   const behind = Math.max(0, now - row);
   const fullOn = weekStart(now + Math.max(0, FULL_ROW - row));
   const gameReadyOn = weekStart(now + Math.max(0, ROWS.length - 1 - row));
-  if (!holding) for (let k = 1; row + k < ROWS.length && k <= 12; k++) weeks.push({ week: now + k, start: weekStart(now + k), row: row + k, result: 'ahead' });
+  for (let k = 1; row + k < ROWS.length && k <= 12; k++) weeks.push({ week: now + k, start: weekStart(now + k), row: row + k, result: 'ahead' });
   const base = { row: ROWS[row], behind, fullOn, fullPlanned, gameReadyOn, weeks };
   const fmt = (d: string) => at(d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 
   if (stopped) return { ...base, state: 'stopped', headline: 'Stopped: athletic trainer first', why: 'Pain, a restriction or an open hold. No throwing until the athletic trainer clears it. The plan picks up where it left off.' };
   if (today < RAMP_START) return { ...base, state: 'not-started', headline: 'Week 1', why: `First bullpen: ${bigDay(ROWS[0])} pitches at ${ROWS[0].effort}. 100% the week of ${fmt(fullPlanned)} if every week goes to plan.` };
-  if (holding) return { ...base, state: 'holding', headline: 'Holding this step', why: 'Arm health is the main focus, so this step repeats until a coach changes it. Missed pitches are never made up.' };
   if (row >= FULL_ROW) return { ...base, state: 'full', headline: 'At 100%', why: doneNow ? 'This week\u2019s bullpen is done.' : `This week: ${daysLine(ROWS[row])}.` };
+  // Behind is never rushed: he opens the season with a shorter count instead.
+  const last = ROWS.length - 1;
+  const opener = behind > 0 && now <= last ? ` He opens the season at about ${bigDay(ROWS[Math.min(last, row + last - now)])} pitches, not ${bigDay(ROWS[last])}.` : '';
   const lastMiss = [...weeks].reverse().find((w) => w.result === 'missed' || w.result === 'held');
-  if (behind > 0) return { ...base, state: 'behind', headline: `${behind} week${behind === 1 ? '' : 's'} behind`, why: `${lastMiss?.result === 'held' ? 'A week repeated after a sore check-in' : 'A missed week'} moves 100% to the week of ${fmt(fullOn)} (planned ${fmt(fullPlanned)}). Missed pitches are never made up.` };
+  if (behind > 0) return { ...base, state: 'behind', headline: `${behind} week${behind === 1 ? '' : 's'} behind`, why: `${lastMiss?.result === 'held' ? 'A week repeated after a sore check-in' : 'A missed week'} moves 100% to the week of ${fmt(fullOn)} (planned ${fmt(fullPlanned)}). Missed pitches are never made up.${opener}` };
   return { ...base, state: 'on-track', headline: 'On track', why: `100% the week of ${fmt(fullOn)} if every week\u2019s bullpen gets thrown.` };
 }
 
@@ -137,14 +132,13 @@ export function rampFromRecords(today: string, r: {
   other: ReadonlyArray<{ date: string; kind: string }>;
   checkins: ReadonlyArray<{ date: string; flag?: string; armFeel?: string; restriction?: string; armScale?: number | null; timing?: string }>;
   concerns: ReadonlyArray<{ blocking: boolean; resolvedAt: string | null }>;
-  armFirst?: RampInput['armFirst'];
 }): Ramp {
   const penDays = [...r.sessions.filter((s) => !s.stopped).map((s) => s.date), ...r.other.filter((o) => o.kind === 'outing').map((o) => o.date)];
   const hurt = (c: RampCheck) => c.flag === 'pain' || c.flag === 'restriction' || c.armFeel === 'pain' || c.restriction === 'yes';
   const painDays = r.checkins.filter(hurt).map((c) => c.date);
-  const heldDays = r.checkins.filter((c) => typeof c.armScale === 'number' && c.armScale >= 5).map((c) => c.date);
+  const heldDays = r.checkins.filter((c) => c.timing !== 'after' && repeats(c.date, c.armScale)).map((c) => c.date);
   const stopped = r.concerns.some((c) => c.blocking && !c.resolvedAt) || r.checkins.some((c) => c.date === today && hurt(c));
-  return ramp({ today, penDays, painDays, heldDays, stopped, armFirst: r.armFirst });
+  return ramp({ today, penDays, painDays, heldDays, stopped });
 }
 type RampCheck = { flag?: string; armFeel?: string; restriction?: string };
 
