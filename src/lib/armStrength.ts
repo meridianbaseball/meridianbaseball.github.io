@@ -5,26 +5,26 @@ import { best, round1 } from './testDay';
 import { validMph } from './bullpen';
 import { isFastball } from './progress';
 
-export type Move = 'back' | 'forward' | 'grip';
-export const MOVES: Move[] = ['back', 'forward', 'grip'];
-export const MOVE_LABEL: Record<Move, string> = { back: 'Rotate back', forward: 'Rotate forward', grip: 'Grip' };
-export const OTHER = { back: 'otherBack', forward: 'otherForward', grip: 'otherGrip' } as const;
+export type Move = 'back' | 'forward' | 'raise' | 'grip';
+export const MOVES: Move[] = ['back', 'forward', 'raise', 'grip'];
+export const MOVE_LABEL: Record<Move, string> = { back: 'Rotate back', forward: 'Rotate forward', raise: 'Raise', grip: 'Grip' };
+export const OTHER = { back: 'otherBack', forward: 'otherForward', raise: 'otherRaise', grip: 'otherGrip' } as const;
 export type PullKey = Move | (typeof OTHER)[Move];
 export const PULL_KEYS: PullKey[] = [...MOVES, ...MOVES.map((m) => OTHER[m])];
 
 export const BASELINE_TESTS = 3;
 /** Smaller than this is called about the same. From a hanging scale study of rotate back (PMC9297343, 10 adult men):
- * smallest real change 0.9 kg on an average pull near 6 kg, about 15%. Used for forward and grip too, as a draft. */
+ * smallest real change 0.9 kg on an average pull near 6 kg, about 15%. Used for the other tests too, as a draft. */
 export const NOISE_PCT = 15;
 
 const three = () => [null, null, null] as Array<number | null>;
 export function blankArmTest(athleteId: string, date: string): ArmTest {
-  return { id: `${athleteId}:${date}`, athleteId, date, back: three(), forward: three(), grip: three(), otherBack: three(), otherForward: three(), otherGrip: three(), note: '', updatedAt: new Date().toISOString() };
+  return { id: `${athleteId}:${date}`, athleteId, date, back: three(), forward: three(), raise: three(), grip: three(), otherBack: three(), otherForward: three(), otherRaise: three(), otherGrip: three(), note: '', updatedAt: new Date().toISOString() };
 }
 export const hasPull = (t: ArmTest) => PULL_KEYS.some((k) => best(t[k]) !== null);
 
 /** The best pull stands more than 15% above the next one: likely a jerk on the scale. */
-export function jerky(xs: ReadonlyArray<number | null>): boolean {
+export function jerky(xs: ReadonlyArray<number | null> = []): boolean {
   const v = xs.filter((x): x is number => typeof x === 'number' && x > 0).sort((a, b) => b - a);
   return v.length > 1 && v[0] > v[1] * (1 + NOISE_PCT / 100);
 }

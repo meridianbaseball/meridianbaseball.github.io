@@ -25,6 +25,11 @@ const STEPS: Record<Move, string[]> = {
     'Strap level behind him and already snug, hand straight up and never pulled behind that.',
     'He pushes his palm forward, away from the post. The elbow stays put and he does not lean.',
   ],
+  raise: [
+    'Standing tall, elbow straight, thumb up. Arm at shoulder height, halfway between straight ahead and straight out to the side.',
+    'Same wrist strap. Run it straight down to the scale, with the bottom strap held under a coach\u2019s foot, already snug.',
+    'He pushes his arm up toward the ceiling without leaning or shrugging.',
+  ],
   grip: [
     'Standing, elbow at his side and bent 90 degrees, wrist straight.',
     'Same handle setting for him every time.',
@@ -33,7 +38,8 @@ const STEPS: Record<Move, string[]> = {
 };
 
 /** Side view: which way he faces and where the strap runs. */
-function Setup({ move }: { move: 'back' | 'forward' }) {
+function Setup({ move }: { move: 'back' | 'forward' | 'raise' }) {
+  if (move === 'raise') return <RaiseSetup />;
   const face = move === 'back' ? 1 : -1; // toward the post on the right, or away from it
   return (
     <svg className="arm-setup" viewBox="0 0 240 130" role="img" aria-label={move === 'back' ? 'Facing the post, strap in front, hand pushes away from the post' : 'Back to the post, strap behind, hand pushes away from the post'}>
@@ -57,6 +63,24 @@ function Setup({ move }: { move: 'back' | 'forward' }) {
   );
 }
 
+function RaiseSetup() {
+  return (
+    <svg className="arm-setup" viewBox="0 0 240 130" role="img" aria-label="Arm out at shoulder height, strap straight down to the floor, hand pushes up">
+      <g fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M10 124H232" strokeWidth="2" opacity=".4" />
+        <path d="M80 44V88L70 122M80 88L92 122" />
+        <g opacity=".45"><circle cx="80" cy="24" r="14" /></g>
+      </g>
+      <g className="arm-setup-arm" fill="none" strokeWidth="6" strokeLinecap="round"><path d="M82 50H150" /></g>
+      <path d="M146 54V72M146 92V122" stroke="currentColor" strokeWidth="2" strokeDasharray="5 3" />
+      <rect x="130" y="72" width="32" height="20" rx="5" fill="none" stroke="currentColor" strokeWidth="2" />
+      <text x="146" y="86" textAnchor="middle" fontSize="10" fill="currentColor">scale</text>
+      <path className="arm-setup-push" d="M146 42V14M138 23L146 14L154 23" fill="none" strokeWidth="3" strokeLinecap="round" />
+      <text x="162" y="26" fontSize="11" fill="currentColor">pushes up</text>
+    </svg>
+  );
+}
+
 function HowTo() {
   return (
     <details className="panel fold">
@@ -66,7 +90,7 @@ function HowTo() {
           <li>Before he throws, never after. Easy arm warm-up, then one practice pull at half effort.</li>
           <li>Build up smoothly for a second, then hold hard for two. A jerk makes the number jump, so do that one again.</li>
           <li>3 pulls each, about 30 seconds apart. The best one counts.</li>
-          <li>Tape the strap height on the post for each pitcher: level with his wrist. Same person runs it.</li>
+          <li>For the two rotations, tape the strap height on the post for each pitcher: level with his wrist. Same person runs it.</li>
           <li>Set the scale to pounds and to hold the highest number.</li>
           <li><strong>Any pain ends the test.</strong> Tap Arm hurts. He sees the athletic trainer.</li>
         </ul>
@@ -169,8 +193,8 @@ function Entry({ athlete, date, record, all, tests, threw }: { athlete: Athlete;
       <span className="label">{MOVE_LABEL[move]} <span className="hint">(lb)</span></span>
       <div className="attempt-boxes">
         {Array.from({ length: ATTEMPTS }, (_, i) => (
-          <input key={i} type="number" inputMode="decimal" step="0.1" min="0" max="300" aria-label={`${MOVE_LABEL[move]}, ${arm}, pull ${i + 1}`} defaultValue={t[k][i] ?? ''}
-            onBlur={(e) => { const v = num(e.target.value, 300); if (v === null) e.target.value = ''; void save((cur) => ({ [k]: cur[k].map((x, j) => (j === i ? v : x)) })); }} />
+          <input key={i} type="number" inputMode="decimal" step="0.1" min="0" max="300" aria-label={`${MOVE_LABEL[move]}, ${arm}, pull ${i + 1}`} defaultValue={t[k]?.[i] ?? ''}
+            onBlur={(e) => { const v = num(e.target.value, 300); if (v === null) e.target.value = ''; void save((cur) => ({ [k]: (cur[k] ?? [null, null, null]).map((x, j) => (j === i ? v : x)) })); }} />
         ))}
       </div>
       <Line all={all} t={t} k={k} weight={w?.lb ?? null} />

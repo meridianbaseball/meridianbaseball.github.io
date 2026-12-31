@@ -271,9 +271,11 @@ export interface ArmTest {
   date: string; // Boise calendar date
   back: Array<number | null>; // throwing arm, up to 3 pulls each, pounds, measured
   forward: Array<number | null>;
+  raise?: Array<number | null>; // raising the arm out to the side; missing on tests saved before it was added
   grip: Array<number | null>;
   otherBack: Array<number | null>; // other arm
   otherForward: Array<number | null>;
+  otherRaise?: Array<number | null>;
   otherGrip: Array<number | null>;
   note: string;
   updatedAt: string;

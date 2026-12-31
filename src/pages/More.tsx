@@ -10,7 +10,7 @@ const ITEMS: Array<[string, string, string]> = [
   ['/readiness', 'Game readiness', 'How built up each pitcher is toward a full game, for the season'],
   ['/videos', 'Exercise videos', 'Pick a YouTube video for each exercise; players see it in their app'],
   ['/tests', 'Test day', 'Broad jump, med ball speed, height and weight every 6 to 8 weeks, with how to measure'],
-  ['/arm-strength', 'Arm strength', 'Rotate back, rotate forward and grip every 2 to 4 weeks, each pitcher against himself'],
+  ['/arm-strength', 'Arm strength', 'Two rotations, a raise and grip every 2 to 4 weeks, each pitcher against himself'],
   ['/train', 'Names', 'Learn faces and names'],
   ['/intake', 'Throwing history', 'Import the questionnaire'],
   ['/settings', 'Settings', 'Backup, helper sync, fictional roster'],
