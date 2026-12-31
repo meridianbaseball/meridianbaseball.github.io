@@ -127,6 +127,7 @@ Object.assign(FIGURES, {
   wristCurls: { label: 'Roll the weight to your fingertips, close your hand, curl up', props: ['dbR', 'table'], a: p(side, { Re: [66, 62], Rh: [86, 66] }), b: p(side, { Re: [66, 62], Rh: [85, 54] }) },
   sleeperStretch: { label: 'Lie on your throwing side, ease the forearm toward the floor', a: p(sideLying, { Re: [40, 74], Rh: [52, 66], Le: [44, 82], Lh: [52, 68] }), b: p(sideLying, { Re: [40, 74], Rh: [56, 82], Le: [46, 74], Lh: [56, 80] }) },
 } satisfies Record<string, Fig>);
+FIGURES.firmFrontLeg = { ...FIGURES.stridePush, label: 'Side-on, stride, firm up the front leg and turn the ball into the wall with both hands' };
 FIGURES.bandChestFly = { ...FIGURES.bandFlies, label: 'Bring both hands together in front, then back slowly' };
 FIGURES.reverseThrowBall = { ...FIGURES.reverseThrow, band: undefined, props: ['ball'], label: 'Toss the ball behind you, thumb up' };
 if (FIGURES.pushUpPlus) FIGURES.pushUps = { ...FIGURES.pushUpPlus, label: 'Push-ups' };
