@@ -7,8 +7,9 @@ import { DEFAULT_VIDEOS, youtubeId } from '../src/plan/videos';
 const ids = (p: { blocks: Array<{ items: Array<{ id: string }> }> }) => p.blocks.flatMap((b) => b.items.map((x) => x.id));
 describe('arm care is two jobs', () => {
   it('the warm-up is moving first, then light bands, then one squeeze carry, first on every throwing or lifting day', () => {
-    expect(armWarmup.map((x) => x.id)).toEqual(['jog', 'swoops', 'karaoke', 'skaters', 'hip9090', 'buildUps', ...bandSeries.map((x) => x.id), 'squeezeCarry']);
-    for (const r of ['bullpen', 'recover', 'strength', 'prep'] as const) expect(planForRole('good', r).blocks[0].items).toEqual(armWarmup);
+    expect(armWarmup.map((x) => x.id)).toEqual(['jog', 'swoops', 'karaoke', 'skaters', 'hipTurns', 'buildUps', ...bandSeries.map((x) => x.id), 'squeezeCarry']);
+    for (const r of ['recover', 'strength', 'prep'] as const) expect(planForRole('good', r).blocks[0].items).toEqual(armWarmup);
+    expect(planForRole('good', 'bullpen').blocks[0].items).toEqual([...armWarmup, EX.firmFrontLeg]);
     for (const r of ['bullpen', 'prep', 'strength', 'recover'] as const) {
       const { plan } = withTrack(planForRole('good', r), { main: 'velo', second: null }, r, 'good', { pct: 80, week: 4 } as never, '2027-02-10');
       const throwing = ids(plan).findIndex((x) => /^(easyCatch|catchPlay|maxLongToss|pulldowns|pen[A-Z])/.test(x));
@@ -19,6 +20,10 @@ describe('arm care is two jobs', () => {
     expect(ids(planForRole('tired', 'recover'))).not.toContain('squeezeCarry');
     expect(ids(planForRole('tired', 'recover'))).toContain('bandPunch');
     expect(EX.buildUps.how).toMatch(/Never all-out/);
+  });
+  it('the front leg drill is only on a hard day with a normal arm, and never says lock', () => {
+    for (const f of ['good', 'tired', 'sore', 'pain'] as const) for (const r of ['bullpen', 'recover', 'strength', 'prep', 'off'] as const) expect(ids(planForRole(f, r)).includes('firmFrontLeg')).toBe(f === 'good' && r === 'bullpen');
+    expect(JSON.stringify(EX.firmFrontLeg)).not.toMatch(/lock/i);
   });
   it('strength is never before throwing or the day before a bullpen, and only on a normal arm', () => {
     for (const x of armStrength) {
