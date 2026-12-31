@@ -20,9 +20,20 @@ import {
   type AthleteDay,
 } from '../lib/bullpen';
 import type { Athlete, Call, ConcernKind, PitchRecord, PitchSession } from '../types';
-import { StatusPill } from './Practice';
 import { WorkingOn } from '../components/WorkingOn';
 import { saveWorking } from '../lib/working';
+
+const STATUS: Record<string, [string, string]> = {
+  ready: ['Ready', 'ok'],
+  hold: ['Hold', 'bad'],
+  'not-today': ['No throwing today', 'bad'],
+  'needs-checkin': ['No check-in', 'warn'],
+};
+
+function StatusPill({ day }: { day: AthleteDay }) {
+  const [text, cls] = STATUS[day.gate.status];
+  return <span className={`pill ${cls}`}>{text}</span>;
+}
 
 export interface Lane {
   session: PitchSession;
@@ -64,7 +75,7 @@ export function Lanes({ groupId }: { groupId: string }) {
   useEffect(() => localStorage.setItem(laneKey(groupId), String(active)), [groupId, active]);
 
   if (!lanes) return null;
-  if (lanes.length === 0) return <p>Group not found. <a href="#/practice">Back to Practice</a></p>;
+  if (lanes.length === 0) return <p>Group not found. <a href="#/chart">Back to Chart</a></p>;
   const lane = lanes.find((l) => l.session.lane === active) ?? lanes[0];
   const allDone = lanes.every((l) => l.session.status === 'finished');
 
@@ -84,7 +95,7 @@ export function Lanes({ groupId }: { groupId: string }) {
       </div>
       <LaneView key={lane.session.id} lane={lane} />
       <div className="row lane-foot">
-        <button className="btn ghost" onClick={() => navigate('/practice')}>Practice home</button>
+        <button className="btn ghost" onClick={() => navigate('/chart')}>Back to Chart</button>
         <button className="btn ghost" onClick={() => navigate(`/practice/print?group=${groupId}`)}>Print cards for this group</button>
         {allDone && <span className="hint">Every card in this group is finished.</span>}
       </div>
