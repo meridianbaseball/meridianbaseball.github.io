@@ -158,11 +158,13 @@ export async function listPlayers(): Promise<RemotePlayer[]> {
   return must(await sb.from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_name, parent_ok_at, parent_ok_by, coach_note, coach_note_at, focus, trainer_program, trainer_note, active')) as RemotePlayer[];
 }
 
-export async function giveLogin(a: Pick<Athlete, 'id' | 'firstName' | 'preferredName' | 'lastName' | 'positions'>): Promise<Login> {
+export async function giveLogin(a: Pick<Athlete, 'id' | 'firstName' | 'preferredName' | 'lastName' | 'positions' | 'staff'>): Promise<Login> {
   const sb = await ensureCoach();
   const login = await callAccounts(sb, { action: 'create_player', local_id: a.id, first_name: (a.preferredName || a.firstName).trim(), last_name: a.lastName.trim() });
   // Before he first signs in, so a position player never opens on the pitchers' day. If it fails, the next sync sends it.
   if (a.positions?.length) await sb.from('players').update({ positions: a.positions }).eq('local_id', a.id);
+  // A coach is an adult, so his profile never waits on a parent.
+  if (a.staff) must(await sb.from('players').update({ staff: true, arm_permission: true }).eq('local_id', a.id));
   return login;
 }
 export async function newPassword(playerId: string): Promise<Login> {

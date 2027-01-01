@@ -113,13 +113,15 @@ export function PlayerAppPanel({ athlete }: { athlete: Athlete }) {
         <>
           <p>Username: <strong>{remote.username}</strong></p>
           {!pitcher && <p className="hint">He sees the team schedule, your note, and what his coaches put under Hitting, Fielding and Mental.</p>}
-          {pitcher && <p className="hint">
+          {pitcher && !athlete.staff && <p className="hint">
             Parent OK: <strong>{parentOkLine(remote)}</strong>.
             {' '}Arm check-ins from his phone are <strong>{remote.arm_permission ? 'on' : 'off'}</strong>
             {remote.arm_permission ? '' : ' until then, and his photo stays on this phone'}. His bullpens and focus points show on his phone either way.
           </p>}
           <div className="row">
-            {pitcher && !remote.arm_permission && confirm !== 'permission' && <button className="btn" onClick={() => setConfirm('permission')}>Record a parent OK by hand</button>}
+            {pitcher && !remote.arm_permission && confirm !== 'permission' && (athlete.staff
+              ? <button className="btn" disabled={busy} onClick={() => act(() => setArmPermission(remote.id, true))}>Turn arm check-ins on</button>
+              : <button className="btn" onClick={() => setConfirm('permission')}>Record a parent OK by hand</button>)}
             {confirm === 'permission' && (
               <>
                 <span>His parent said OK by text or on paper.</span>
