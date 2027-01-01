@@ -942,3 +942,9 @@ label.check input { width: 22px; min-height: 22px; margin: 0; }
 .aid-tips li { margin-bottom: 8px; }
 .tabs:has(a:nth-child(6)) a:not(:has(svg)) { font-size: 13px; }
 .sign-stat { text-align: right; }
+
+/* Varsity, JV and freshman pages */
+.team-seg { display: flex; margin-top: 10px; }
+.team-seg .seg-b { flex: 1; min-height: 44px; }
+.add-row.two-up { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.team-pick { margin: 0 0 10px; }
