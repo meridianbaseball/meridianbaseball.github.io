@@ -942,3 +942,13 @@ label.check input { width: 22px; min-height: 22px; margin: 0; }
 .aid-tips li { margin-bottom: 8px; }
 .tabs:has(a:nth-child(6)) a:not(:has(svg)) { font-size: 13px; }
 .sign-stat { text-align: right; }
+
+/* Baseball Savvy: answers are sentences, so they read from the left */
+.savvy-choices .btn { display: flex; justify-content: flex-start; gap: 12px; align-items: flex-start; text-align: left; font-weight: 400; }
+.savvy-choices .btn b { flex: 0 0 auto; }
+.savvy-choices .picked { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+.savvy-edit { flex-wrap: nowrap; } .savvy-edit input { min-width: 0; } .savvy-edit .chip { min-width: 44px; min-height: 44px; text-align: center; }
+.savvy-list { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 4px; }
+.stack .savvy-use { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; min-height: 44px; } .stack .savvy-use input { width: 24px; height: 24px; min-height: 0; margin: 0; flex: 0 0 auto; }
+.savvy-stats .sign-stat { white-space: nowrap; } .savvy-stats h2, .savvy-sees h2 { margin-top: 18px; } .savvy-stats h2:first-child { margin-top: 0; }
+.sign-card .sign-means + .btn, .sign-card .sign-aid + .btn { margin-top: 14px; }

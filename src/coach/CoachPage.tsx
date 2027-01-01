@@ -24,6 +24,7 @@ import { WorkingOn } from '../components/WorkingOn';
 import { fieldLabel, isPitcher, playsField } from '../lib/positions';
 import { PARTS, setPlayerPart, tabsFor, type CardTab } from '../lib/parts';
 import { SignsCoach, SignsForPlayer } from '../components/SignsCoach';
+import { SavvyCoach, SavvyForPlayer } from '../components/SavvyCoach';
 import { PartPanel, PartTabs } from '../components/PartPanel';
 import { setPlayerWorking } from '../lib/working';
 import { MyPitches, Pairings } from '../components/PitchBook';
@@ -143,6 +144,7 @@ function CoachHome({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   const [error, setError] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [tab, setTab] = useState<'team' | 'schedule' | 'gameday' | 'plan' | 'signs' | 'staff'>('schedule');
+  const [mental, setMental] = useState<'savvy' | 'signs'>('savvy');
   const [side, setSide] = useState<'pitch' | 'field'>('pitch');
   const sched = useScheduleStore(staffClient);
   useTopOn(tab, open, side);
@@ -155,7 +157,7 @@ function CoachHome({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   return (
     <>
       <header className="page-head">
-        <h1>{player ? `${player.first_name} ${player.last_name}` : tab === 'schedule' ? 'Schedule' : tab === 'staff' ? 'Coaches' : tab === 'gameday' ? 'Gameday' : tab === 'signs' ? 'Signs' : tab === 'plan' ? 'The plan' : 'Players'}</h1>
+        <h1>{player ? `${player.first_name} ${player.last_name}` : tab === 'schedule' ? 'Schedule' : tab === 'staff' ? 'Coaches' : tab === 'gameday' ? 'Gameday' : tab === 'signs' ? 'Mental' : tab === 'plan' ? 'The plan' : 'Players'}</h1>
         {player ? <button className="btn ghost" onClick={() => setOpen(null)}>All players</button> : <button className="btn ghost" onClick={onSignOut}>Sign out</button>}
       </header>
       {error && <p className="error">{error}</p>}
@@ -174,7 +176,15 @@ function CoachHome({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
       {!player && tab === 'schedule' && <SchedulePlanner store={sched} today={today} getClient={staffClient} />}
       {!player && tab === 'gameday' && <CoachGameday events={sched.events} today={today} getClient={staffClient} />}
       {!player && tab === 'plan' && <PlanBoard getClient={staffClient} />}
-      {!player && tab === 'signs' && <SignsCoach getClient={staffClient} />}
+      {!player && tab === 'signs' && (
+        <>
+          <div className="seg" role="group" aria-label="Which">
+            <button className={`seg-b ${mental === 'savvy' ? 'on' : ''}`} aria-pressed={mental === 'savvy'} onClick={() => setMental('savvy')}>Baseball Savvy</button>
+            <button className={`seg-b ${mental === 'signs' ? 'on' : ''}`} aria-pressed={mental === 'signs'} onClick={() => setMental('signs')}>Signs</button>
+          </div>
+          {mental === 'savvy' ? <SavvyCoach getClient={staffClient} /> : <SignsCoach getClient={staffClient} />}
+        </>
+      )}
       {!player && tab === 'staff' && <Staff me={me} />}
       {!player && (
         <nav className="tabs" aria-label="Sections">
@@ -182,7 +192,7 @@ function CoachHome({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
           <a href="#team" className={tab === 'team' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('team'); }}>Players</a>
           <a href="#gameday" className={tab === 'gameday' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('gameday'); }}>Gameday</a>
           <a href="#plan" className={tab === 'plan' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('plan'); }}>Plan</a>
-          <a href="#signs" className={tab === 'signs' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('signs'); }}>Signs</a>
+          <a href="#signs" className={tab === 'signs' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('signs'); }}>Mental</a>
           <a href="#staff" className={tab === 'staff' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('staff'); }}>Coaches</a>
         </nav>
       )}
@@ -270,6 +280,7 @@ function PlayerCard({ p, team, today, onChange, first }: { p: RemotePlayer; team
       {now === 'pitch' ? <PlayerDetail p={p} team={team} today={today} onChange={onChange} />
         : <PartPanel key={now} part={now} value={p.parts?.[now]} today={today} onSave={async (w) => { await setPlayerPart(sb(), p.id, now, w); await onChange(); }} />}
       {now === 'mind' && <SignsForPlayer getClient={staffClient} playerId={p.id} />}
+      {now === 'mind' && <SavvyForPlayer getClient={staffClient} playerId={p.id} />}
       {now !== 'pitch' && !isPitcher(p) && <section className="panel"><h2>Note to him</h2><CoachNoteBox key={p.id + (p.coach_note_at ?? '')} note={p.coach_note ?? ''} at={p.coach_note_at} onSave={async (t) => { await setCoachNote(sb(), p.id, t); await onChange(); }} /></section>}
     </>
   );
