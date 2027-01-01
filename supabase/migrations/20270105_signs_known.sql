@@ -35,18 +35,19 @@ create or replace view public.sign_round_totals with (security_invoker = true) a
   from public.sign_rounds group by player_id;
 
 -- What players see of each other: every player and how many days he took the test, most to least, and the team's score. First name and
--- last initial only. Nobody's own score or misses. The team score waits for five tested players. Null when no signs are shown.
+-- last initial only. A coach profile joins the list, marked coach, once he has taken the test; he is never in the team score. A coach login
+-- can read it too, and sees it before the signs are shown. Nobody's own score or misses. The team score waits for five tested players. Null when no signs are shown.
 create or replace function public.sign_board() returns jsonb
 language sql stable security definer set search_path = public as $$
-  with t as (select team_id as id from players where user_id = auth.uid() and active and not staff),
-  mates as (select p.id, p.first_name, p.last_name from players p join t on p.team_id = t.id where p.active and not p.staff),
-  shown as (select s.id, s.v from team_signs s join t on s.team_id = t.id where s.shared),
-  marks as (select sp.player_id, sp.test_ok from sign_practice sp join shown s on s.id = sp.sign_id and s.v = sp.v join mates m on m.id = sp.player_id where sp.tested_at is not null),
-  days as (select m.*, coalesce(r.test_days, 0) as n, coalesce(r.test_days_week, 0) as week, coalesce(r.test_today, false) as today from mates m left join sign_round_totals r on r.player_id = m.id)
+  with t as (select coalesce(coach_team(), my_player_team()) as id),
+  mates as (select p.id, p.first_name, p.last_name, p.staff from players p join t on p.team_id = t.id where p.active),
+  shown as (select s.id, s.v from team_signs s join t on s.team_id = t.id where s.shared or coach_team() is not null),
+  marks as (select sp.player_id, sp.test_ok from sign_practice sp join shown s on s.id = sp.sign_id and s.v = sp.v join mates m on m.id = sp.player_id and not m.staff where sp.tested_at is not null),
+  days as (select m.*, coalesce(r.test_days, 0) as n, coalesce(r.test_days_week, 0) as week, coalesce(r.test_today, false) as today from mates m left join sign_round_totals r on r.player_id = m.id where not m.staff or coalesce(r.tests, 0) > 0)
   select case when exists (select 1 from shown) then jsonb_build_object(
     'right', case when (select count(distinct player_id) from marks) >= 5 then (select count(*) from marks where test_ok) end,
     'answers', case when (select count(distinct player_id) from marks) >= 5 then (select count(*) from marks) end,
-    'players', (select jsonb_agg(jsonb_build_object('name', first_name || ' ' || left(last_name, 1) || '.', 'week', week, 'all', n, 'today', today, 'me', id = my_player()) order by week desc, n desc, first_name, last_name) from days)) end;
+    'players', (select jsonb_agg(jsonb_build_object('name', first_name || ' ' || left(last_name, 1) || '.', 'week', week, 'all', n, 'today', today, 'me', coalesce(id = my_player(), false), 'coach', staff) order by week desc, n desc, first_name, last_name) from days)) end;
 $$;
 revoke all on function public.sign_board() from public, anon;
 grant execute on function public.sign_board() to authenticated;

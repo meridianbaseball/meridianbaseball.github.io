@@ -17,7 +17,7 @@ export interface LiveCheck { id: number; player_id: string; passed: boolean; at:
 /** Finished rounds, counted by the server. practices, days and last_practice leave tests out. */
 export interface Totals { player_id: string; practices: number; practices_week: number; days: number; days_week: number; tests: number; last_practice: string | null; /** Days he finished the test, Monday to Saturday. The week starts Monday. */ test_days: number; test_days_week: number; test_today: boolean }
 /** What teammates see of each other: the team's score, and the days each took the test. Never anyone's own score. */
-export interface Board { right: number | null; answers: number | null; players: Array<{ name: string; week: number; all: number; today: boolean; me: boolean }> }
+export interface Board { right: number | null; answers: number | null; players: Array<{ name: string; week: number; all: number; today: boolean; me: boolean; coach?: boolean }> }
 export interface SignDraft { meaning: string; look: string; aid: string; keep: Media[]; add: Array<{ kind: MediaKind; blob: Blob }> }
 
 export const MAX_MEDIA = 3;

@@ -2,8 +2,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { must } from '../lib/playerApp';
-import { boiseDate } from '../lib/bullpen';
-import { FIRST_PRACTICE } from '../lib/schedule';
 import { dataUrlToBlob } from '../lib/cloud';
 import { clipInfo } from '../lib/clipInfo';
 import { shrinkPhoto } from '../plan/photo';
@@ -43,7 +41,6 @@ export function SignsCoach({ getClient }: { getClient: () => Promise<SupabaseCli
       {signs.length > 0 && (
         <section className="panel" aria-label="Who sees them">
           <p>{on ? 'Every player with a login can study these.' : 'Only coaches can see these.'}</p>
-          {boiseDate() < FIRST_PRACTICE && <p className="hint">Before Feb 26, players can&rsquo;t be required to do this. Check with your AD before you turn on the daily test.</p>}
           <div className="row">
             <button className={`btn ${on ? '' : 'primary'}`} disabled={busy} onClick={() => void run((sb) => setShared(sb, !on))}>{on ? 'Hide from players' : 'Show to players'}</button>
             {canTest(signs) && <button className="btn" onClick={() => setTrying(true)}>Try the test</button>}

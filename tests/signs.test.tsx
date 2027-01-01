@@ -141,7 +141,7 @@ describe('a player', () => {
   });
   it('sees every player, most days to fewest, and a team score only when the server sends one', async () => {
     const s = server([mk(1), mk(2)]);
-    s.board.now = { right: null, answers: null, players: [{ name: 'Riley V.', week: 3, all: 4, today: true, me: false }, { name: 'Avery S.', week: 0, all: 9, today: false, me: true }] };
+    s.board.now = { right: null, answers: null, players: [{ name: 'Riley V.', week: 3, all: 4, today: true, me: false }, { name: 'Avery S.', week: 0, all: 9, today: false, me: true }, { name: 'Pat C.', week: 0, all: 1, today: false, me: false, coach: true }] };
     const user = userEvent.setup();
     render(<Player get={s.get} />);
     await user.click(await screen.findByRole('button', { name: 'See all the signs' }));
@@ -150,7 +150,7 @@ describe('a player', () => {
     expect(names()[0]).toMatch(/^Riley V\.3 of \d days, done today$/);
     expect(names()[1]).toMatch(/^Avery S\. \(you\)0 of \d days$/);
     await user.click(within(box).getByRole('button', { name: 'All time' }));
-    expect(names()).toEqual(['Avery S. (you)9 days', 'Riley V.4 days, done today']);
+    expect(names()).toEqual(['Avery S. (you)9 days', 'Riley V.4 days, done today', 'Pat C., coach1 day']);
     expect(box.textContent).not.toContain('Team score');
     cleanup();
     s.board.now = { right: 15, answers: 20, players: [{ name: 'Avery S.', week: 1, all: 1, today: false, me: true }] };

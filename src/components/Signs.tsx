@@ -138,7 +138,7 @@ export function MentalPanel({ mine, working, onOpen }: { mine: MySigns; working?
 }
 
 /** Everyone, most to least, by days he took the test. RJ's call: the whole list, so the team keeps each other going. */
-function TeamBoard({ getClient, tick }: { getClient: () => Promise<SupabaseClient>; tick: number }) {
+export function TeamBoard({ getClient, tick }: { getClient: () => Promise<SupabaseClient>; tick: number }) {
   const [b, setB] = useState<Board | null>(null);
   const [week, setWeek] = useState(true);
   useEffect(() => {
@@ -154,7 +154,7 @@ function TeamBoard({ getClient, tick }: { getClient: () => Promise<SupabaseClien
     <section className="panel" aria-label="Who took the test">
       <h2>Who took the test</h2>
       <div className="chips" role="group" aria-label="Count from">{chip(week, 'This week', () => setWeek(true))}{chip(!week, 'All time', () => setWeek(false))}</div>
-      <ol className="log-list">{list.map((x, i) => <li key={i}><span>{x.me ? <strong>{x.name} (you)</strong> : x.name}</span><span>{week ? `${x.week} of ${daysSoFar(now, x.today)}` : x.all} days{x.today ? ', done today' : ''}</span></li>)}</ol>
+      <ol className="log-list">{list.map((x, i) => <li key={i}><span>{x.me ? <strong>{x.name} (you)</strong> : x.name}{x.coach && ', coach'}</span><span>{week ? `${x.week} of ${daysSoFar(now, x.today)} days` : `${x.all} day${x.all === 1 ? '' : 's'}`}{x.today ? ', done today' : ''}</span></li>)}</ol>
       {!!b.answers && <p><strong>Team score:</strong> {Math.round((100 * (b.right ?? 0)) / b.answers)}% right</p>}
     </section>
   );
