@@ -4,14 +4,18 @@ import { createEmptyCard, fsrs, Rating } from 'ts-fsrs';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { StoredFsrs } from '../types';
 import { fromStored, toStored } from './memory';
+import { boiseDate } from './bullpen';
 import { must } from './playerApp';
+import { weekday } from './schedule';
 import { shuffle } from './signs';
 
 export interface Question { id: string; n: number; q: string; choices: string[]; answer: number | null; written: string; note: string; live: boolean; v: number }
 export type QuestionDraft = Omit<Question, 'id' | 'v' | 'n'>;
 export interface Answered { player_id: string; question_id: string; v: number; card: StoredFsrs | null; due: string | null; ok: boolean; at: string }
 /** Finished rounds, counted by the server. best is a percent; passed_at is the first test he passed. */
-export interface SavvyTotals { player_id: string; days: number; days_week: number; today: boolean; tests: number; best: number | null; passed_at: string | null; last_at: string | null }
+export interface SavvyTotals { player_id: string; days: number; days_week: number; today: boolean; tests: number; best: number | null; passed_at: string | null; last_at: string | null; test_days: number; test_days_week: number; test_today: boolean }
+/** One line of the daily list: days he took the test, never a score. */
+export interface BoardRow { name: string; coach: boolean; week: number; all: number; today: boolean; me: boolean }
 export interface SavvySettings { shared: boolean; pass_pct: number }
 
 /** Questions in one day's practice. Short enough to do every day; the whole set comes around in about a week. */
@@ -20,6 +24,11 @@ export const PASS_MARKS = [80, 90, 100];
 const PAGE = 1000;
 // Whole days only, like the signs: a question he got today comes back another day.
 const scheduler = fsrs({ enable_fuzz: true, request_retention: 0.9, enable_short_term: false });
+
+/** Every day but Sunday, like the signs test. */
+export const testDay = (now: Date): boolean => weekday(boiseDate(now)) !== 0;
+/** Test days so far this week. Today is in only once he has done it, so nobody looks behind in the morning. */
+export const daysSoFar = (now: Date, doneToday: boolean): number => { const d = weekday(boiseDate(now)); return d === 0 ? 6 : d - 1 + (doneToday ? 1 : 0); };
 
 export const letter = (i: number): string => String.fromCharCode(65 + i);
 /** On the test: in use, with a right choice the app can mark. Written ones are practice only. */
@@ -62,8 +71,12 @@ export async function loadAnswers(sb: SupabaseClient, playerId?: string): Promis
   }
 }
 export async function loadSavvyTotals(sb: SupabaseClient, playerId?: string): Promise<SavvyTotals[]> {
-  const q = sb.from('savvy_totals').select('player_id, days, days_week, today, tests, best, passed_at, last_at');
+  const q = sb.from('savvy_totals').select('player_id, days, days_week, today, tests, best, passed_at, last_at, test_days, test_days_week, test_today');
   return (must(await (playerId ? q.eq('player_id', playerId) : q)) ?? []) as SavvyTotals[];
+}
+/** Everyone, most days first. me marks a coach's own row, since his coach login isn't a player's. */
+export async function loadSavvyBoard(sb: SupabaseClient, me: string): Promise<BoardRow[]> {
+  return (must(await sb.rpc('savvy_board', { p_me: me })) ?? []) as BoardRow[];
 }
 /** A finished practice or test. Returns whether the server counts it as a pass. */
 export async function saveSavvy(sb: SupabaseClient, playerId: string, test: boolean, rows: Answered[], correct: number, total: number): Promise<boolean> {

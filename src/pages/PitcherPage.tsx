@@ -130,7 +130,7 @@ export function PitcherPage({ id }: { id: string }) {
     const hold = concerns.some((c) => c.blocking && !c.resolvedAt);
     const weighed = tests.filter((t) => t.weightLb).sort((x, y) => y.date.localeCompare(x.date))[0] ?? null;
     const arm = checkins.filter((c) => typeof c.armScale === 'number' || c.flag).sort((x, y) => y.at.localeCompare(x.at));
-    return { a, lastBullpen, todays, hold, entries: entriesFrom(checkins), holdState: holdFrom(concerns), weighed, arm, health, road, ask, recent, gauges: a.staff ? [] : await gaugesFor(db, id, today) };
+    return { a, lastBullpen, todays, hold, entries: entriesFrom(checkins), holdState: holdFrom(concerns), weighed, arm, health, road, ask, recent, gauges: await gaugesFor(db, id, today) };
   }, [id, today]);
 
   if (data === undefined) return <p className="hint">Loading.</p>;
@@ -156,12 +156,12 @@ export function PitcherPage({ id }: { id: string }) {
       </div>
 
       {coach && <Holds athleteId={id} />}
-      {coach && !a.staff && ask && <section className="panel" aria-label="Where he starts"><StartPicker track={a.track} onSave={(t) => void saveTrack(db, a.id, t)} r={road} recent={recent} ask={ask} today={today} /></section>}
-      {coach && !a.staff && <PlanPanel arm={stateOn(today)} />}
-      {coach && !a.staff && <WorkingOn key={a.id} value={a.working} today={today} onSave={(w) => saveWorking(db, a.id, w)} history />}
+      {coach && ask && <section className="panel" aria-label="Where he starts"><StartPicker track={a.track} onSave={(t) => void saveTrack(db, a.id, t)} r={road} recent={recent} ask={ask} today={today} /></section>}
+      {coach && <PlanPanel arm={stateOn(today)} />}
+      {coach && <WorkingOn key={a.id} value={a.working} today={today} onSave={(w) => saveWorking(db, a.id, w)} history />}
       {!coach && isSet(a.working) && !!a.working.what && dayFeel !== 'pain' && <section className="panel working"><WorkingLines what={a.working.what} cue={a.working.cue} you /></section>}
-      {coach && !a.staff && <Gauges list={gauges} />}
-      {!a.staff && !own && !(coach && ask) && <RampPanel r={road} today={today} />}
+      {coach && <Gauges list={gauges} />}
+      {!own && !(coach && ask) && <RampPanel r={road} today={today} />}
       {coach && !a.staff && <p><a href={`#/program?p=${encodeURIComponent(id)}`}>Add throwing he didn&rsquo;t log</a></p>}
 
       <section aria-label="His week">
@@ -222,7 +222,7 @@ export function PitcherPage({ id }: { id: string }) {
           </Fold>
         )}
 
-        {coach && !a.staff && (
+        {coach && (
           <Fold title="Pitches" value={a.arsenal?.learn && !a.arsenal.learnOk ? 'Wants to learn one' : a.arsenal?.throws.length ? `Throws ${a.arsenal.throws.length}` : 'Not picked'}>
             <MyPitches value={a.arsenal} coach onSave={(x) => saveArsenal(db, a.id, x)} />
             <Pairings value={a.arsenal} coach onSave={(x) => saveArsenal(db, a.id, x)} />
@@ -232,7 +232,7 @@ export function PitcherPage({ id }: { id: string }) {
 
         <Fold title="Bullpen history"><BullpenHistory athleteId={id} /></Fold>
 
-        {coach && !a.staff && (
+        {coach && (
           <Fold title="Lifts" value={weighed?.weightLb ? 'Now and goal' : 'Needs body weight'}><CoachLifts athleteId={id} bodyLb={weighed?.weightLb ?? null} today={today} videos={videos} /></Fold>
         )}
 

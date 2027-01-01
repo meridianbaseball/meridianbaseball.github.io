@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { shuffle } from '../lib/signs';
-import { answer, last, letter, loadAnswers, loadQuestions, loadSavvyTotals, loadSettings, needed, onTest, PER_DAY, saveSavvy, todays, type Answered, type Question, type SavvyTotals } from '../lib/savvy';
+import { PER_DAY, answer, daysSoFar, last, letter, loadAnswers, loadQuestions, loadSavvyBoard, loadSavvyTotals, loadSettings, needed, onTest, saveSavvy, testDay, todays, type Answered, type BoardRow, type Question, type SavvyTotals } from '../lib/savvy';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { timeZone: 'America/Boise', month: 'short', day: 'numeric' });
 
@@ -96,43 +96,80 @@ export function SavvyQuiz({ questions, test, pass, onFinish, onDone }: { questio
 }
 
 export interface MySavvy { questions: Question[]; rows: Answered[]; totals: SavvyTotals | null; pass: number; reload: () => Promise<void> }
-/** His questions, once a coach shows them. Read fresh and never stored on the phone. */
-export function useMySavvy(getClient: () => Promise<SupabaseClient>, playerId: string): MySavvy {
+/** His questions, once a coach shows them; a coach's own profile gets them either way. Read fresh and never stored on the phone. */
+export function useMySavvy(getClient: () => Promise<SupabaseClient>, playerId: string, coach = false): MySavvy {
   const [d, setD] = useState<Omit<MySavvy, 'reload'>>({ questions: [], rows: [], totals: null, pass: 100 });
   const reload = useCallback(async () => {
     try {
       const sb = await getClient();
       const [questions, rows, totals, s] = await Promise.all([loadQuestions(sb), loadAnswers(sb, playerId), loadSavvyTotals(sb, playerId), loadSettings(sb)]);
-      setD({ questions: s?.shared ? questions : [], rows, totals: totals[0] ?? null, pass: s?.pass_pct ?? 100 });
+      setD({ questions: coach || s?.shared ? questions.filter((q) => q.live) : [], rows, totals: totals[0] ?? null, pass: s?.pass_pct ?? 100 });
     } catch { /* no signal: whatever is on the screen stays */ }
-  }, [getClient, playerId]);
+  }, [getClient, playerId, coach]);
   useEffect(() => { void reload(); }, [reload]);
   return { ...d, reload };
 }
 
-/** On Today, with the rest of his mental work. */
-export function SavvyPanel({ mine, onOpen }: { mine: MySavvy; onOpen: (test: boolean) => void }) {
+export type SavvyStart = 'test' | 'practice' | 'board';
+/** On Today, with the rest of his mental work. The test is the daily one; practice is for getting ready. */
+export function SavvyPanel({ mine, onOpen }: { mine: MySavvy; onOpen: (start: SavvyStart) => void }) {
   const { questions, totals: t, pass } = mine;
   const total = questions.filter(onTest).length;
   if (!questions.length) return null;
+  const due = !t?.test_today && testDay(new Date());
   return (
     <section className="panel working" aria-label="Baseball Savvy">
       <h2>Mental: Baseball Savvy</h2>
-      <p><strong>Today&rsquo;s practice:</strong> {t?.today ? 'done' : `${Math.min(questions.length, PER_DAY)} questions`}</p>
-      {total > 0 && <p><strong>Test:</strong> {t?.passed_at ? `passed ${day(t.passed_at)}` : `not passed yet${t?.best != null ? `, best ${t.best}%` : ''}. ${needed(total, pass)} of ${total} passes.`}</p>}
+      {total > 0 && <p><strong>Today&rsquo;s test:</strong> {t?.test_today ? 'done' : due ? 'not done yet' : 'Sunday off'}</p>}
+      {total > 0 && <p><strong>Passed:</strong> {t?.passed_at ? day(t.passed_at) : `not yet${t?.best != null ? `, best ${t.best}%` : ''}. ${needed(total, pass)} of ${total} passes.`}</p>}
       <div className="sign-choices two-up">
-        <button className={`btn ${t?.today ? '' : 'primary'}`} onClick={() => onOpen(false)}>{t?.today ? 'Practice more' : 'Practice'}</button>
-        {total > 0 && <button className="btn" onClick={() => onOpen(true)}>Take the test</button>}
+        {total > 0 && <button className={`btn ${due ? 'primary' : ''}`} onClick={() => onOpen('test')}>Take the test</button>}
+        <button className="btn" onClick={() => onOpen('practice')}>Practice {Math.min(questions.length, PER_DAY)}</button>
       </div>
+      <button className="btn ghost" onClick={() => onOpen('board')}>Who took the test most</button>
     </section>
   );
 }
 
-export function PlayerSavvy({ mine, test, playerId, getClient, onBack }: { mine: MySavvy; test: boolean; playerId: string; getClient: () => Promise<SupabaseClient>; onBack: () => void }) {
-  // Picked once, so a reload behind the screen never swaps the questions under him.
-  const [list] = useState(() => (test ? mine.questions.filter(onTest) : todays(mine.questions, mine.rows, new Date())));
+/** Everyone, most days to least. Days, so it rewards coming back every day, and never a score. */
+function SavvyBoard({ getClient, playerId }: { getClient: () => Promise<SupabaseClient>; playerId: string }) {
+  const [list, setList] = useState<BoardRow[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [week, setWeek] = useState(true);
+  useEffect(() => {
+    let live = true;
+    getClient().then((sb) => loadSavvyBoard(sb, playerId)).then((x) => { if (live) setList(x); }, () => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [getClient, playerId]);
+  const now = new Date();
+  const rows = week ? list : list && [...list].sort((a, b) => b.all - a.all);
+  const chip = (on: boolean, label: string, go: () => void) => <button type="button" className={`chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={go}>{label}</button>;
   return (
-    <SavvyQuiz questions={list} test={test} pass={mine.pass} onDone={onBack} onFinish={async (first) => {
+    <section className="panel savvy-stats" aria-label="Who took the test most">
+      <h2>Who took the test most</h2>
+      <div className="chips" role="group" aria-label="Count from">{chip(week, 'This week', () => setWeek(true))}{chip(!week, 'All time', () => setWeek(false))}</div>
+      {failed ? <p className="hint">The list didn&rsquo;t load. Check your connection.</p> : !rows ? <p className="hint">Loading&hellip;</p>
+        : <ol className="log-list">{rows.map((x, i) => <li key={i}><span>{x.me ? <strong>{x.name} (you)</strong> : x.name}{x.coach && ' Coach'}</span><span className="sign-stat">{week ? `${x.week} of ${daysSoFar(now, x.today)} days` : `${x.all} day${x.all === 1 ? '' : 's'}`}{x.today && ', done today'}</span></li>)}</ol>}
+    </section>
+  );
+}
+
+export function PlayerSavvy({ mine, start, playerId, getClient, onBack }: { mine: MySavvy; start: SavvyStart; playerId: string; getClient: () => Promise<SupabaseClient>; onBack: () => void }) {
+  // Picked once a run starts, so a reload behind the screen never swaps the questions under him.
+  const pick = (test: boolean) => ({ test, list: test ? mine.questions.filter(onTest) : todays(mine.questions, mine.rows, new Date()) });
+  const [run, setRun] = useState(() => (start === 'board' ? null : pick(start === 'test')));
+  if (!run) {
+    return (
+      <div>
+        <button className="btn ghost" onClick={onBack}>Back</button>
+        <SavvyBoard getClient={getClient} playerId={playerId} />
+        <div className="sign-choices two-up"><button className="btn primary" onClick={() => setRun(pick(true))}>Take the test</button><button className="btn" onClick={() => setRun(pick(false))}>Practice</button></div>
+      </div>
+    );
+  }
+  const { test, list } = run;
+  return (
+    <SavvyQuiz questions={list} test={test} pass={mine.pass} onDone={() => setRun(null)} onFinish={async (first) => {
       const now = new Date();
       const passed = await saveSavvy(await getClient(), playerId, test, list.map((q) => answer(q, playerId, last(q, mine.rows), first[q.id], now)), list.filter((q) => first[q.id]).length, list.length);
       void mine.reload();

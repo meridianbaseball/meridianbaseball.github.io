@@ -1,12 +1,12 @@
 // Just enough of the server for the Baseball Savvy screens. Made-up questions only: the code is public.
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Question } from '../src/lib/savvy';
+import type { BoardRow, Question } from '../src/lib/savvy';
 
 export const mkQ = (n: number, more: Partial<Question> = {}): Question => ({ id: `q${n}`, n, q: `Question ${n}?`, choices: ['Yes', 'No', 'Both'], answer: 1, written: '', note: '', live: true, v: 1, ...more });
 
 export function savvyServer(questions: Question[], shared = true) {
   const t: Record<string, Array<Record<string, unknown>>> = {
-    savvy_questions: questions as never, savvy_settings: [{ team_id: 'team', shared, pass_pct: 90 }], savvy_practice: [], savvy_rounds: [], savvy_totals: [],
+    savvy_questions: questions as never, savvy_settings: [{ team_id: 'team', shared, pass_pct: 90 }], savvy_practice: [], savvy_rounds: [], savvy_totals: [], team_signs: [], sign_practice: [], sign_round_totals: [], sign_rounds: [],
     players: [{ id: 'p1', local_id: 'l1', first_name: 'Avery', last_name: 'Stone', staff: false, active: true }, { id: 'p2', local_id: 'l2', first_name: 'Riley', last_name: 'Vale', staff: false, active: true }],
   };
   const fail = { insert: false };
@@ -32,6 +32,7 @@ export function savvyServer(questions: Question[], shared = true) {
     };
     return q;
   };
-  const sb = { from, rpc: async () => ({ data: 'team', error: null }) } as unknown as SupabaseClient;
-  return { t, fail, get: async () => sb };
+  const board = { rows: [] as BoardRow[] };
+  const sb = { from, rpc: async (f: string) => ({ data: f === 'savvy_board' ? board.rows : f === 'sign_board' ? null : 'team', error: null }) } as unknown as SupabaseClient;
+  return { t, fail, board, get: async () => sb };
 }

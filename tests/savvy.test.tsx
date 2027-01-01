@@ -3,9 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { PlayerSavvy, SavvyPanel, useMySavvy } from '../src/components/Savvy';
+import { PlayerSavvy, SavvyPanel, useMySavvy, type SavvyStart } from '../src/components/Savvy';
+import { CoachTests } from '../src/components/CoachTests';
 import { SavvyCoach, SavvyForPlayer } from '../src/components/SavvyCoach';
-import { answer, needed, onTest, todays } from '../src/lib/savvy';
+import { answer, daysSoFar, needed, onTest, testDay, todays } from '../src/lib/savvy';
 import { mkQ, savvyServer } from './savvyServer';
 
 const now = new Date('2027-01-05T18:00:00Z');
@@ -28,6 +29,10 @@ describe('what comes up today', () => {
     expect(todays([q], [r], now)).toEqual([q]);
     expect(todays([mkQ(1, { v: 2 }), mkQ(2)], [r, answer(mkQ(2), 'p1', null, true, now)], now)[0].id).toBe('q1');
   });
+  it('is a test day every day but Sunday, and today counts once it is done', () => {
+    expect([testDay(now), testDay(new Date('2027-01-03T18:00:00Z'))]).toEqual([true, false]);
+    expect([daysSoFar(now, false), daysSoFar(now, true), daysSoFar(new Date('2027-01-03T18:00:00Z'), false)]).toEqual([1, 2, 6]);
+  });
   it('rounds the pass line up, and keeps written questions off the test', () => {
     expect(needed(47, 90)).toBe(43);
     expect(needed(47, 100)).toBe(47);
@@ -37,8 +42,8 @@ describe('what comes up today', () => {
 
 function Player({ get }: { get: () => Promise<SupabaseClient> }) {
   const mine = useMySavvy(get, 'p1');
-  const [run, setRun] = useState<boolean | null>(null);
-  return run === null ? <SavvyPanel mine={mine} onOpen={setRun} /> : <PlayerSavvy mine={mine} test={run} playerId="p1" getClient={get} onBack={() => setRun(null)} />;
+  const [run, setRun] = useState<SavvyStart | null>(null);
+  return run === null ? <SavvyPanel mine={mine} onOpen={setRun} /> : <PlayerSavvy mine={mine} start={run} playerId="p1" getClient={get} onBack={() => setRun(null)} />;
 }
 const press = (name: RegExp | string) => userEvent.click(screen.getByRole('button', { name }));
 
@@ -52,7 +57,7 @@ describe('the player', () => {
   it('practices: a miss shows the answer and comes back, and the first answer is the one saved', async () => {
     const s = savvyServer([mkQ(1, { note: 'Because.' })]);
     render(<Player get={s.get} />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Practice' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Practice/ }));
     await press(/Yes/);
     expect(screen.getByRole('status').textContent).toBe('Not that one');
     expect(screen.getByText('B. No')).toBeTruthy();
@@ -96,8 +101,48 @@ describe('the player', () => {
   });
 });
 
+describe('the list', () => {
+  it('opens after the test, most days first, with his own line marked and coaches named', async () => {
+    const s = savvyServer([mkQ(1)]);
+    s.board.rows = [{ name: 'Avery S.', coach: false, week: 2, all: 3, today: true, me: true }, { name: 'Pat C.', coach: true, week: 1, all: 9, today: false, me: false }];
+    render(<Player get={s.get} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Take the test' }));
+    await press(/No$/);
+    await press('Turn it in');
+    await screen.findByText('You passed');
+    await press('Done');
+    const box = await screen.findByRole('region', { name: 'Who took the test most' });
+    await waitFor(() => expect(box.textContent).toMatch(/Avery S. \(you\)2 of .*done today.*Pat C. Coach1 of/));
+    await press('All time');
+    expect(box.textContent).toMatch(/Pat C. Coach9 days.*Avery S. \(you\)3 days/);
+  });
+});
+
+describe('a coach profile', () => {
+  it('sets up once, then takes the test like a player, even before players can see it', async () => {
+    const s = savvyServer([mkQ(1), mkQ(2, { live: false })], false);
+    const people = s.t.players; s.t.players = [];
+    render(<CoachTests getClient={s.get} localId="l1" onSetUp={async () => { s.t.players = people; }} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Set up the tests' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Take the test' }));
+    await press(/No$/);
+    await press('Turn it in');
+    await screen.findByText('You passed');
+    expect(s.t.savvy_rounds).toMatchObject([{ player_id: 'p1', test: true, correct: 1, total: 1 }]);
+  });
+  it('never counts in the team numbers', async () => {
+    const s = savvyServer([mkQ(1)]);
+    s.t.players[0].staff = true;
+    s.t.savvy_totals = [{ player_id: 'p1', days: 1, days_week: 1, today: true, tests: 1, best: 100, passed_at: '2027-01-04T18:00:00Z', last_at: null, test_days: 1, test_days_week: 1, test_today: true }];
+    render(<SavvyCoach getClient={s.get} />);
+    const box = await screen.findByRole('region', { name: 'How the team is doing' });
+    expect(box.textContent).toContain('0 of 1 passed');
+    expect(box.textContent).toContain('Avery Stone Coach');
+  });
+});
+
 describe('the coach', () => {
-  const totals = [{ player_id: 'p1', days: 3, days_week: 2, today: true, tests: 1, best: 95, passed_at: '2027-01-04T18:00:00Z', last_at: '2027-01-05T18:00:00Z' }];
+  const totals = [{ player_id: 'p1', days: 3, days_week: 2, today: true, tests: 1, best: 95, passed_at: '2027-01-04T18:00:00Z', last_at: '2027-01-05T18:00:00Z', test_days: 3, test_days_week: 2, test_today: true }];
   it('shows it, sets the pass mark, and sees who passed', async () => {
     const s = savvyServer([mkQ(1), mkQ(2)], false);
     s.t.savvy_totals = totals;
@@ -107,7 +152,8 @@ describe('the coach', () => {
     const box = await screen.findByRole('region', { name: 'How the team is doing' });
     expect(box.textContent).toContain('1 of 2 passed');
     expect(box.textContent).toContain('2. Question 2?1 of 1');
-    expect(within(box).getByRole('list', { name: 'Each player' }).textContent).toMatch(/Riley ValeNo test yet.*Avery StonePassed Jan 4/);
+    expect(within(box).getByRole('list', { name: 'Who took the test most' }).textContent).toMatch(/Avery Stone2 of .*Passed Jan 4, 3 in all.*Riley Vale0 of .*No test yet/);
+    expect(document.body.textContent).not.toContain('Feb 26');
     await press('100%');
     await waitFor(() => expect(s.t.savvy_settings).toMatchObject([{ shared: true, pass_pct: 100 }]));
   });

@@ -1,10 +1,8 @@
 // The coaches' side of Baseball Savvy: who has passed, who is practicing, what the team misses, and the questions themselves.
 import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { boiseDate } from '../lib/bullpen';
 import { must } from '../lib/playerApp';
-import { FIRST_PRACTICE } from '../lib/schedule';
-import { PASS_MARKS, last, letter, loadAnswers, loadQuestions, loadSavvyTotals, loadSettings, needed, onTest, saveQuestion, saveSettings, type Answered, type Question, type QuestionDraft, type SavvySettings, type SavvyTotals } from '../lib/savvy';
+import { PASS_MARKS, daysSoFar, last, letter, loadAnswers, loadQuestions, loadSavvyTotals, loadSettings, needed, onTest, saveQuestion, saveSettings, type Answered, type Question, type QuestionDraft, type SavvySettings, type SavvyTotals } from '../lib/savvy';
 import { SavvyQuiz } from './Savvy';
 
 interface Person { id: string; first_name: string; last_name: string; staff?: boolean }
@@ -22,7 +20,7 @@ export function SavvyCoach({ getClient }: { getClient: () => Promise<SupabaseCli
     try {
       const sb = await getClient();
       const [questions, settings, rows, totals, people] = await Promise.all([loadQuestions(sb), loadSettings(sb), loadAnswers(sb), loadSavvyTotals(sb), sb.from('players').select('id, first_name, last_name, staff').eq('active', true).order('first_name').then(must)]);
-      setD({ questions, settings: settings ?? { shared: false, pass_pct: 90 }, rows, totals, people: (people as Person[]).filter((p) => !p.staff) });
+      setD({ questions, settings: settings ?? { shared: false, pass_pct: 90 }, rows, totals, people: people as Person[] });
       setError('');
     } catch { setError('The questions didn\u2019t load. Check your connection.'); }
   }, [getClient]);
@@ -41,7 +39,6 @@ export function SavvyCoach({ getClient }: { getClient: () => Promise<SupabaseCli
       {questions.length > 0 && (
         <section className="panel savvy-sees" aria-label="Who sees it">
           <p>{s.shared ? 'Every player with a login can practice this and take the test.' : 'Only coaches can see this.'}</p>
-          {boiseDate() < FIRST_PRACTICE && <p className="hint">Before Feb 26, players can&rsquo;t be required to do this.</p>}
           <div className="row">
             <button className={`btn ${s.shared ? '' : 'primary'}`} disabled={busy} onClick={() => void run((sb) => saveSettings(sb, { ...s, shared: !s.shared }))}>{s.shared ? 'Hide from players' : 'Show to players'}</button>
             {tested.length > 0 && <button className="btn" onClick={() => setTrying(true)}>Try the test</button>}
@@ -70,20 +67,23 @@ export function SavvyCoach({ getClient }: { getClient: () => Promise<SupabaseCli
 }
 
 function Results({ questions, rows, totals, people }: { questions: Question[]; rows: Answered[]; totals: SavvyTotals[]; people: Person[] }) {
-  const list = people.map((p) => ({ p, t: totals.find((x) => x.player_id === p.id) }))
-    .sort((a, b) => (a.t?.passed_at ? 1 : 0) - (b.t?.passed_at ? 1 : 0) || (a.t?.days_week ?? 0) - (b.t?.days_week ?? 0));
-  const ids = new Set(people.map((p) => p.id));
+  // Coaches are on the list once they have taken the test, and never in the team's numbers.
+  const list = people.map((p) => ({ p, t: totals.find((x) => x.player_id === p.id) })).filter((x) => !x.p.staff || x.t?.tests)
+    .sort((a, b) => (b.t?.test_days_week ?? 0) - (a.t?.test_days_week ?? 0) || (b.t?.test_days ?? 0) - (a.t?.test_days ?? 0));
+  const team = list.filter((x) => !x.p.staff);
+  const ids = new Set(team.map((x) => x.p.id));
+  const now = new Date();
   const mine = rows.filter((r) => ids.has(r.player_id));
   const missed = questions.filter((q) => q.live).map((q) => { const a = mine.filter((r) => r.question_id === q.id && r.v === q.v); return { q, no: a.filter((r) => !r.ok).length, all: a.length }; })
     .filter((x) => x.no).sort((a, b) => b.no - a.no || a.all - b.all).slice(0, 5);
   return (
     <section className="panel savvy-stats" aria-label="How the team is doing">
       <h2>How the team is doing</h2>
-      <p className="big-line">{list.filter((x) => x.t?.passed_at).length} of {people.length} passed</p>
-      <p>{list.filter((x) => x.t?.today).length} of {people.length} practiced today</p>
+      <p className="big-line">{team.filter((x) => x.t?.passed_at).length} of {team.length} passed</p>
+      <p>{team.filter((x) => x.t?.test_today).length} of {team.length} took the test today</p>
       {missed.length > 0 && <><h2>Missed most</h2><p className="hint">Each player&rsquo;s last answer. Good ones to go over at practice.</p><ul className="log-list">{missed.map((x) => <li key={x.q.id}><span>{x.q.n}. {x.q.q}</span><span className="sign-stat">{x.no} of {x.all}</span></li>)}</ul></>}
-      <h2>Each player</h2>
-      <ul className="log-list" aria-label="Each player">{list.map(({ p, t }) => <li key={p.id}><span>{p.first_name} {p.last_name}</span><span className="sign-stat">{testLine(t)}<br /><span className="hint">{t?.days_week ?? 0} of the last 7 days</span></span></li>)}</ul>
+      <h2>Who took the test most</h2>
+      <ol className="log-list" aria-label="Who took the test most">{list.map(({ p, t }) => <li key={p.id}><span>{p.first_name} {p.last_name}{p.staff && ' Coach'}</span><span className="sign-stat">{t?.test_days_week ?? 0} of {daysSoFar(now, !!t?.test_today)} days this week<br /><span className="hint">{testLine(t)}, {t?.test_days ?? 0} in all</span></span></li>)}</ol>
     </section>
   );
 }
@@ -112,7 +112,7 @@ export function SavvyForPlayer({ getClient, localId, playerId }: { getClient: ()
     <section className="panel" aria-label="Baseball Savvy">
       <h2>Baseball Savvy</h2>
       <p className="big-line">{testLine(t)}</p>
-      <p>Practiced {t?.days_week ?? 0} of the last 7 days{t?.last_at ? `, last on ${day(t.last_at)}` : ''}</p>
+      <p>Took the test {t?.test_days_week ?? 0} of {daysSoFar(new Date(), !!t?.test_today)} days this week, {t?.test_days ?? 0} in all</p>
       {missed.length > 0 && <details><summary>Missed last time: {missed.length}</summary><ul>{missed.map((q) => <li key={q.id}>{q.q}</li>)}</ul></details>}
     </section>
   );
