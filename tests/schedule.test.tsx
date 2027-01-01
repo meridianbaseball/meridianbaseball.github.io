@@ -30,6 +30,10 @@ vi.mock('@supabase/supabase-js', () => ({
 import { db } from '../src/db';
 import { clearAll } from '../src/lib/backup';
 import { SchedulePage } from '../src/pages/Schedule';
+import { TeamsPage } from '../src/pages/Teams';
+import { emptyChart, placeAt } from '../src/lib/depth';
+import { eventLabel, onTeam } from '../src/lib/schedule';
+import type { Athlete } from '../src/types';
 import { TeamSchedule, NextUp } from '../src/components/ScheduleList';
 import {
   DEFAULTS, GAMES, buildChanges, buildSchedule, checks, dayProblems, forPlayer, forSharing, giveTurns, isOut, turnCount, practiceDaysBefore, weekday, type Away, type SchedEvent, type SharedSchedule,
@@ -329,5 +333,77 @@ describe('group rules', () => {
     expect(read('2027-04-10 Sun Valley 11:00 AM')).toEqual(['2027-04-10', '11:00', 'vs Sun Valley']);
     expect(read('3/16 @ Rocky Mountain')).toEqual(['2027-03-16', '', 'at Rocky Mountain']);
     expect(parseGames('2/31 vs Kuna\n3/9', 'JV').unread).toEqual(['2/31 vs Kuna', '3/9']);
+  });
+});
+
+describe('varsity, JV and freshman pages', () => {
+  const player = (id: string, lastName: string, x: Partial<Athlete> = {}): Athlete => ({
+    id, firstName: 'Test', lastName, preferredName: '', pronunciation: '', birthDate: '', gradYear: 2029, level: '', jersey: '', throws: 'R', positions: ['P'], photo: null,
+    pronunciationAudio: null, faceCue: '', mnemonic: '', fictional: true, archived: false, createdAt: '', updatedAt: '', ...x,
+  });
+  const ev = (x: Partial<SchedEvent>): SchedEvent => ({ id: 'e', date: '2027-03-02', start: '15:30', end: '17:30', kind: 'practice', title: 'Team practice', place: '', level: 'All', plan: '', coachNote: '', groupMin: 0, built: false, updatedAt: '', ...x });
+  const row = (e: SchedEvent) => ({ id: e.id, kind: 'event', data: e, by_name: '' });
+  const events = () => server.items.filter((x) => x.kind === 'event').map((x) => x.data as SchedEvent);
+
+  it('gives a team its own things and what every team shares, not pitching groups or other teams', () => {
+    expect(onTeam(ev({ level: 'JV' }), 'JV')).toBe(true);
+    expect(onTeam(ev({}), 'JV')).toBe(true);
+    expect(onTeam(ev({ level: 'Varsity' }), 'JV')).toBe(false);
+    expect(onTeam(ev({ who: 'picked', players: ['A'] }), 'JV')).toBe(false);
+    expect([eventLabel(ev({ level: 'JV' })), eventLabel(ev({})), eventLabel(ev({ level: 'JV', kind: 'game', title: 'vs Eagle' }))]).toEqual(['JV practice', 'Team practice', 'JV vs Eagle']);
+  });
+
+  it('shows one team, and a game or practice added there goes to that team', async () => {
+    localStorage.setItem('playerApp.coachLogin', '{"username":"c","password":"p"}');
+    server.items = [row(ev({ id: 'v', kind: 'game', level: 'Varsity', title: 'vs Borah', date: '2027-03-10' })), row(ev({ id: 'j', kind: 'game', level: 'JV', title: 'at Eagle', date: '2027-04-08' }))];
+    const u = userEvent.setup();
+    render(<TeamsPage pick="JV" show={null} />);
+    expect(await screen.findByText('JV at Eagle')).toBeTruthy();
+    expect(screen.queryByText(/Borah/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Make groups' })).toBeNull();
+    await u.click(screen.getByRole('button', { name: 'Add games' }));
+    expect(screen.getByRole('button', { name: 'Put in the 2 posted games' })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Team' })).toBeNull();
+    await u.type(screen.getByLabelText('Other team'), 'Kuna');
+    await u.type(screen.getByLabelText('Date'), '2027-03-24');
+    await u.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(events().find((e) => e.title === 'vs Kuna')?.level).toBe('JV'));
+    await u.click(screen.getByRole('button', { name: 'Add practice' }));
+    await u.clear(screen.getByLabelText('Date'));
+    await u.type(screen.getByLabelText('Date'), '2027-03-02');
+    await u.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(events().find((e) => e.kind === 'practice')).toMatchObject({ level: 'JV', who: 'team', date: '2027-03-02' }));
+    expect(await screen.findByText('JV practice')).toBeTruthy();
+  });
+
+  it('narrows the whole schedule to one team', async () => {
+    localStorage.setItem('playerApp.coachLogin', '{"username":"c","password":"p"}');
+    server.items = [row(ev({ id: 'v', kind: 'game', level: 'Varsity', title: 'vs Borah', date: '2027-03-10' })), row(ev({ id: 'j', kind: 'game', level: 'JV', title: 'at Eagle', date: '2027-04-08' }))];
+    const u = userEvent.setup();
+    render(<SchedulePage />);
+    await u.click(await screen.findByRole('button', { name: 'Games' }));
+    expect(screen.getByText('Varsity vs Borah')).toBeTruthy();
+    await u.selectOptions(screen.getByLabelText('Team'), 'JV');
+    expect(screen.queryByText('Varsity vs Borah')).toBeNull();
+    expect(screen.getByText('JV at Eagle')).toBeTruthy();
+  });
+
+  it('puts players on a team, moves them, and offers the depth chart only for pitchers with no team', async () => {
+    await db.athletes.bulkAdd([player('a', 'Ash', { jersey: '7' }), player('b', 'Birch'), player('c', 'Cedar', { level: 'Varsity' }), player('d', 'Dogwood', { positions: ['SS'] }), player('x', 'Coach', { staff: true })]);
+    const spot = { team: 'JV', role: 'starters' } as const;
+    await db.depth.put(placeAt(placeAt(emptyChart(), { ...spot, index: 0 }, 'a'), { ...spot, index: 1 }, 'c'));
+    const u = userEvent.setup();
+    render(<TeamsPage pick="JV" show="players" />);
+    await u.click(await screen.findByRole('button', { name: 'Put him on JV' }));
+    await waitFor(async () => expect((await db.athletes.get('a'))).toMatchObject({ level: 'JV', jersey: '7' }));
+    expect((await db.athletes.get('c'))!.level).toBe('Varsity');
+    await u.click(await screen.findByRole('button', { name: 'Change who is on it' }));
+    expect(screen.queryByRole('button', { name: /Coach/ })).toBeNull();
+    await u.click(screen.getByRole('button', { name: /Cedar\s*Varsity/ }));
+    await u.click(screen.getByRole('button', { name: /Dogwood/ }));
+    await u.click(await screen.findByRole('button', { name: /Ash/, pressed: true }));
+    await waitFor(async () => expect((await db.athletes.toArray()).filter((a) => a.level === 'JV').map((a) => a.id).sort()).toEqual(['c', 'd']));
+    await u.click(screen.getByRole('button', { name: 'Done' }));
+    expect(await screen.findByRole('heading', { name: 'Position players, 1' })).toBeTruthy();
   });
 });

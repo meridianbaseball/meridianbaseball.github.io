@@ -2,8 +2,8 @@ import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { hideFromPlayers, OWNER_NAME, type Cant, type ScheduleStore } from '../lib/scheduleStore';
 import {
-  FIRST_PRACTICE, SEASON_START, STATE_END, addMinutes, asText, awayLine, buildChanges, byTime, checks, clock, forSharing, giveTurns, isGroup, isOut, minutesOf,
-  timeLine, turnCount, whoOf, type Away, type BuildSettings, type SchedEvent,
+  FIRST_PRACTICE, SEASON_START, STATE_END, addMinutes, asText, awayLine, buildChanges, byTime, checks, clock, eventLabel, forSharing, giveTurns, isGroup, isOut, minutesOf, onTeam,
+  timeLine, turnCount, whoOf, type Away, type BuildSettings, type SchedEvent, type SchedLevel,
 } from '../lib/schedule';
 import { newId } from '../lib/groups';
 import { AddGames, EditEvent, GroupsForm, PracticeForm } from './ScheduleForms';
@@ -26,10 +26,12 @@ const span = (list: SchedEvent[]) => {
   return start ? timeLine({ start, end, kind: 'practice' }) : '';
 };
 
-/** The schedule every coach edits. Same screen in the coach app and the coach view. */
-export function SchedulePlanner({ store, today, getClient }: { store: ScheduleStore; today: string; getClient: () => Promise<SupabaseClient> }) {
+/** The schedule every coach edits. Same screen in the coach app and the coach view. With a team, only that team's games and practices, and what is added goes to that team. */
+export function SchedulePlanner({ store, today, getClient, team }: { store: ScheduleStore; today: string; getClient: () => Promise<SupabaseClient>; team?: SchedLevel }) {
   const { events, away, cant, settings, coaches, me, save } = store;
-  const [view, setView] = useState<View>('all');
+  const [view, setView] = useState<View>(team ? 'game' : 'all');
+  const [pick, setPick] = useState<SchedLevel>('All');
+  const level = team ?? pick;
   const [month, setMonth] = useState(() => (today < SEASON_START ? SEASON_START : today > STATE_END ? STATE_END : today).slice(0, 7));
   const [openDay, setOpenDay] = useState<string | null>(null);
   const [edit, setEdit] = useState<string | null>(null);
@@ -42,7 +44,7 @@ export function SchedulePlanner({ store, today, getClient }: { store: ScheduleSt
   const nobody = sorted.filter((e) => (e.kind === 'open' || e.kind === 'practice') && e.date >= today && !e.lead && !canBe(e).length);
   const months = [...new Set([...MONTHS, ...events.map((e) => e.date.slice(0, 7))])].sort();
   // Games are few enough to read as one list. Everything else goes a month at a time.
-  const shown = sorted.filter((e) => inView(e, view) && (view === 'game' || e.date.startsWith(month)));
+  const shown = sorted.filter((e) => onTeam(e, level) && inView(e, view) && (view === 'game' || e.date.startsWith(month)));
   const days = [...new Set(shown.map((e) => e.date))].map((d) => ({ d, list: shown.filter((e) => e.date === d) }));
   const todo = found.length + (nobody.length ? 1 : 0);
   const put = (rows: SchedEvent[], drop: string[] = []) => void save(rows.map((e) => ({ id: e.id, kind: 'event' as const, data: e })), drop);
@@ -51,22 +53,26 @@ export function SchedulePlanner({ store, today, getClient }: { store: ScheduleSt
     put(rows);
     const first = [...rows].sort(byTime)[0];
     if (!rows.every((e) => inView(e, view))) setView('all');
+    if (!rows.every((e) => onTeam(e, pick))) setPick('All');
     setMonth(first.date.slice(0, 7));
     setOpenDay(rows.length > 1 && first.kind === 'game' ? null : first.date);
     setEdit(null);
     setAdding(null);
   };
   const startDate = today.startsWith(month) ? today : month === SEASON_START.slice(0, 7) ? SEASON_START : `${month}-01`;
-  const form = { store, today, startDate, onAdd: added, onCancel: () => setAdding(null) };
+  const form = { store, today, startDate, team, level, onAdd: added, onCancel: () => setAdding(null) };
 
   return (
     <div className="planner">
       {store.error && <p className="error" role="alert">{store.error}</p>}
+      {!team && (
+        <label className="team-pick">Team<select value={pick} onChange={(e) => { setPick(e.target.value as SchedLevel); setOpenDay(null); setEdit(null); }}>{([['All', 'All teams'], ['Varsity', 'Varsity'], ['JV', 'JV'], ['Freshman', 'Freshman']] as const).map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></label>
+      )}
       <div className="chips types" role="group" aria-label="Show">
         {VIEWS.map(([v, label]) => <button key={v} className={`chip ${v === view ? 'on' : ''}`} aria-pressed={v === view} onClick={() => { setView(v); setOpenDay(null); setEdit(null); }}>{label}</button>)}
       </div>
-      <div className="add-row">
-        {([['game', 'Add games'], ['practice', 'Add practice'], ['groups', 'Make groups']] as const).map(([k, label]) => <button key={k} className={`btn ${adding === k ? 'primary' : ''}`} aria-expanded={adding === k} onClick={() => setAdding(adding === k ? null : k)}>{label}</button>)}
+      <div className={`add-row ${team ? 'two-up' : ''}`}>
+        {([['game', 'Add games'], ['practice', 'Add practice'], ['groups', 'Make groups']] as const).filter(([k]) => !team || k !== 'groups').map(([k, label]) => <button key={k} className={`btn ${adding === k ? 'primary' : ''}`} aria-expanded={adding === k} onClick={() => setAdding(adding === k ? null : k)}>{label}</button>)}
       </div>
       {adding === 'game' && <AddGames {...form} />}
       {adding === 'practice' && <PracticeForm {...form} />}
@@ -77,13 +83,13 @@ export function SchedulePlanner({ store, today, getClient }: { store: ScheduleSt
           {months.map((m) => <button key={m} className={`chip ${m === month ? 'on' : ''}`} aria-pressed={m === month} onClick={() => { setMonth(m); setOpenDay(null); setEdit(null); }}>{fmt(`${m}-01`, { month: 'short' })}</button>)}
         </div>
       )}
-      {!days.length && <p className="hint">{!events.length ? 'Nothing here yet. Add your games first, then your practices.' : view === 'game' ? 'No games yet.' : 'Nothing this month.'}</p>}
+      {!days.length && <p className="hint">{!events.some((e) => onTeam(e, level)) ? 'Nothing here yet. Add your games first, then your practices.' : view === 'game' ? 'No games yet.' : 'Nothing this month.'}</p>}
       {days.length > 0 && (
         <ul className="day-list">
           {days.map(({ d, list }) => {
             const groups = list.filter(isGroup);
             const rest = list.filter((e) => !isGroup(e));
-            const names = [...new Set(rest.map((e) => (e.kind === 'open' ? e.title.replace(/ \d$/, '') : e.kind === 'game' ? `${e.level} ${e.title}` : e.title)))];
+            const names = [...new Set(rest.map((e) => (e.kind === 'open' ? e.title.replace(/ \d$/, '') : eventLabel(e))))];
             const need = list.filter((e) => (e.kind === 'lesson' || e.kind === 'open' || isGroup(e)) && !e.lead).length;
             const out = coaches.filter((c) => list.some((e) => e.kind !== 'date' && !canBe(e).includes(c)));
             const open = openDay === d;
@@ -93,7 +99,7 @@ export function SchedulePlanner({ store, today, getClient }: { store: ScheduleSt
                   <span className="day-date">{fmt(d, view === 'game' ? { month: 'short' } : { weekday: 'short' })}<strong>{Number(d.slice(8))}</strong></span>
                   <span className="day-main">
                     {names.map((n) => {
-                      const same = rest.filter((e) => (e.kind === 'open' ? e.title.replace(/ \d$/, '') : e.kind === 'game' ? `${e.level} ${e.title}` : e.title) === n);
+                      const same = rest.filter((e) => (e.kind === 'open' ? e.title.replace(/ \d$/, '') : eventLabel(e)) === n);
                       return <span key={n}><strong>{n}</strong>{same.map(timeLine).filter(Boolean).map((t, i) => <span key={i} className="day-time">{t}</span>)}</span>;
                     })}
                     {groups.length > 0 && <span><strong>{groups.length === 1 ? (groups[0].players ?? []).join(', ') || 'One group' : `${groups.length} groups`}</strong><span className="day-time">{span(groups)}</span></span>}
@@ -105,7 +111,7 @@ export function SchedulePlanner({ store, today, getClient }: { store: ScheduleSt
                   <EditEvent key={e.id} e={e} store={store} today={today} onSave={(x, also) => { put([x, ...(also ?? [])]); setEdit(null); setMonth(x.date.slice(0, 7)); setOpenDay(x.date); }} onCancel={() => setEdit(null)} onDelete={(ids) => { put([], ids); setEdit(null); }} />
                 ) : (
                   <div key={e.id} className="event-open">
-                    {list.length > 1 && <h3>{e.kind === 'game' && `${e.level} `}{e.title}{timeLine(e) && `, ${timeLine(e)}`}</h3>}
+                    {list.length > 1 && <h3>{eventLabel(e)}{timeLine(e) && `, ${timeLine(e)}`}</h3>}
                     <p className="hint">{[e.kind !== 'game' && e.kind !== 'date' && WHO_LABEL[whoOf(e)], e.level !== 'All' && e.level, e.place].filter(Boolean).join(' \u00b7 ')}</p>
                     {e.kind === 'open' && <p className="rule-line">Coaches watch and keep it safe. No teaching and no running drills.</p>}
                     {(e.blocks ?? []).length > 0 ? <details className="more-rules"><summary>{e.kind === 'open' ? 'What players do on their own' : 'Pitchers\u2019 plan'}</summary><Blocks e={e} /></details> : e.plan && <p>{e.plan}</p>}
@@ -137,7 +143,7 @@ export function SchedulePlanner({ store, today, getClient }: { store: ScheduleSt
         </ul>
       )}
 
-      {todo > 0 && (
+      {!team && todo > 0 && (
         <details className="panel block">
           <summary><h2>{todo} {todo === 1 ? 'thing' : 'things'} to sort out</h2></summary>
           <ul className="check-list">
@@ -146,11 +152,13 @@ export function SchedulePlanner({ store, today, getClient }: { store: ScheduleSt
           </ul>
         </details>
       )}
+      {!team && <>
       {events.length > 0 && <Sharing store={store} today={today} getClient={getClient} />}
       <Allowed month={month} />
       <DaysOut store={store} />
       <Pitchers store={store} today={today} />
       <Builder store={store} today={today} first={!events.length} />
+      </>}
     </div>
   );
 }

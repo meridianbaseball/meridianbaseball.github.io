@@ -2,7 +2,7 @@ import { isPitcher } from '../lib/positions';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { db, displayName } from '../db';
-import { Photo } from '../components/common';
+import { Photo, navigate } from '../components/common';
 import { gradeFromGradYear, gradeLabel } from '../lib/grade';
 import { boiseDate, prettyDate } from '../lib/bullpen';
 import { pitcherProgress, rankOverall, readStandards, type PitcherProgress } from '../lib/progress';
@@ -160,7 +160,7 @@ export function DepthChart() {
 
       {teams.map((team) => (
         <section key={team} className="panel depth-team">
-          <h2>{team}</h2>
+          <div className="depth-role-head"><h2>{team}</h2><button className="btn small" onClick={() => navigate(`/teams?t=${team}`)}>{team} schedule</button></div>
           {DEPTH_ROLES.map(([role, label, short]) => {
             const list = chart.teams[team][role];
             return (
