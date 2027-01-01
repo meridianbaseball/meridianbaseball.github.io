@@ -66,6 +66,15 @@ describe('attendance', () => {
     expect(Object.fromEntries(s.t.attendance.map((r) => [r.player_id, r.status]))).toEqual({ p1: 'excused', p2: 'here', p3: 'out' });
     expect(within(await screen.findByRole('list', { name: 'Who is coming' })).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['First2 Last21 of 1', 'First3 Last30 of 1', 'First1 Last1None yet']);
   });
+  it('has no mark-everyone-out button for one team\u2019s practice, since a player\u2019s team isn\u2019t known here', async () => {
+    const s = server([mate(1), mate(2)]);
+    const user = userEvent.setup();
+    render(<AttendanceCoach events={[ev('Team practice', '2027-03-01', 'practice', { who: 'team', level: 'JV' })]} today="2027-03-01" getClient={s.get} />);
+    await user.click(screen.getByText('Attendance'));
+    await screen.findByText(/This is JV only/);
+    expect(screen.queryByRole('button', { name: /Mark the other/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'First1 Last1 out' })).toBeTruthy();
+  });
   it('never marks anyone absent from a voluntary session', async () => {
     const s = server([mate(1), mate(2)]);
     const user = userEvent.setup();

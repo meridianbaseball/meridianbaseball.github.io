@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { must } from '../lib/playerApp';
 import { checkMeIn, clearMark, expected, loadCame, loadMarks, myMarks, mySessions, official, saveMarks, sessions, tally, type CameRow, type Mark, type Mate, type Status } from '../lib/attendance';
-import { FIRST_PRACTICE, timeLine, type SchedEvent, type SharedSchedule } from '../lib/schedule';
+import { FIRST_PRACTICE, eventLabel, timeLine, type SchedEvent, type SharedSchedule } from '../lib/schedule';
 
 type Get = () => Promise<SupabaseClient>;
 const dayName = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -42,14 +42,14 @@ export function AttendanceCoach({ events, ids, today, getClient }: { events: Sch
     const board = tally(d.people, d.marks, team);
     return (
       <>
-        <label>Session<select value={e.id} onChange={(x) => setPick(x.target.value)}>{list.slice(0, 40).map((x) => <option key={x.id} value={x.id}>{dayName(x.date)}, {x.title}{x.start ? ` ${timeLine({ ...x, end: '' })}` : ''}</option>)}</select></label>
+        <label>Session<select value={e.id} onChange={(x) => setPick(x.target.value)}>{list.slice(0, 40).map((x) => <option key={x.id} value={x.id}>{dayName(x.date)}, {eventLabel(x)}{x.start ? ` ${timeLine({ ...x, end: '' })}` : ''}</option>)}</select></label>
         <p>{who.filter((p) => markOf(p)?.status === 'here').length} here</p>
         <ul className="log-list" aria-label="Roll">{who.map((p) => {
           const m = markOf(p);
           const name = `${p.first_name} ${p.last_name}`;
           return <li key={p.id}><span>{name}{m && !m.by_coach && <span className="hint"> checked himself in</span>}</span><span className="chips roll">{chip(m?.status === 'here', 'Here', () => set(p, 'here'), `${name} here`)}{roll && <>{chip(m?.status === 'excused', 'Excused', () => set(p, 'excused'), `${name} excused`)}{chip(m?.status === 'out', 'Out', () => set(p, 'out'), `${name} out`)}</>}</span></li>;
         })}</ul>
-        {roll ? <>{left.length > 0 && <button className="btn" disabled={busy} onClick={() => void run((sb) => saveMarks(sb, left.map((p) => row(p, 'out'))))}>Mark the other {left.length} out</button>}<p className="hint">Hurt, sick, family or another school sport is Excused. It never counts against him, and no reason is saved.</p></>
+        {roll ? <>{e.level === 'All' && left.length > 0 && <button className="btn" disabled={busy} onClick={() => void run((sb) => saveMarks(sb, left.map((p) => row(p, 'out'))))}>Mark the other {left.length} out</button>}{e.level !== 'All' && <p className="hint">This is {e.level} only. Tap Out just for {e.level} players who missed it.</p>}<p className="hint">Hurt, sick, family or another school sport is Excused. It never counts against him, and no reason is saved.</p></>
           : <p className="hint">Nobody has to come to this one, so it only keeps who came.</p>}
         <h2>Who is coming</h2>
         <div className="chips" role="group" aria-label="Count">{chip(!team, 'Voluntary', () => setTeam(false))}{chip(team, 'Team practices', () => setTeam(true))}</div>
@@ -77,11 +77,11 @@ export function ImHere({ sched, playerId, today, getClient }: { sched: SharedSch
   if (!some || !done) return null;
   return (
     <section className="panel" aria-label="Check in">
-      {mine.map((e) => done.includes(e.id) ? <p key={e.id}><strong>You&rsquo;re checked in:</strong> {e.title}</p> : (
+      {mine.map((e) => done.includes(e.id) ? <p key={e.id}><strong>You&rsquo;re checked in:</strong> {eventLabel(e)}</p> : (
         <button key={e.id} className="btn big" onClick={() => {
           setError('');
           getClient().then((sb) => checkMeIn(sb, playerId, e)).then(() => setDone((x) => [...(x ?? []), e.id]), () => load().catch(() => undefined).then(() => setError('That didn\u2019t save. Try again, or tell a coach.')));
-        }}>I&rsquo;m here: {e.title}</button>
+        }}>I&rsquo;m here: {eventLabel(e)}</button>
       ))}
       {error && <p className="error" role="alert">{error}</p>}
     </section>

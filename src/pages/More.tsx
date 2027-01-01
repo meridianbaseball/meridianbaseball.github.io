@@ -2,6 +2,7 @@ import { navigate } from '../components/common';
 
 // Everything that is not used every day, one tap away from the bottom bar.
 const ITEMS: Array<[string, string, string]> = [
+  ['/teams', 'Varsity, JV and freshman', 'Each team\u2019s games, practices and players'],
   ['/schedule', 'Schedule', 'Games, team practice, pitchers and groups, all in one place for coaches and players'],
   ['/coaches', 'Coaches', 'Add a coach, send a sign-in link, rename or remove'],
   ['/focus', 'The plan', 'The regular plan, and what a 3, 4 or 5 does. Change it here, or give a pitcher his own'],
@@ -9,6 +10,7 @@ const ITEMS: Array<[string, string, string]> = [
   ['/videos', 'Exercise videos', 'Add, rename or delete an exercise, or switch its video; every player sees it'],
   ['/pitches', 'Pitches', 'Every grip with a video, and cutting the ball in half; every pitcher sees it'],
   ['/signs', 'Signs', 'Add each sign with a video, pictures or words and a memory aid; players study and get tested'],
+  ['/savvy', 'Baseball Savvy', 'The knowledge test: who has passed, who is practicing, and the questions'],
   ['/slow-mo', 'Slow-mo check', 'See if a slow-mo clip from your iPhone comes through at full speed'],
   ['/tests', 'Test day', 'Broad jump, med ball speed, height and weight every 6 to 8 weeks, with how to measure'],
   ['/lifts', 'Lifts', 'Squat, hex bar and bench: where each pitcher is and his goal'],

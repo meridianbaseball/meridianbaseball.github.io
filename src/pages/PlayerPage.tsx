@@ -10,6 +10,7 @@ import { boiseDate } from '../lib/bullpen';
 import { gradeFromGradYear, GRADES } from '../lib/grade';
 import { ensureCoach, playerAppOn } from '../lib/playerApp';
 import { SignsForPlayer } from '../components/SignsCoach';
+import { SavvyForPlayer } from '../components/SavvyCoach';
 import { savePart, tabsFor, type CardTab } from '../lib/parts';
 import { fieldLabel, isPitcher, playsField } from '../lib/positions';
 import { PitcherPage } from './PitcherPage';
@@ -47,6 +48,7 @@ export function PlayerPage({ id }: { id: string }) {
           <Holds athleteId={id} />
           <PartPanel key={tab} part={tab} value={a.parts?.[tab]} today={boiseDate()} onSave={(w) => savePart(db, id, tab, w)} />
           {tab === 'mind' && playerAppOn() && <SignsForPlayer getClient={ensureCoach} localId={id} />}
+          {tab === 'mind' && playerAppOn() && <SavvyForPlayer getClient={ensureCoach} localId={id} />}
           {!isPitcher(a) && <PlayerAppPanel athlete={a} />}
         </>
       )}

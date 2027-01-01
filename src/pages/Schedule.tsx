@@ -4,6 +4,7 @@ import { db } from '../db';
 import { boiseDate } from '../lib/bullpen';
 import { ensureCoach, playerAppOn } from '../lib/playerApp';
 import { useScheduleStore, type ScheduleStore } from '../lib/scheduleStore';
+import { onTeam, type SchedLevel } from '../lib/schedule';
 import { SchedulePlanner } from '../components/SchedulePlanner';
 import { AttendanceCoach } from '../components/Attendance';
 import { shortName } from '../lib/sync';
@@ -11,34 +12,40 @@ import { syncPitchers, type RosterName } from '../lib/groups';
 import { navigate } from '../components/common';
 
 export function SchedulePage() {
-  const [on, setOn] = useState(playerAppOn);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   return (
     <div>
       <header className="page-head"><h1>Schedule</h1></header>
-      {on ? <Planner /> : (
-        <section className="panel">
-          <p>Turn on the coach login once, so every coach works on the same schedule.</p>
-          <button className="btn primary big" disabled={busy} onClick={async () => {
-            setBusy(true); setError('');
-            try { await ensureCoach(); setOn(true); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
-          }}>{busy ? 'Turning on\u2026' : 'Turn on'}</button>
-          {error && <p className="error" role="alert">{error}</p>}
-        </section>
-      )}
+      <CoachSchedule />
     </div>
   );
 }
 
-function Planner() {
+/** The shared schedule, or the one-time switch that turns it on. With a team, only that team's part. */
+export function CoachSchedule({ team }: { team?: SchedLevel }) {
+  const [on, setOn] = useState(playerAppOn);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (on) return <Planner team={team} />;
+  return (
+    <section className="panel">
+      <p>Turn on the coach login once, so every coach works on the same schedule.</p>
+      <button className="btn primary big" disabled={busy} onClick={async () => {
+        setBusy(true); setError('');
+        try { await ensureCoach(); setOn(true); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+      }}>{busy ? 'Turning on\u2026' : 'Turn on'}</button>
+      {error && <p className="error" role="alert">{error}</p>}
+    </section>
+  );
+}
+
+function Planner({ team }: { team?: SchedLevel }) {
   const store = useScheduleStore(ensureCoach);
   useBringOver(store);
   return (
     <>
-      <AttendanceCoach events={store.events} ids={store.settings.ids} today={boiseDate()} getClient={ensureCoach} />
-      <SchedulePlanner store={store} today={boiseDate()} getClient={ensureCoach} />
-      <button className="btn big" onClick={() => navigate('/coaches')}>Add or manage coaches</button>
+      <AttendanceCoach events={team ? store.events.filter((e) => onTeam(e, team)) : store.events} ids={store.settings.ids} today={boiseDate()} getClient={ensureCoach} />
+      <SchedulePlanner store={store} today={boiseDate()} getClient={ensureCoach} team={team} />
+      {!team && <button className="btn big" onClick={() => navigate('/coaches')}>Add or manage coaches</button>}
     </>
   );
 }
