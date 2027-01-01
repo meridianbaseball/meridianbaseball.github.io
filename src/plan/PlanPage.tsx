@@ -28,7 +28,7 @@ import { FirstGame } from '../components/FirstGame';
 import { isPitcher } from '../lib/positions';
 import { MentalPanel, PlayerSigns, useMySigns, type SignsStart } from '../components/Signs';
 import { CameBoard, ImHere } from '../components/Attendance';
-import { PlayerSavvy, SavvyPanel, useMySavvy } from '../components/Savvy';
+import { PlayerSavvy, SavvyPanel, useMySavvy, type SavvyStart } from '../components/Savvy';
 import { MyParts } from '../components/PartPanel';
 import { firstGame, forPlayer, withoutPitching, type SharedSchedule } from '../lib/schedule';
 import { WorkingLines } from '../components/WorkingOn';
@@ -196,8 +196,8 @@ function PlayerHome({ me, levels, onSignOut, onParentOk, onProfile }: { me: Remo
   const [start, setStart] = useState<SignsStart>('list');
   const openSigns = (s: SignsStart) => { setStart(s); setTab('signs'); };
   const savvy = useMySavvy(playerClient, me.id);
-  const [savvyTest, setSavvyTest] = useState(false);
-  const openSavvy = (test: boolean) => { setSavvyTest(test); setTab('savvy'); };
+  const [savvyStart, setSavvyStart] = useState<SavvyStart>('board');
+  const openSavvy = (s: SavvyStart) => { setSavvyStart(s); setTab('savvy'); };
   const [arsenal, setArsenal] = useState<Arsenal | null>(me.arsenal ?? null);
   const all = useTeamSchedule('player');
   const sched = useMemo(() => ({ ...all, data: forPlayer(all.data, me.local_id) }), [all.data, all.loading, me.local_id]);
@@ -208,7 +208,7 @@ function PlayerHome({ me, levels, onSignOut, onParentOk, onProfile }: { me: Remo
         <h1>{tab === 'today' ? 'Today' : tab === 'schedule' ? 'Schedule' : tab === 'drills' ? 'Progress' : tab === 'pitches' ? 'Pitches' : tab === 'signs' ? 'Signs' : tab === 'savvy' ? 'Baseball Savvy' : 'My bullpens'}</h1>
         <button className="btn ghost" onClick={onSignOut}>Sign out</button>
       </header>
-      {tab === 'signs' ? <PlayerSigns start={start} mine={signs} playerId={me.id} getClient={playerClient} onBack={() => setTab('today')} /> : tab === 'savvy' ? <PlayerSavvy mine={savvy} test={savvyTest} playerId={me.id} getClient={playerClient} onBack={() => setTab('today')} /> : tab === 'today' ? <><ImHere sched={sched.data} playerId={me.id} today={boiseDay()} getClient={playerClient} /><Today signs={signs.signs.length > 0 && <MentalPanel mine={signs} working={me.parts?.mind} onOpen={openSigns} />} savvy={<SavvyPanel mine={savvy} onOpen={openSavvy} />} me={me} levels={levels} sched={sched.data} onOpenSchedule={() => setTab('schedule')} onParentOk={onParentOk} onProfile={onProfile} /></> : tab === 'schedule' ? <><CameBoard getClient={playerClient} /><TeamSchedule {...sched} today={boiseDay()} /></> : tab === 'drills' ? <MyProgress me={me} /> : tab === 'pitches' ? <Pitches value={arsenal} onChange={setArsenal} /> : <Bullpens me={me} />}
+      {tab === 'signs' ? <PlayerSigns start={start} mine={signs} playerId={me.id} getClient={playerClient} onBack={() => setTab('today')} /> : tab === 'savvy' ? <PlayerSavvy mine={savvy} start={savvyStart} playerId={me.id} getClient={playerClient} onBack={() => setTab('today')} /> : tab === 'today' ? <><ImHere sched={sched.data} playerId={me.id} today={boiseDay()} getClient={playerClient} /><Today signs={signs.signs.length > 0 && <MentalPanel mine={signs} working={me.parts?.mind} onOpen={openSigns} />} savvy={<SavvyPanel mine={savvy} onOpen={openSavvy} />} me={me} levels={levels} sched={sched.data} onOpenSchedule={() => setTab('schedule')} onParentOk={onParentOk} onProfile={onProfile} /></> : tab === 'schedule' ? <><CameBoard getClient={playerClient} /><TeamSchedule {...sched} today={boiseDay()} /></> : tab === 'drills' ? <MyProgress me={me} /> : tab === 'pitches' ? <Pitches value={arsenal} onChange={setArsenal} /> : <Bullpens me={me} />}
       <nav className="tabs" aria-label="Sections">
         <a href="#today" className={tab === 'today' ? 'on' : ''} aria-current={tab === 'today' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('today'); }}>Today</a>
         <a href="#schedule" className={tab === 'schedule' ? 'on' : ''} aria-current={tab === 'schedule' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('schedule'); }}>Schedule</a>
@@ -233,8 +233,8 @@ function FieldHome({ me, onSignOut }: { me: RemotePlayer; onSignOut: () => void 
   const [start, setStart] = useState<SignsStart>('list');
   const openSigns = (s: SignsStart) => { setStart(s); setTab('signs'); };
   const savvy = useMySavvy(playerClient, me.id);
-  const [savvyTest, setSavvyTest] = useState(false);
-  const openSavvy = (test: boolean) => { setSavvyTest(test); setTab('savvy'); };
+  const [savvyStart, setSavvyStart] = useState<SavvyStart>('board');
+  const openSavvy = (s: SavvyStart) => { setSavvyStart(s); setTab('savvy'); };
   const all = useTeamSchedule('player');
   const data = useMemo(() => withoutPitching(forPlayer(all.data, me.local_id)), [all.data, me.local_id]);
   useTopOn(tab);
@@ -242,7 +242,7 @@ function FieldHome({ me, onSignOut }: { me: RemotePlayer; onSignOut: () => void 
   return (
     <>
       <header className="page-head"><h1>{tab === 'today' ? 'Today' : tab === 'signs' ? 'Signs' : tab === 'savvy' ? 'Baseball Savvy' : 'Schedule'}</h1><button className="btn ghost" onClick={onSignOut}>Sign out</button></header>
-      {tab === 'signs' ? <PlayerSigns start={start} mine={signs} playerId={me.id} getClient={playerClient} onBack={() => setTab('today')} /> : tab === 'savvy' ? <PlayerSavvy mine={savvy} test={savvyTest} playerId={me.id} getClient={playerClient} onBack={() => setTab('today')} /> : tab === 'schedule' ? <><CameBoard getClient={playerClient} /><TeamSchedule data={data} loading={all.loading} today={boiseDay()} /></> : (
+      {tab === 'signs' ? <PlayerSigns start={start} mine={signs} playerId={me.id} getClient={playerClient} onBack={() => setTab('today')} /> : tab === 'savvy' ? <PlayerSavvy mine={savvy} start={savvyStart} playerId={me.id} getClient={playerClient} onBack={() => setTab('today')} /> : tab === 'schedule' ? <><CameBoard getClient={playerClient} /><TeamSchedule data={data} loading={all.loading} today={boiseDay()} /></> : (
         <>
           <FirstGame game={firstGame(data?.events ?? [])} today={boiseDay()} />
           <ImHere sched={data} playerId={me.id} today={boiseDay()} getClient={playerClient} />

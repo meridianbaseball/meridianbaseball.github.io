@@ -143,10 +143,11 @@ function spread(ticks: Array<{ at: number; label: string } | null>): Gauge['tick
 
 export async function gaugesFor(db: LabDB, id: string, today: string): Promise<Gauge[]> {
   const [athletes, sessions, pitches, tests, checkins] = await Promise.all([
-    db.athletes.filter((a) => !a.archived && !a.staff && isPitcher(a)).toArray(), db.sessions.toArray(), db.pitches.toArray(), db.tests.toArray(), db.checkins.where('athleteId').equals(id).toArray(),
+    db.athletes.filter((a) => !a.archived && (!a.staff || a.id === id) && isPitcher(a)).toArray(), db.sessions.toArray(), db.pitches.toArray(), db.tests.toArray(), db.checkins.where('athleteId').equals(id).toArray(),
   ]);
-  const progress = new Map(athletes.map((a) => [a.id, pitcherProgress(a.id, sessions, pitches, [])]));
-  const me = progress.get(id);
+  // A coach sees his own numbers on his own page, and they never move the pitchers' marks.
+  const progress = new Map(athletes.filter((a) => !a.staff).map((a) => [a.id, pitcherProgress(a.id, sessions, pitches, [])]));
+  const me = progress.get(id) ?? pitcherProgress(id, sessions, pitches, []);
   const std = readStandards();
 
   const tops = [...progress.values()].flatMap((p) => (p.velo.recent === null ? [] : [p.velo.recent]));

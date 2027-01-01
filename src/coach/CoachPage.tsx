@@ -25,6 +25,7 @@ import { fieldLabel, isPitcher, playsField } from '../lib/positions';
 import { PARTS, setPlayerPart, tabsFor, type CardTab } from '../lib/parts';
 import { SignsCoach, SignsForPlayer } from '../components/SignsCoach';
 import { AttendanceCoach } from '../components/Attendance';
+import { CoachTests } from '../components/CoachTests';
 import { SavvyCoach, SavvyForPlayer } from '../components/SavvyCoach';
 import { PartPanel, PartTabs } from '../components/PartPanel';
 import { setPlayerWorking } from '../lib/working';
@@ -274,15 +275,15 @@ function FieldTable({ players, onOpen }: { players: RemotePlayer[]; onOpen: (id:
 function PlayerCard({ p, team, today, onChange, first }: { p: RemotePlayer; team: Team; today: string; onChange: () => Promise<void>; first: 'pitch' | 'field' }) {
   const tabs = tabsFor(p);
   const [tab, setTab] = useState<CardTab>(() => (first === 'field' ? tabs.find(([id]) => id !== 'pitch')! : tabs[0])[0]);
-  if (p.staff) return <PlayerDetail p={p} team={team} today={today} onChange={onChange} />;
   const now = tabs.some(([id]) => id === tab) ? tab : tabs[0][0];
   return (
     <>
       <PartTabs tabs={tabs} value={now} onChange={setTab} />
       {now === 'pitch' ? <PlayerDetail p={p} team={team} today={today} onChange={onChange} />
         : <PartPanel key={now} part={now} value={p.parts?.[now]} today={today} onSave={async (w) => { await setPlayerPart(sb(), p.id, now, w); await onChange(); }} />}
-      {now === 'mind' && <SignsForPlayer getClient={staffClient} playerId={p.id} />}
-      {now === 'mind' && <SavvyForPlayer getClient={staffClient} playerId={p.id} />}
+      {now === 'mind' && p.staff && <CoachTests getClient={staffClient} playerId={p.id} />}
+      {now === 'mind' && !p.staff && <SignsForPlayer getClient={staffClient} playerId={p.id} />}
+      {now === 'mind' && !p.staff && <SavvyForPlayer getClient={staffClient} playerId={p.id} />}
       {now !== 'pitch' && !isPitcher(p) && <section className="panel"><h2>Note to him</h2><CoachNoteBox key={p.id + (p.coach_note_at ?? '')} note={p.coach_note ?? ''} at={p.coach_note_at} onSave={async (t) => { await setCoachNote(sb(), p.id, t); await onChange(); }} /></section>}
     </>
   );
@@ -305,19 +306,17 @@ function PlayerDetail({ p, team, today, onChange }: { p: RemotePlayer; team: Tea
     <>
       {photo && <img className="my-photo staff-photo" src={photo} alt={`${p.first_name} ${p.last_name}`} />}
       {flags.length > 0 && <p>{flags.map((f) => <span key={f.text} className={`flag ${f.kind}`}>{f.text}</span>)}</p>}
-      {!p.staff && <WorkingOn key={p.id} value={p.working_on} today={today} onSave={async (w) => { await setPlayerWorking(sb(), p.id, w); await onChange(); }} history />}
-      {!p.staff && (
-        <section className="panel" aria-label="Where he starts">
-          {!place.ask && <><h2>Throwing program</h2><p>{place.road.state === 'stopped' ? place.road.headline : thisWeek(place.road, today)}</p></>}
-          <StartBox track={p.track} r={place.road} recent={place.recent} ask={place.ask} today={today} onSave={(t) => { setSaveError(''); setPlayerTrack(sb(), p.id, t).then(onChange, () => setSaveError('That didn\u2019t save. Check your connection and try again.')); }} />
-          {saveError && <p className="error" role="alert">{saveError}</p>}
-        </section>
-      )}
-      {!p.staff && <MyPitches value={p.arsenal} coach onSave={async (x) => { await setPlayerArsenal(sb(), p.id, x); await onChange(); }} />}
-      {!p.staff && <details className="panel fold"><summary><span className="fold-title">What pairs well</span></summary><div className="fold-body"><Pairings value={p.arsenal} coach onSave={async (x) => { await setPlayerArsenal(sb(), p.id, x); await onChange(); }} /></div></details>}
+      <WorkingOn key={p.id} value={p.working_on} today={today} onSave={async (w) => { await setPlayerWorking(sb(), p.id, w); await onChange(); }} history />
+      <section className="panel" aria-label="Where he starts">
+        {!place.ask && <><h2>Throwing program</h2><p>{place.road.state === 'stopped' ? place.road.headline : thisWeek(place.road, today)}</p></>}
+        <StartBox track={p.track} r={place.road} recent={place.recent} ask={place.ask} today={today} onSave={(t) => { setSaveError(''); setPlayerTrack(sb(), p.id, t).then(onChange, () => setSaveError('That didn\u2019t save. Check your connection and try again.')); }} />
+        {saveError && <p className="error" role="alert">{saveError}</p>}
+      </section>
+      <MyPitches value={p.arsenal} coach onSave={async (x) => { await setPlayerArsenal(sb(), p.id, x); await onChange(); }} />
+      <details className="panel fold"><summary><span className="fold-title">What pairs well</span></summary><div className="fold-body"><Pairings value={p.arsenal} coach onSave={async (x) => { await setPlayerArsenal(sb(), p.id, x); await onChange(); }} /></div></details>
       {!p.working_on && p.focus.length > 0 && <p><strong>Focus:</strong> {p.focus.join('; ')}</p>}
-      {!p.staff && <section className="panel"><h2>Note to him</h2><CoachNoteBox key={p.id + (p.coach_note_at ?? '')} note={p.coach_note ?? ''} at={p.coach_note_at} onSave={async (t) => { await setCoachNote(sb(), p.id, t); await onChange(); }} /></section>}
-      {!p.staff && <section className="panel"><h2>Athletic trainer</h2><OwnPlanEditor key={p.id + p.trainer_program.join('|') + p.trainer_note} lines={p.trainer_program} note={p.trainer_note} onSave={async (l, n) => { await setTrainerProgram(sb(), p.id, l, n); await onChange(); }} /></section>}
+      <section className="panel"><h2>Note to him</h2><CoachNoteBox key={p.id + (p.coach_note_at ?? '')} note={p.coach_note ?? ''} at={p.coach_note_at} onSave={async (t) => { await setCoachNote(sb(), p.id, t); await onChange(); }} /></section>
+      <section className="panel"><h2>Athletic trainer</h2><OwnPlanEditor key={p.id + p.trainer_program.join('|') + p.trainer_note} lines={p.trainer_program} note={p.trainer_note} onSave={async (l, n) => { await setTrainerProgram(sb(), p.id, l, n); await onChange(); }} /></section>
 
       <section className="panel">
         <h2>Arm check-ins</h2>
