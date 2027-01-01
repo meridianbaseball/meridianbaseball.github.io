@@ -5,11 +5,11 @@ import { must } from '../lib/playerApp';
 import { dataUrlToBlob } from '../lib/cloud';
 import { clipInfo } from '../lib/clipInfo';
 import { shrinkPhoto } from '../plan/photo';
-import { MAX_BYTES, MAX_MEDIA, canTest, deleteSign, linksFor, loadPractice, loadSigns, loadTotals, saveSign, score, setShared, teamScore, type Media, type MediaKind, type Practice, type Sign, type SignDraft, type Totals } from '../lib/signs';
+import { MAX_BYTES, MAX_MEDIA, canTest, daysSoFar, deleteSign, isTestDay, knownSigns, linksFor, loadChecks, loadPractice, loadSigns, loadTotals, saveCheck, saveSign, score, setShared, teamScore, undoCheck, type LiveCheck, type Media, type MediaKind, type Practice, type Sign, type SignDraft, type Totals } from '../lib/signs';
 import { Quiz, StudyCard, type Links } from './Signs';
 
 interface Person { id: string; first_name: string; last_name: string }
-type Data = { signs: Sign[]; practice: Practice[]; totals: Totals[]; people: Person[]; links: Links };
+type Data = { signs: Sign[]; practice: Practice[]; totals: Totals[]; checks: LiveCheck[]; people: Person[]; links: Links };
 
 export function SignsCoach({ getClient }: { getClient: () => Promise<SupabaseClient> }) {
   const [d, setD] = useState<Data | null>(null);
@@ -21,8 +21,8 @@ export function SignsCoach({ getClient }: { getClient: () => Promise<SupabaseCli
   const load = useCallback(async () => {
     try {
       const sb = await getClient();
-      const [signs, practice, totals, people] = await Promise.all([loadSigns(sb), loadPractice(sb), loadTotals(sb), sb.from('players').select('id, first_name, last_name, staff').eq('active', true).order('first_name').then(must)]);
-      setD({ signs, practice, totals, people: (people as Array<Person & { staff?: boolean }>).filter((p) => !p.staff), links: await linksFor(sb, signs) });
+      const [signs, practice, totals, checks, people] = await Promise.all([loadSigns(sb), loadPractice(sb), loadTotals(sb), loadChecks(sb), sb.from('players').select('id, first_name, last_name, staff').eq('active', true).order('first_name').then(must)]);
+      setD({ signs, practice, totals, checks, people: (people as Array<Person & { staff?: boolean }>).filter((p) => !p.staff), links: await linksFor(sb, signs) });
       setError('');
     } catch { setError('The signs didn\u2019t load. Check your connection.'); }
   }, [getClient]);
@@ -33,7 +33,7 @@ export function SignsCoach({ getClient }: { getClient: () => Promise<SupabaseCli
   }
   if (!d) return error ? <><p className="error" role="alert">{error}</p><button className="btn" onClick={() => void load()}>Try again</button></> : <p className="hint">Loading&hellip;</p>;
   if (trying) return <Quiz signs={d.signs} all={d.signs} links={d.links} test onAnswer={async () => undefined} onDone={() => setTrying(false)} />;
-  const { signs, practice, totals, people, links } = d;
+  const { signs, practice, totals, checks, people, links } = d;
   const on = signs.length > 0 && signs.every((s) => s.shared);
   return (
     <div>
@@ -47,7 +47,7 @@ export function SignsCoach({ getClient }: { getClient: () => Promise<SupabaseCli
           </div>
         </section>
       )}
-      {on && people.length > 0 && <Results signs={signs} practice={practice} totals={totals} people={people} />}
+      {on && people.length > 0 && <Results signs={signs} practice={practice} totals={totals} checks={checks} people={people} />}
       {error && <p className="error" role="alert">{error}</p>}
       {open === 'new' ? <SignForm links={links} busy={busy} onCancel={() => setOpen(null)} onSave={(x) => run((sb) => saveSign(sb, null, x, on))} />
         : <button className="btn primary big" onClick={() => setOpen('new')}>Add a sign</button>}
@@ -66,45 +66,49 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { timeZone: 'America/Boise', month: 'short', day: 'numeric' });
 const scoreLine = (r: ReturnType<typeof score>, total: number) => (r.tested ? `${r.right} of ${r.tested} right${r.tested < total ? `, ${total - r.tested} not tested` : ''}` : 'Not tested yet');
 
-/** How the team is doing: one score for everybody, then each player's score and how much he practices. */
-function Results({ signs, practice, totals, people }: { signs: Sign[]; practice: Practice[]; totals: Totals[]; people: Person[] }) {
+const KNOWS = 'Knows means right on tests on 3 different days, a week or more from first to last, with no miss since.';
+const liveLine = (c: LiveCheck) => `Live check ${c.passed ? 'passed' : 'not yet'}, ${day(c.at)}`;
+
+/** How the team is doing: one score for everybody, who took today's test, then each player. */
+function Results({ signs, practice, totals, checks, people }: { signs: Sign[]; practice: Practice[]; totals: Totals[]; checks: LiveCheck[]; people: Person[] }) {
   const [week, setWeek] = useState(true);
   const [by, setBy] = useState<'most' | 'least' | 'score'>('most');
+  const now = new Date();
   const rows = people.map((p) => {
     const t = totals.find((x) => x.player_id === p.id);
-    const r = score(signs, practice.filter((x) => x.player_id === p.id));
-    return { p, r, t, times: (week ? t?.practices_week : t?.practices) ?? 0, days: (week ? t?.days_week : t?.days) ?? 0 };
+    const mine = practice.filter((x) => x.player_id === p.id);
+    return { p, r: score(signs, mine), known: knownSigns(signs, mine).length, live: checks.find((x) => x.player_id === p.id), today: !!t?.test_today, days: (week ? t?.test_days_week : t?.test_days) ?? 0 };
   });
   const team = teamScore(signs, practice, people.map((p) => p.id));
   const missed = signs.map((s) => ({ s, n: rows.filter((x) => x.r.missed.some((m) => m.id === s.id)).length })).filter((x) => x.n).sort((a, b) => b.n - a.n).slice(0, 3);
-  // Ties in rounds go to more days, since spread out beats all at once.
-  const more = (a: (typeof rows)[number], b: (typeof rows)[number]) => b.times - a.times || b.days - a.days;
-  const sorted = [...rows].sort(by === 'most' ? more : by === 'least' ? (a, b) => more(b, a) : (a, b) => (b.r.tested ? 1 : 0) - (a.r.tested ? 1 : 0) || b.r.right - a.r.right || a.r.missed.length - b.r.missed.length);
-  const names = (n: number) => { const x = rows.filter((r) => r.times === n).map((r) => r.p.first_name + ' ' + r.p.last_name); return `${x.slice(0, 3).join(', ')}${x.length > 3 ? ` and ${x.length - 3} more` : ''} (${n})`; };
-  const [top, low] = [Math.max(...rows.map((x) => x.times)), Math.min(...rows.map((x) => x.times))];
+  const more = (a: (typeof rows)[number], b: (typeof rows)[number]) => b.days - a.days;
+  const sorted = [...rows].sort(by === 'most' ? more : by === 'least' ? (a, b) => more(b, a) : (a, b) => b.known - a.known || (b.r.tested ? 1 : 0) - (a.r.tested ? 1 : 0) || b.r.right - a.r.right || a.r.missed.length - b.r.missed.length);
   const chip = (on: boolean, label: string, go: () => void) => <button type="button" className={`chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={go}>{label}</button>;
   return (
     <section className="panel" aria-label="Who knows them">
       <h2>How well the team knows them</h2>
       {team.answers > 0 ? <p className="big-line">{Math.round((100 * team.right) / team.answers)}% right</p> : <p>Nobody has taken the test yet.</p>}
       <p className="hint">{team.answers > 0 && `${team.right} of ${team.answers} answers, using each player\u2019s last test answer on each sign. `}{team.tested} of {plural(people.length, 'player')} tested. {team.perfect} got all {signs.length} right.</p>
+      <p>{rows.filter((x) => x.known === signs.length).length} of {plural(people.length, 'player')} know every sign.</p>
       {missed.length > 0 && <p>Missed most: {missed.map((x) => `${x.s.meaning} (${x.n} of ${team.tested})`).join(', ')}</p>}
-      <h2>Who is practicing</h2>
-      <div className="chips" role="group" aria-label="Count practice from">{chip(week, 'Last 7 days', () => setWeek(true))}{chip(!week, 'All time', () => setWeek(false))}</div>
-      {top === 0 ? <p>{week ? 'Nobody has practiced in the last 7 days.' : 'Nobody has practiced yet.'}</p> : top === low ? <p>Everyone has practiced the same amount ({top}).</p> : <><p>Most: {names(top)}</p><p>Least: {names(low)}</p></>}
-      <h2>Each player</h2>
-      <div className="chips" role="group" aria-label="Order">{chip(by === 'most', 'Most practice', () => setBy('most'))}{chip(by === 'least', 'Least practice', () => setBy('least'))}{chip(by === 'score', 'Best score', () => setBy('score'))}</div>
-      <ul className="log-list" aria-label="Each player">{sorted.map(({ p, r, t, times, days }) => (
-        <li key={p.id}><span>{p.first_name} {p.last_name}</span><span className="hint sign-stat">{scoreLine(r, signs.length)}<br />{times ? `Practiced ${plural(times, 'time')} on ${plural(days, 'day')}` : t?.last_practice ? `Last practiced ${day(t.last_practice)}` : 'No practice yet'}</span></li>
+      <h2>Daily test</h2>
+      <p className="big-line">{isTestDay(now) ? `${rows.filter((x) => x.today).length} of ${plural(people.length, 'player')} today` : 'Sunday off'}</p>
+      <div className="chips" role="group" aria-label="Count from">{chip(week, 'This week', () => setWeek(true))}{chip(!week, 'All time', () => setWeek(false))}</div>
+      <div className="chips" role="group" aria-label="Order">{chip(by === 'most', 'Most days', () => setBy('most'))}{chip(by === 'least', 'Fewest days', () => setBy('least'))}{chip(by === 'score', 'Knows most', () => setBy('score'))}</div>
+      <ul className="log-list" aria-label="Each player">{sorted.map(({ p, r, today, days, known, live }) => (
+        <li key={p.id}><span>{p.first_name} {p.last_name}</span><span className="hint sign-stat"><strong>{week ? `${days} of ${daysSoFar(now, today)} days` : plural(days, 'day')}{today && ', done today'}</strong><br />Knows {known} of {signs.length}<br />Last test: {scoreLine(r, signs.length).toLowerCase()}{live && <><br />{liveLine(live)}</>}</span></li>
       ))}</ul>
-      <p className="hint">One time is a practice round finished to the end. Tests are not counted as practice.</p>
+      <p className="hint">Monday to Saturday, a new week every Monday. Today only counts once it is done.</p>
+      <p className="hint">{KNOWS}</p>
     </section>
   );
 }
 
 /** The Mental part of one player's card: his score, what he misses, and his practice. Nothing until players can see the signs. */
 export function SignsForPlayer({ getClient, localId, playerId }: { getClient: () => Promise<SupabaseClient>; localId?: string; playerId?: string }) {
-  const [d, setD] = useState<{ signs: Sign[]; r: ReturnType<typeof score>; t: Totals | undefined } | null>(null);
+  const [d, setD] = useState<{ id: string; signs: Sign[]; r: ReturnType<typeof score>; known: number; t: Totals | undefined; live: LiveCheck | undefined } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;
@@ -113,21 +117,37 @@ export function SignsForPlayer({ getClient, localId, playerId }: { getClient: ()
       const sb = await getClient();
       const id = playerId ?? (must(await sb.from('players').select('id').eq('local_id', localId!).eq('active', true).maybeSingle()) as { id: string } | null)?.id;
       if (!id) return;
-      const [signs, rows, t] = await Promise.all([loadSigns(sb), loadPractice(sb, id), loadTotals(sb, id)]);
+      const [signs, rows, t, checks] = await Promise.all([loadSigns(sb), loadPractice(sb, id), loadTotals(sb, id), loadChecks(sb, id)]);
       const seen = signs.filter((s) => s.shared);
-      if (live) setD({ signs: seen, r: score(seen, rows), t: t[0] });
+      if (live) setD({ id, signs: seen, r: score(seen, rows), known: knownSigns(seen, rows).length, t: t[0], live: checks[0] });
     })().catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
   }, [getClient, localId, playerId]);
   if (failed) return <p className="hint">His signs scores didn&rsquo;t load. Check your connection.</p>;
   if (!d?.signs.length) return null;
-  const { signs, r, t } = d;
+  const { id, signs, r, t, known, live } = d;
+  async function mark(f: (sb: SupabaseClient) => Promise<void>) {
+    setBusy(true); setError('');
+    try {
+      const sb = await getClient();
+      await f(sb);
+      const checks = await loadChecks(sb, id);
+      setD((x) => (x?.id === id ? { ...x, live: checks[0] } : x));
+    } catch { setError('That didn\u2019t save. Try again.'); } finally { setBusy(false); }
+  }
   return (
     <section className="panel" aria-label="Signs">
       <h2>Signs</h2>
-      <p className="big-line">{scoreLine(r, signs.length)}</p>
+      <p className="big-line">Knows {known} of {signs.length}</p>
+      <p>Last test: {scoreLine(r, signs.length).toLowerCase()}</p>
       {r.missed.length > 0 && <p>Missed: {r.missed.map((s) => s.meaning).join(', ')}</p>}
-      <p className="hint">{t?.practices ? `Practiced ${plural(t.practices, 'time')} on ${plural(t.days, 'day')}, ${t.practices_week} in the last 7 days.${t.last_practice ? ` Last on ${day(t.last_practice)}.` : ''}` : 'No practice yet.'}{t?.tests ? ` Took the test ${plural(t.tests, 'time')}.` : ''}</p>
+      <p className="hint">{t?.practices ? `Practiced ${plural(t.practices, 'time')} on ${plural(t.days, 'day')}, ${t.practices_week} in the last 7 days.${t.last_practice ? ` Last on ${day(t.last_practice)}.` : ''}` : 'No practice yet.'}{t?.tests ? ` Took the test on ${plural(t.test_days, 'day')}, ${t.test_days_week} this week.` : ''}</p>
+      <p className="hint">{KNOWS}</p>
+      <h2>Live check</h2>
+      <p className="hint">Give him a full sequence with decoys at game speed. He tells you the play.</p>
+      {live && <p>{liveLine(live)} <button className="btn small ghost" disabled={busy} onClick={() => void mark((sb) => undoCheck(sb, live.id))}>Undo</button></p>}
+      <div className="row"><button className="btn" disabled={busy} onClick={() => void mark((sb) => saveCheck(sb, id, true))}>Passed</button><button className="btn" disabled={busy} onClick={() => void mark((sb) => saveCheck(sb, id, false))}>Not yet</button></div>
+      {error && <p className="error" role="alert">{error}</p>}
     </section>
   );
 }

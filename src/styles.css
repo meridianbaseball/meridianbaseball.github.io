@@ -942,6 +942,8 @@ label.check input { width: 22px; min-height: 22px; margin: 0; }
 .aid-tips li { margin-bottom: 8px; }
 .tabs:has(a:nth-child(6)) a:not(:has(svg)) { font-size: 13px; }
 .sign-stat { text-align: right; }
+.roll { margin: 0; flex-wrap: nowrap; gap: 6px; } .roll .chip { padding: 7px 10px; }
+.attendance select { width: 100%; }
 
 /* Baseball Savvy: answers are sentences, so they read from the left */
 .savvy-choices .btn { display: flex; justify-content: flex-start; gap: 12px; align-items: flex-start; text-align: left; font-weight: 400; }

@@ -4,8 +4,9 @@ import { db } from '../db';
 import { boiseDate } from '../lib/bullpen';
 import { ensureCoach, playerAppOn } from '../lib/playerApp';
 import { useScheduleStore, type ScheduleStore } from '../lib/scheduleStore';
-import type { SchedLevel } from '../lib/schedule';
+import { onTeam, type SchedLevel } from '../lib/schedule';
 import { SchedulePlanner } from '../components/SchedulePlanner';
+import { AttendanceCoach } from '../components/Attendance';
 import { shortName } from '../lib/sync';
 import { syncPitchers, type RosterName } from '../lib/groups';
 import { navigate } from '../components/common';
@@ -42,6 +43,7 @@ function Planner({ team }: { team?: SchedLevel }) {
   useBringOver(store);
   return (
     <>
+      <AttendanceCoach events={team ? store.events.filter((e) => onTeam(e, team)) : store.events} ids={store.settings.ids} today={boiseDate()} getClient={ensureCoach} />
       <SchedulePlanner store={store} today={boiseDate()} getClient={ensureCoach} team={team} />
       {!team && <button className="btn big" onClick={() => navigate('/coaches')}>Add or manage coaches</button>}
     </>
