@@ -370,6 +370,13 @@ export const isGroup = (e: Pick<SchedEvent, 'kind' | 'who' | 'players'>) => e.ki
 export const kindFor = (who: Who, players: number, date: string): SchedKind => (date >= FIRST_PRACTICE ? 'practice' : who === 'picked' && players <= 2 ? 'lesson' : 'open');
 
 const TEAMS: SchedLevel[] = ['Varsity', 'JV', 'Freshman'];
+/** What one team has on its schedule: its own games and practices, and anything every team does together. Pitching groups belong to the players in them, not to a team. */
+export const onTeam = (e: SchedEvent, team: SchedLevel) => team === 'All' || e.level === team || (e.level === 'All' && !isGroup(e));
+/** The name a coach sees: "JV vs Eagle", "JV practice". Something for every team keeps its own name. */
+export function eventLabel(e: Pick<SchedEvent, 'kind' | 'title' | 'level'>): string {
+  if (e.level === 'All') return e.kind === 'game' ? `All ${e.title}` : e.title;
+  return `${e.level} ${e.title === 'Team practice' ? 'practice' : e.title === 'Pitchers practice' ? 'pitchers practice' : e.title}`;
+}
 /** What one pitcher would go to if he played on this team. Nobody's team is on file, so rules look at each. */
 const goesTo = (events: SchedEvent[], name: string | null, team: SchedLevel) => events.filter((e) => (e.level === 'All' || e.level === team) && (whoOf(e) !== 'picked' || (name !== null && (e.players ?? []).includes(name))));
 /** Everyone worth checking: the pitchers, anyone picked, and a player nobody picked. */

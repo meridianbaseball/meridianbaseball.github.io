@@ -12,7 +12,8 @@ const dayName = (d: string) => fmt(d, { weekday: 'short', month: 'short', day: '
 const LEVELS: SchedLevel[] = ['Varsity', 'JV', 'Freshman'];
 const lengthOf = (e: Pick<SchedEvent, 'start' | 'end'>) => { const a = minutesOf(e.start), b = minutesOf(e.end); return a !== null && b !== null && b > a ? b - a : 0; };
 
-interface FormProps { store: ScheduleStore; today: string; startDate: string; onAdd: (rows: SchedEvent[]) => void; onCancel: () => void }
+/** team: on that team's own page, so the form doesn't ask which team. level: the team picked on the Schedule page, to start from. */
+interface FormProps { store: ScheduleStore; today: string; startDate: string; team?: SchedLevel; level?: SchedLevel; onAdd: (rows: SchedEvent[]) => void; onCancel: () => void }
 
 function Choose<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: Array<[T, string]>; onChange: (v: T) => void }) {
   return (
@@ -85,12 +86,12 @@ const datesOf = (rep: Rep, date: string, events: SchedEvent[], level: SchedLevel
 
 const blank = (date: string, place: string): SchedEvent => ({ id: newId(), date, start: '', end: '', kind: 'practice', title: '', place, level: 'All', plan: '', coachNote: '', groupMin: 0, blocks: [], who: 'team', players: [], built: false, updatedAt: '' });
 
-export function PracticeForm({ store, startDate, onAdd, onCancel }: FormProps) {
-  const [e] = useState(() => blank(startDate, store.settings.place));
-  return <section className="panel"><h2>Add a practice</h2><PracticeFields e={e} store={store} adding onSave={(rows) => onAdd(rows)} onCancel={onCancel} /></section>;
+export function PracticeForm({ store, startDate, team, level = 'All', onAdd, onCancel }: FormProps) {
+  const [e] = useState(() => ({ ...blank(startDate, store.settings.place), level: team ?? level }));
+  return <section className="panel"><h2>Add a practice</h2><PracticeFields e={e} store={store} team={team} adding onSave={(rows) => onAdd(rows)} onCancel={onCancel} /></section>;
 }
 
-function PracticeFields({ e, store, adding, onSave, onCancel, onDelete }: { e: SchedEvent; store: ScheduleStore; adding?: boolean; onSave: (rows: SchedEvent[]) => void; onCancel: () => void; onDelete?: (ids: string[]) => void }) {
+function PracticeFields({ e, store, team, adding, onSave, onCancel, onDelete }: { e: SchedEvent; store: ScheduleStore; team?: SchedLevel; adding?: boolean; onSave: (rows: SchedEvent[]) => void; onCancel: () => void; onDelete?: (ids: string[]) => void }) {
   const { events, settings, coaches } = store;
   const auto = autoTitle(whoOf(e), e.kind);
   const [f, setF] = useState<SchedEvent>({ ...e, who: whoOf(e), players: e.players ?? [], blocks: e.blocks ?? [], title: e.title === auto ? '' : e.title });
@@ -120,7 +121,8 @@ function PracticeFields({ e, store, adding, onSave, onCancel, onDelete }: { e: S
   const badTime = !!f.start && !!end && end <= f.start;
   return (
     <form className="stack event-form" onSubmit={(ev) => { ev.preventDefault(); const at = new Date().toISOString(); onSave(rows.map((x) => ({ ...x, updatedAt: at }))); }}>
-      <Choose label="Who" value={who} options={[['team', 'Whole team'], ['pitchers', 'All pitchers'], ['picked', 'Pick players']]} onChange={(v) => set({ who: v })} />
+      <Choose label="Who" value={who} options={([['team', 'Whole team'], ['pitchers', 'All pitchers'], ['picked', 'Pick players']] as Array<[Who, string]>).filter(([v]) => !team || v !== 'picked')} onChange={(v) => set({ who: v })} />
+      {who !== 'picked' && !team && <Choose label="Team" value={f.level} options={[['All', 'All teams'], ...LEVELS.map((l) => [l, l] as [SchedLevel, string])]} onChange={(level) => set({ level })} />}
       {who === 'picked' && <PlayerPick names={names} picked={players} onChange={(p) => set({ players: p })} elsewhere={elsewhere} />}
       <label>Date<input type="date" value={f.date} onChange={(x) => set({ date: x.target.value })} required /></label>
       <div className="two">
@@ -136,7 +138,6 @@ function PracticeFields({ e, store, adding, onSave, onCancel, onDelete }: { e: S
         <summary>More</summary>
         <div className="stack">
           <label>Name, if you want your own<input value={f.title} onChange={(x) => set({ title: x.target.value })} maxLength={80} /></label>
-          {who !== 'picked' && <label>Team<select value={f.level} onChange={(x) => set({ level: x.target.value as SchedLevel })}>{['All', ...LEVELS].map((k) => <option key={k}>{k}</option>)}</select></label>}
           <fieldset className="block-edit">
             <legend>Minute by minute{total ? `, ${total} minutes` : ''}</legend>
             {blocks.map((b, i) => (
@@ -227,10 +228,11 @@ export function GroupsForm({ store, startDate, onAdd, onCancel }: FormProps) {
   );
 }
 
-export function AddGames({ store, onAdd, onCancel }: FormProps) {
-  const posted = postedMissing(store.events);
+export function AddGames({ store, team, level: from = 'All', onAdd, onCancel }: FormProps) {
+  const first = team ?? (from === 'All' ? 'Varsity' : from);
+  const posted = postedMissing(store.events).filter((g) => !team || g.level === team);
   const [how, setHow] = useState<'one' | 'paste'>('one');
-  const [level, setLevel] = useState<SchedLevel>('Varsity');
+  const [level, setLevel] = useState<SchedLevel>(first);
   const [text, setText] = useState('');
   const read = parseGames(text, level);
   const fresh = newGames(read.games, store.events);
@@ -244,9 +246,9 @@ export function AddGames({ store, onAdd, onCancel }: FormProps) {
         </>
       )}
       <Choose label="Add your own" value={how} options={[['one', 'One game'], ['paste', 'Paste a list']]} onChange={setHow} />
-      {how === 'one' ? <GameFields store={store} onSave={(g) => onAdd([g])} onCancel={onCancel} /> : (
+      {how === 'one' ? <GameFields store={store} team={team} first={first} onSave={(g) => onAdd([g])} onCancel={onCancel} /> : (
         <form className="stack" onSubmit={(ev) => { ev.preventDefault(); onAdd(fresh); }}>
-          <Choose label="Team" value={level} options={LEVELS.map((l) => [l, l])} onChange={setLevel} />
+          {!team && <Choose label="Team" value={level} options={LEVELS.map((l) => [l, l])} onChange={setLevel} />}
           <label>One game on each line: date, time, vs or @, other team<textarea rows={6} value={text} onChange={(x) => setText(x.target.value)} /></label>
           {fresh.length > 0 && <ol className="group-list">{fresh.map((g) => <li key={g.id}><span className="hint">{dayName(g.date)}, {timeLine(g)}</span><strong>{g.title}</strong></li>)}</ol>}
           {read.games.length > fresh.length && <p className="hint">{read.games.length - fresh.length} already on the schedule.</p>}
@@ -258,9 +260,9 @@ export function AddGames({ store, onAdd, onCancel }: FormProps) {
   );
 }
 
-function GameFields({ e, store, onSave, onCancel, onDelete }: { e?: SchedEvent; store: ScheduleStore; onSave: (g: SchedEvent) => void; onCancel: () => void; onDelete?: (ids: string[]) => void }) {
+function GameFields({ e, store, team, first = 'Varsity', onSave, onCancel, onDelete }: { e?: SchedEvent; store: ScheduleStore; team?: SchedLevel; first?: SchedLevel; onSave: (g: SchedEvent) => void; onCancel: () => void; onDelete?: (ids: string[]) => void }) {
   const [f, setF] = useState(() => ({
-    level: (e && e.level !== 'All' ? e.level : 'Varsity') as SchedLevel, opp: e ? e.title.replace(/^(vs|at) /, '') : '', home: e ? !e.title.startsWith('at ') : true, date: e?.date ?? '', start: e?.start ?? '',
+    level: (e && e.level !== 'All' ? e.level : first) as SchedLevel, opp: e ? e.title.replace(/^(vs|at) /, '') : '', home: e ? !e.title.startsWith('at ') : true, date: e?.date ?? '', start: e?.start ?? '',
     place: e && e.place !== 'Home' && e.place !== 'Away' ? e.place : '', note: e?.coachNote ?? '',
   }));
   const set = (p: Partial<typeof f>) => setF({ ...f, ...p });
@@ -268,7 +270,7 @@ function GameFields({ e, store, onSave, onCancel, onDelete }: { e?: SchedEvent; 
   const g = { ...gameEvent(f), id };
   return (
     <form className="stack event-form" onSubmit={(ev) => { ev.preventDefault(); onSave(g); }}>
-      <Choose label="Team" value={f.level} options={LEVELS.map((l) => [l, l])} onChange={(level) => set({ level })} />
+      {!team && <Choose label="Team" value={f.level} options={LEVELS.map((l) => [l, l])} onChange={(level) => set({ level })} />}
       <Choose label="Where" value={f.home ? 'home' : 'away'} options={[['home', 'Home'], ['away', 'Away']]} onChange={(v) => set({ home: v === 'home' })} />
       <label>Other team<input value={f.opp} onChange={(x) => set({ opp: x.target.value })} required maxLength={60} /></label>
       <div className="two">
