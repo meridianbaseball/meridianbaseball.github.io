@@ -3,15 +3,16 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { db } from '../db';
 import { clipDb, deleteClip, type AngleId, type Clip } from './clips';
+import type { Mark } from './marks';
 import { must } from './playerApp';
 import { SYNC_PUBLIC_KEY, SYNC_URL } from './sync';
 
-export interface RemoteClip { id: string; player_id: string; session: string; day: string; seq: number; angle: AngleId; pitch_type: string; mph: number | null; fps: number; seconds: number; ready: boolean }
+export interface RemoteClip { id: string; player_id: string; session: string; day: string; seq: number; angle: AngleId; pitch_type: string; mph: number | null; fps: number; seconds: number; ready: boolean; marks?: Mark[] }
 
 /** One clip however it is stored. */
 export interface Shot { id: string; session: string; day: string; seq: number; angle: AngleId; type: string; mph: number | null; fps: number; seconds: number; local?: Clip; remote?: RemoteClip }
 
-const COLUMNS = 'id, player_id, session, day, seq, angle, pitch_type, mph, fps, seconds, ready';
+const COLUMNS = 'id, player_id, session, day, seq, angle, pitch_type, mph, fps, seconds, ready, marks';
 export const CLIPS_CHANGED = 'clips-changed';
 
 async function call(sb: SupabaseClient, body: Record<string, unknown>): Promise<Record<string, unknown>> {

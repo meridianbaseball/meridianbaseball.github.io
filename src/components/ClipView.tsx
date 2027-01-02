@@ -2,9 +2,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { firstAndLatest, type Shot } from '../lib/clipCloud';
 import { angles, type AngleId } from '../lib/clips';
+import { MOST_SHAPES, starter, type Mark, type Shape } from '../lib/marks';
+import { Drawing } from './Marks';
 import type { Hand } from '../types';
 
 type GetUrl = (c: Shot) => Promise<string>;
+/** A coach's side only: adds or deletes a mark and hands back what the clip has now. */
+export interface Marking { add: (c: Shot, m: Mark) => Promise<Mark[]>; remove: (c: Shot, id: string) => Promise<Mark[]> }
 const RATES = [[0.125, '1/8 speed'], [0.25, '1/4 speed'], [1, 'Full speed']] as const;
 const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const speed = (c: Shot) => [c.type, c.mph ? `${c.mph} mph` : 'no speed'].filter(Boolean).join(' \u00b7 ');
@@ -28,37 +32,87 @@ function useUrl(clip: Shot, getUrl: GetUrl): { url: string; error: string } {
 /** Moves whole frames and lands in the middle of one, so rounding never shows its neighbor. */
 export const stepTo = (now: number, fps: number, n: number, end: number): number => Math.min(Math.max(0, (Math.floor(now * fps + 0.01) + n + 0.5) / fps), end);
 
-function Video({ clip, getUrl, rate, hold, controls }: { clip: Shot; getUrl: GetUrl; rate: number; hold: (v: HTMLVideoElement | null) => void; controls?: boolean }) {
+function Video({ clip, getUrl, rate, hold, controls, onSize, onPlay }: { clip: Shot; getUrl: GetUrl; rate: number; hold: (v: HTMLVideoElement | null) => void; controls?: boolean; onSize?: (w: number, h: number) => void; onPlay?: () => void }) {
   const { url, error } = useUrl(clip, getUrl);
   const [bad, setBad] = useState(false);
   const ref = useRef<HTMLVideoElement | null>(null);
   useEffect(() => { if (ref.current) ref.current.playbackRate = rate; }, [rate, url]);
   if (error || bad) return <p className="error">{error || 'This clip can\u2019t be played here.'}</p>;
   if (!url) return <p className="hint">Loading&hellip;</p>;
-  return <video ref={(v) => { ref.current = v; hold(v); }} src={url} controls={controls} playsInline muted preload="auto" onLoadedMetadata={(e) => { e.currentTarget.playbackRate = rate; }} onError={() => setBad(true)} />;
+  return <video ref={(v) => { ref.current = v; hold(v); }} src={url} controls={controls} playsInline muted preload="auto" onPlay={onPlay} onLoadedMetadata={(e) => { e.currentTarget.playbackRate = rate; onSize?.(e.currentTarget.videoWidth, e.currentTarget.videoHeight); }} onError={() => setBad(true)} />;
 }
 
 const Rates = ({ rate, onRate }: { rate: number; onRate: (r: number) => void }) => (
   <div className="chips">{RATES.map(([r, l]) => <button key={r} type="button" className={`chip ${rate === r ? 'on' : ''}`} aria-pressed={rate === r} onClick={() => onRate(r)}>{l}</button>)}</div>
 );
 
-/** Slow playback and one frame at a time. */
-export function SlowPlayer({ clip, getUrl, onDelete }: { clip: Shot; getUrl: GetUrl; onDelete?: () => Promise<void> }) {
+/** Slow playback and one frame at a time, with what a coach marked. */
+export function SlowPlayer({ clip, getUrl, onDelete, marking }: { clip: Shot; getUrl: GetUrl; onDelete?: () => Promise<void>; marking?: Marking }) {
   const ref = useRef<HTMLVideoElement | null>(null);
   const [rate, setRate] = useState(0.125);
   const [sure, setSure] = useState(false);
   const [error, setError] = useState('');
-  const step = (n: number) => { const v = ref.current; if (v) { v.pause(); v.currentTime = stepTo(v.currentTime, clip.fps, n, v.duration || clip.seconds); } };
+  const [busy, setBusy] = useState(false);
+  const [marks, setMarks] = useState<Mark[]>(clip.remote?.marks ?? []);
+  const [shown, setShown] = useState<string | null>(null);
+  const [draft, setDraft] = useState<{ t: number; shapes: Shape[]; say: string } | null>(null);
+  const [size, setSize] = useState<[number, number] | null>(null);
+  const step = (n: number) => { const v = ref.current; if (v) { v.pause(); setShown(null); v.currentTime = stepTo(v.currentTime, clip.fps, n, v.duration || clip.seconds); } };
+  const show = (m: Mark) => { const v = ref.current; if (!v) return; v.pause(); if (m.id === shown) { setShown(null); return; } v.currentTime = m.t; setShown(m.id); };
+  const open = marks.find((m) => m.id === shown);
+  const shapes = draft?.shapes ?? open?.shapes;
+  const run = async (f: () => Promise<Mark[]>) => {
+    setBusy(true);
+    setError('');
+    try { setMarks(await f()); return true; } catch (e) { setError((e as Error).message || 'That didn\u2019t save. Try again.'); return false; } finally { setBusy(false); }
+  };
+  const add = (kind: Shape['kind']) => { if (draft && size) setDraft({ ...draft, shapes: [...draft.shapes, starter(kind, ...size)] }); };
   return (
     <div className="film-play">
-      <Video clip={clip} getUrl={getUrl} rate={rate} hold={(v) => { ref.current = v; }} controls />
-      <Rates rate={rate} onRate={setRate} />
-      <div className="row">
-        <button className="btn" onClick={() => step(-1)}>Back 1 frame</button>
-        <button className="btn" onClick={() => step(1)}>Next frame</button>
+      <div className="film-frame">
+        <Video clip={clip} getUrl={getUrl} rate={rate} hold={(v) => { ref.current = v; }} controls={!draft && !open} onSize={(w, h) => setSize([w, h])} onPlay={() => setShown(null)} />
+        {shapes && size && <Drawing shapes={shapes} w={size[0]} h={size[1]} onChange={draft ? (s) => setDraft({ ...draft, shapes: s }) : undefined} />}
       </div>
+      {draft ? (
+        <div className="film-mark">
+          <div className="row">
+            <button className="btn" disabled={draft.shapes.length >= MOST_SHAPES} onClick={() => add('line')}>Line</button>
+            <button className="btn" disabled={draft.shapes.length >= MOST_SHAPES} onClick={() => add('angle')}>Angle</button>
+            <button className="btn" disabled={!draft.shapes.length} onClick={() => setDraft({ ...draft, shapes: draft.shapes.slice(0, -1) })}>Undo</button>
+          </div>
+          <p className="hint">Drag the dots into place. Angles are estimated from the video, so stand in the same spot each time.</p>
+          <label>What to tell him<textarea rows={2} maxLength={300} value={draft.say} onChange={(e) => setDraft({ ...draft, say: e.target.value })} /></label>
+          <div className="row">
+            <button className="btn primary" disabled={busy || (!draft.shapes.length && !draft.say.trim())} onClick={async () => {
+              const m: Mark = { id: crypto.randomUUID(), t: draft.t, shapes: draft.shapes, say: draft.say.trim(), at: new Date().toISOString() };
+              if (await run(() => marking!.add(clip, m))) { setDraft(null); setShown(m.id); }
+            }}>{busy ? 'Saving\u2026' : 'Save, he\u2019ll see it'}</button>
+            <button className="btn" onClick={() => setDraft(null)}>Cancel</button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <Rates rate={rate} onRate={setRate} />
+          <div className="row">
+            <button className="btn" onClick={() => step(-1)}>Back 1 frame</button>
+            <button className="btn" onClick={() => step(1)}>Next frame</button>
+          </div>
+          {marking && clip.remote && <button className="btn primary big" disabled={!size} onClick={() => { const v = ref.current; if (!v) return; v.pause(); setShown(null); setDraft({ t: v.currentTime, shapes: [], say: '' }); }}>Mark this frame</button>}
+          {marking && !clip.remote && <p className="hint">You can draw on it once it has uploaded.</p>}
+        </>
+      )}
       {error && <p className="error" role="alert">{error}</p>}
-      {onDelete && (sure
+      {!draft && marks.length > 0 && (
+        <ol className="film-marks" aria-label={marking ? 'Marks' : 'From your coach'}>
+          {marks.map((m, i) => (
+            <li key={m.id}>
+              <button className={`btn mark ${m.id === shown ? 'on' : ''}`} aria-pressed={m.id === shown} onClick={() => show(m)}><strong>{i + 1}</strong> {m.say || 'Show the lines'}</button>
+              {marking && m.id === shown && <button className="linklike" disabled={busy} onClick={() => void run(() => marking.remove(clip, m.id))}>Delete this mark</button>}
+            </li>
+          ))}
+        </ol>
+      )}
+      {onDelete && !draft && (sure
         ? <div className="row"><span>Delete this clip for everyone?</span><button className="btn small danger" onClick={() => { onDelete().catch((e) => { setError((e as Error).message || 'That didn\u2019t delete. Try again.'); setSure(false); }); }}>Delete</button><button className="btn small" onClick={() => setSure(false)}>Keep</button></div>
         : <button className="linklike" onClick={() => setSure(true)}>Delete clip</button>)}
     </div>
@@ -136,7 +190,7 @@ function Compare({ list, throws, getUrl }: { list: readonly Shot[]; throws: Hand
 }
 
 /** Every clip, newest bullpen first, with his first and latest side by side on top. */
-export function ClipList({ list, throws, getUrl, note, onDelete }: { list: readonly Shot[]; throws: Hand; getUrl: GetUrl; note?: (c: Shot) => string; onDelete?: (c: Shot) => Promise<void> }) {
+export function ClipList({ list, throws, getUrl, note, onDelete, marking }: { marking?: Marking; list: readonly Shot[]; throws: Hand; getUrl: GetUrl; note?: (c: Shot) => string; onDelete?: (c: Shot) => Promise<void> }) {
   const [open, setOpen] = useState<string | null>(null);
   const names = angles(throws);
   const two = names.some((a) => firstAndLatest(list, a.id));
@@ -153,10 +207,10 @@ export function ClipList({ list, throws, getUrl, note, onDelete }: { list: reado
             {clips.map((c) => (
               <li key={c.id}>
                 <div className="row">
-                  <span className="grow"><strong>{names.find((n) => n.id === c.angle)?.name}</strong><br /><span className="hint">{speed(c)}{note?.(c)}</span></span>
+                  <span className="grow"><strong>{names.find((n) => n.id === c.angle)?.name}</strong><br /><span className="hint">{speed(c)}{note?.(c)}{c.remote?.marks?.length ? ` \u00b7 ${marking ? 'marked' : 'your coach marked this'}` : ''}</span></span>
                   <button className="btn small" onClick={() => setOpen(open === c.id ? null : c.id)}>{open === c.id ? 'Close' : 'Watch'}</button>
                 </div>
-                {open === c.id && <SlowPlayer clip={c} getUrl={getUrl} onDelete={onDelete && (async () => { await onDelete(c); setOpen(null); })} />}
+                {open === c.id && <SlowPlayer clip={c} getUrl={getUrl} marking={marking} onDelete={onDelete && (async () => { await onDelete(c); setOpen(null); })} />}
               </li>
             ))}
           </ul>
