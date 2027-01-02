@@ -5,7 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { db } from '../src/db';
 import { clearAll } from '../src/lib/backup';
 import type { Athlete } from '../src/types';
-import { autoHere, checkInOpen, expected, mySessions, sessionNow, sessions, tally, type Mark, type Mate } from '../src/lib/attendance';
+import { autoHere, checkInOpen, expected, mySessions, seenFrom, sessionNow, sessions, tally, type Mark, type Mate } from '../src/lib/attendance';
 import { AttendanceCoach, CameBoard, ImHere } from '../src/components/Attendance';
 import type { SchedEvent } from '../src/lib/schedule';
 
@@ -81,6 +81,11 @@ describe('attendance', () => {
     ]);
     expect(got.map((m) => [m.who, m.event_id, m.status])).toEqual([['L1', 'two', 'here'], ['L1', 'sat', 'here']]);
   });
+  it('counts what a coach entered that day, not what a player sent from his own phone', () => {
+    const at = '2027-01-07T00:20:00Z'; // 5:20 PM in Boise, Jan 6
+    const seen = seenFrom([], new Set(), [{ athleteId: 'L3', date: '2027-01-06' }], [{ athleteId: 'L1', date: '2027-01-06', at }, { athleteId: 'L2', date: '2027-01-06', at, remoteId: 'r' }, { athleteId: 'L1', date: '2027-01-05', at }]);
+    expect(seen.map((s) => [s.who, s.day, s.time])).toEqual([['L1', '2027-01-06', '17:20'], ['L1', '2027-01-05', ''], ['L3', '2027-01-06', '']]);
+  });
   it('takes roll for everyone on the roster, login or not', async () => {
     const s = server([2]);
     await roster(mate(1), mate(2), mate(3, ['SS']), mate(4));
@@ -91,7 +96,7 @@ describe('attendance', () => {
     render(<AttendanceCoach events={[ev('Team', '2027-03-01', 'practice', { who: 'team' })]} today="2027-03-01" getClient={s.get} />);
     const roll = await screen.findByRole('list', { name: 'Roll' });
     expect(within(roll).getByText('checked himself in')).toBeTruthy();
-    expect(within(roll).getByText('charted that day')).toBeTruthy();
+    expect(within(roll).getByText('in the app that day')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'First1 Last1 excused' }));
     await user.click(await screen.findByRole('button', { name: 'Other 1 out' }));
     await waitFor(() => expect(s.t.attendance_no_login).toHaveLength(3));

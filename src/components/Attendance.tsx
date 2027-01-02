@@ -1,4 +1,4 @@
-// Attendance: he taps "I'm here", a charted bullpen counts on its own, a coach taps the rest, and once official practice starts everyone sees the list.
+// Attendance: he taps "I'm here", anything a coach entered for him that day counts on its own, a coach taps the rest, and once official practice starts everyone sees the list.
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -16,10 +16,10 @@ const label = (e: SchedEvent) => `${eventLabel(e)}${e.start ? ` ${timeLine({ ...
 /** Everyone on the roster, and the days a coach charted or tested each of them. */
 function useRoster(): { people: Mate[]; seen: Seen[] } | undefined {
   return useLiveQuery(async () => {
-    const [all, cards, pitches, tests, arm] = await Promise.all([db.athletes.toArray(), db.sessions.toArray(), db.pitches.toArray(), db.tests.toArray(), db.armTests.toArray()]);
+    const [all, cards, pitches, tests, arm, checks, throws] = await Promise.all([db.athletes.toArray(), db.sessions.toArray(), db.pitches.toArray(), db.tests.toArray(), db.armTests.toArray(), db.checkins.toArray(), db.otherThrows.toArray()]);
     return {
       people: all.filter((a) => !a.archived && !a.staff).sort((a, b) => displayName(a).localeCompare(displayName(b))),
-      seen: seenFrom(cards, new Set(pitches.map((p) => p.sessionId)), [...tests, ...arm]),
+      seen: seenFrom(cards, new Set(pitches.map((p) => p.sessionId)), [...tests, ...arm], [...checks, ...throws]),
     };
   }, []);
 }
@@ -77,7 +77,7 @@ export function AttendanceCoach({ events, ids = {}, today, getClient, time = boi
     const line = (p: Mate) => {
       const m = markOf(p);
       const name = displayName(p);
-      const how = m?.status !== 'here' ? '' : !m.by_coach ? 'checked himself in' : seenAt(e, p.id, seen, list) ? 'charted that day' : '';
+      const how = m?.status !== 'here' ? '' : !m.by_coach ? 'checked himself in' : seenAt(e, p.id, seen, list) ? 'in the app that day' : '';
       return <li key={p.id}><span>{name}{how && <span className="hint how">{how}</span>}</span><span className="chips roll">{chip(m?.status === 'here', 'Here', () => set(p, 'here'), `${name} here`)}{counts && <>{chip(m?.status === 'excused', 'Excused', () => set(p, 'excused'), `${name} excused`)}{chip(m?.status === 'out', 'Out', () => set(p, 'out'), `${name} out`)}</>}</span></li>;
     };
     const here = [...who, ...extra].filter((p) => markOf(p)?.status === 'here').length;
@@ -99,7 +99,8 @@ export function AttendanceCoach({ events, ids = {}, today, getClient, time = boi
   return (
     <div className="attendance">
       {error && <p className="error" role="alert">{error}</p>}
-      <section className="panel" aria-label="Take roll">
+      <section className="panel" aria-label="Roll call">
+        <h2>Roll call</h2>
         {e && <label>Session<select value={e.id} onChange={(x) => setPick(x.target.value)}>{list.slice(0, 60).map((x) => <option key={x.id} value={x.id}>{x.date === today ? 'Today' : dayName(x.date)}, {label(x)}</option>)}</select></label>}
         {roll()}
       </section>
@@ -118,7 +119,7 @@ export function TodayRoll() {
   const today = boiseDate();
   const e = sessionNow(sessions(useCoachEvents(), today).filter((x) => x.date === today), today, boiseTime());
   if (!e) return null;
-  return <button className="panel next-up" onClick={() => navigate('/attendance')}><span className="hint">Today</span><strong>{label(e)}</strong><span>Take attendance</span></button>;
+  return <button className="panel next-up" onClick={() => navigate('/attendance')}><span className="hint">Today</span><strong>{label(e)}</strong><span>Roll call</span></button>;
 }
 
 /** On Today, on a day with a practice. */

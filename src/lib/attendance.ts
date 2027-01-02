@@ -1,6 +1,7 @@
 // Who came. Official practices have a count out of a count. Sessions before the season are voluntary (IDHSAA 17-2: "Students cannot be
 // required to attend out-of-season practices"), so those only say who came, never who didn't, and only coaches see them.
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { boiseDate } from './bullpen';
 import { must } from './playerApp';
 import { isPitcher } from './positions';
 import { FIRST_PRACTICE, clock, isGroup, minutesOf, whoOf, type SchedEvent, type SharedSchedule } from './schedule';
@@ -55,9 +56,9 @@ export const markFor = (e: SchedEvent, who: string, status: Status): Mark => ({ 
 
 export const boiseTime = (d: Date = new Date()): string => new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Boise', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
 
-/** Did a coach chart him at this session? A charted bullpen or a test day result is proof he was there, so nobody has to mark it again.
- *  With more than one session that day, only a live chart started during one of them counts for it. */
-export interface Seen { who: string; day: string; /** When a live bullpen started, "HH:MM" in Boise. Empty when only the day is known. */ time: string }
+/** Did a coach chart him at this session? Anything a coach put in for him that day is proof he was there, so nobody has to mark it again.
+ *  With more than one session that day, only something entered during one of them counts for it. */
+export interface Seen { who: string; day: string; /** When it was entered live, "HH:MM" in Boise. Empty when only the day is known. */ time: string }
 export function seenAt(e: SchedEvent, who: string, seen: readonly Seen[], list: readonly SchedEvent[]): boolean {
   const his = seen.filter((s) => s.who === who && s.day === e.date);
   if (!his.length) return false;
@@ -65,9 +66,11 @@ export function seenAt(e: SchedEvent, who: string, seen: readonly Seen[], list: 
   const from = minutesOf(e.start), to = minutesOf(e.end);
   return from !== null && to !== null && his.some((s) => { const t = minutesOf(s.time); return t !== null && t >= from && t < to; });
 }
-export function seenFrom(cards: readonly PitchSession[], thrown: ReadonlySet<string>, tests: ReadonlyArray<{ athleteId: string; date: string }>): Seen[] {
+/** entered: arm check-ins and throwing. Ones from a player's own phone are left out, since he can send those from home. */
+export function seenFrom(cards: readonly PitchSession[], thrown: ReadonlySet<string>, tests: ReadonlyArray<{ athleteId: string; date: string }>, entered: ReadonlyArray<{ athleteId: string; date: string; at: string; remoteId?: string }> = []): Seen[] {
   return [
     ...cards.filter((c) => thrown.has(c.id)).map((c) => ({ who: c.athleteId, day: c.date, time: c.source === 'live' || c.source === 'helper' ? boiseTime(new Date(c.startedAt)) : '' })),
+    ...entered.filter((x) => !x.remoteId).map((x) => ({ who: x.athleteId, day: x.date, time: boiseDate(new Date(x.at)) === x.date ? boiseTime(new Date(x.at)) : '' })),
     ...tests.map((t) => ({ who: t.athleteId, day: t.date, time: '' })),
   ];
 }
