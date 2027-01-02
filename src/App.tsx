@@ -6,6 +6,7 @@ import { SchedulePage } from './pages/Schedule';
 import { TestDayPage } from './pages/TestDay';
 import { ArmStrengthPage } from './pages/ArmStrength';
 import { LiftsPage } from './pages/Lifts';
+import { LevelsPage } from './pages/Levels';
 import { useHashRoute, useTopOn } from './components/common';
 import { Brand } from './components/Brand';
 import { More } from './pages/More';
@@ -44,7 +45,7 @@ const TABS: Array<[string, string, string]> = [
   ['/gameday', 'Gameday', 'M12 3 21 12 12 21 3 12ZM12 10.5v3M10.5 12h3'],
   ['/more', 'More', 'M5 12h.01M12 12h.01M19 12h.01'],
 ];
-const MORE_PATHS = ['/more', '/daily', '/teams', '/coaches', '/focus', '/videos', '/pitches', '/signs', '/savvy', '/slow-mo', '/program', '/tests', '/lifts', '/arm-strength', '/schedule', '/train', '/settings'];
+const MORE_PATHS = ['/more', '/daily', '/teams', '/coaches', '/focus', '/videos', '/pitches', '/signs', '/savvy', '/slow-mo', '/program', '/tests', '/lifts', '/levels', '/arm-strength', '/schedule', '/train', '/settings'];
 
 export function App() {
   const route = useHashRoute();
@@ -78,6 +79,7 @@ export function App() {
   else if (path === '/slow-mo') page = <SlowMoCheck />;
   else if (path === '/tests') page = <TestDayPage key={query} pick={param('p')} />;
   else if (path === '/lifts') page = <LiftsPage />;
+  else if (path === '/levels') page = <LevelsPage />;
   else if (path === '/arm-strength') page = <ArmStrengthPage key={query} pick={param('p')} />;
   else if (path.startsWith('/progress')) page = <Progress />;
   else if (athleteMatch && athleteMatch[1] !== 'new' && !athleteMatch[1].endsWith('/edit')) page = <PlayerPage key={athleteMatch[1]} id={decodeURIComponent(athleteMatch[1])} />;

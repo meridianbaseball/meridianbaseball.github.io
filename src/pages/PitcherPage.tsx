@@ -21,7 +21,11 @@ import { shown, shownOr } from '../lib/armScale';
 import { armHealth } from '../lib/armHealth';
 import { LiftBoard } from '../components/LiftBoard';
 import { ensureCoach, playerAppOn } from '../lib/playerApp';
+import { logs } from '../lib/logs';
 import { PlayerWorkFor } from '../components/DailyWork';
+import { StandBoard } from '../components/StandBoard';
+import type { Results } from '../lib/levels';
+import { resultsFor } from './Levels';
 import { Gauges } from '../components/Gauges';
 import { gaugesFor, saveTrack } from '../lib/track';
 import { PlanPanel } from '../components/TrackPanel';
@@ -81,6 +85,29 @@ function CoachLifts({ athleteId, bodyLb, today, videos }: { athleteId: string; b
       <VideoContext.Provider value={videos}><LiftBoard getClient={ensureCoach} playerId={pid} bodyLb={bodyLb} today={today} /></VideoContext.Provider>
     </>
   );
+}
+
+/** His numbers beside high school, college and pro: what he sees on his own Progress tab. */
+function CoachStand({ athleteId }: { athleteId: string }) {
+  const [results, setResults] = useState<Results | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      let lifts: Awaited<ReturnType<ReturnType<typeof logs>['lifts']>> = [];
+      if (playerAppOn()) {
+        try {
+          const sb = await ensureCoach();
+          const { data } = await sb.from('players').select('id').eq('local_id', athleteId).maybeSingle();
+          if (data) lifts = await logs(sb).lifts([(data as { id: string }).id]);
+        } catch { if (live) setError('Lifts didn\u2019t load. Check your connection.'); }
+      }
+      const r = await resultsFor(athleteId, lifts);
+      if (live) setResults(r);
+    })();
+    return () => { live = false; };
+  }, [athleteId]);
+  return <>{error && <p className="error" role="alert">{error}</p>}{results ? <StandBoard results={results} /> : <p className="hint">Loading&hellip;</p>}</>;
 }
 
 export function PitcherPage({ id }: { id: string }) {
@@ -198,6 +225,8 @@ export function PitcherPage({ id }: { id: string }) {
         )}
 
         <Fold title="Bullpen history"><BullpenHistory athleteId={id} /></Fold>
+
+        {coach && <Fold title="Where he stands" value="By level"><CoachStand athleteId={id} /></Fold>}
 
         {coach && (
           <Fold title="Lifts" value={weighed?.weightLb ? 'Now and goal' : 'Needs body weight'}><CoachLifts athleteId={id} bodyLb={weighed?.weightLb ?? null} today={today} videos={videos} /></Fold>

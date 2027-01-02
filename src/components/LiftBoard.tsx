@@ -8,12 +8,12 @@ import { WatchVideo } from '../plan/videos';
 
 const short = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-export function LiftBoard({ getClient, playerId, bodyLb, today, you, blocked }: { getClient: () => Promise<SupabaseClient>; playerId: string; bodyLb: number | null; today: string; /** His own phone. */ you?: boolean; /** No new sets while his arm comes first. */ blocked?: boolean }) {
+export function LiftBoard({ getClient, playerId, bodyLb, today, you, blocked, onRows }: { getClient: () => Promise<SupabaseClient>; playerId: string; bodyLb: number | null; today: string; /** His own phone. */ you?: boolean; /** No new sets while his arm comes first. */ blocked?: boolean; /** His sets, each time they load. */ onRows?: (rows: LiftLog[]) => void }) {
   const [rows, setRows] = useState<LiftLog[] | null>(null);
   const [error, setError] = useState('');
   const load = useCallback(async () => {
-    try { setRows(await logs(await getClient()).lifts([playerId])); } catch { setError('Lifts didn\u2019t load. Check your connection.'); }
-  }, [getClient, playerId]);
+    try { const r = await logs(await getClient()).lifts([playerId]); setRows(r); onRows?.(r); } catch { setError('Lifts didn\u2019t load. Check your connection.'); }
+  }, [getClient, playerId, onRows]);
   useEffect(() => { void load(); }, [load]);
   if (error && !rows) return <p className="error" role="alert">{error}</p>;
   if (!rows) return <p className="hint">Loading&hellip;</p>;
@@ -32,7 +32,7 @@ export function LiftBoard({ getClient, playerId, bodyLb, today, you, blocked }: 
             <h3>{l.label}</h3>
             <p className="why">{EX[l.id].why}</p>
             <dl className="lift-nums">
-              <div><dt>Now</dt><dd>{v.now !== null ? <>{v.now}<span> lb</span></> : '\u2013'}</dd></div>
+              <div><dt>Max now</dt><dd>{v.now !== null ? <>{v.now}<span> lb</span></> : '\u2013'}</dd></div>
               <div><dt>Next</dt><dd>{v.done ? 'Done' : v.next ? <>{v.next.lb}<span> lb</span></> : `${l.steps[0]}x`}</dd></div>
               <div><dt>Goal</dt><dd>{v.goalLb !== null ? <>{v.goalLb}<span> lb</span></> : `${v.goalX}x`}</dd></div>
             </dl>
@@ -51,7 +51,7 @@ export function LiftBoard({ getClient, playerId, bodyLb, today, you, blocked }: 
         );
       })}
       {error && <p className="error" role="alert">{error}</p>}
-      <p className="hint">Now is an estimated max from {your} last set of 3 to 5. Never test a one-rep max.</p>
+      <p className="hint">Max now is estimated from {your} last set of 3 to 5. Never test a one-rep max.</p>
     </div>
   );
 }

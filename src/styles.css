@@ -969,3 +969,9 @@ label.check input { width: 22px; min-height: 22px; margin: 0; }
 .work-days .work-some { background: #ffcb05; border-color: #ffcb05; color: #00274c; } .work-days .work-some small { color: #00274c; }
 .work-days .work-rest, .work-days .work-before, .work-days .work-open { border-style: dashed; color: var(--muted); font-weight: 400; }
 .work-week { margin: 14px 0 0; } .work-week:first-child { margin-top: 0; }
+/* Where he stands: his bar, a tick at the middle and a taller one at the mark */
+.level-bar { position: relative; margin: 10px 0; padding: 4px 0; }
+.level-bar > i { position: absolute; top: 1px; bottom: 1px; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--muted); }
+.level-bar > i.mark { top: -3px; bottom: -3px; width: 4px; background: var(--accent); }
+.stand .row h3 { margin: 0; }
+.stand-list { list-style: none; margin: 12px 0; padding: 0; } .stand-list li { padding: 12px 0; border-top: 1px solid var(--line); }

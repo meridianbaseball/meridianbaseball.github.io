@@ -293,6 +293,10 @@ export interface TestDay {
   mbThrowSide: Array<number | null>; // rotational throw, throwing-arm side, mph, up to 3
   mbGloveSide: Array<number | null>; // rotational throw, glove side, mph, up to 3
   strideMph: Array<number | null>; // optional stride-and-push throw, flat ground, mph, up to 3
+  // Added Jan 2027 for the level comparison; missing on older records.
+  pushFt?: Array<number | null>; // push pass for distance, always the 6 lb ball, feet, up to 3
+  sideIn?: Array<number | null>; // side-to-side jump, inches, up to 3
+  chinUps?: Array<number | null>; // clean chin-ups, one set
   note: string;
   updatedAt: string;
 }

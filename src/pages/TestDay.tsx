@@ -6,13 +6,13 @@ import { navigate } from '../components/common';
 import { ExerciseFigure } from '../plan/figures';
 import { boiseDate, prettyDate } from '../lib/bullpen';
 import {
-  ATTEMPTS, BALL_CHOICES, DEFAULT_BALL, TEST_LABEL, UNIT, blankTest, best, change, feetInches, hasAny, sideGap, whyNoTest,
+  ATTEMPTS, BALL_CHOICES, DEFAULT_BALL, TEST_LABEL, UNIT, USES_BALL, blankTest, best, change, feetInches, hasAny, sideGap, whyNoTest,
   type TestKey,
 } from '../lib/testDay';
 import type { Athlete, TestDay as TestRecord } from '../types';
 
 /** Exactly how to run each test, the same way every time. */
-export const HOW: Record<'size' | 'jumpIn' | 'medball' | 'strideMph', { title: string; figure?: string; steps: string[] }> = {
+export const HOW: Record<'size' | 'jumpIn' | 'sideIn' | 'pushFt' | 'chinUps' | 'medball' | 'strideMph', { title: string; figure?: string; steps: string[]; video?: string }> = {
   size: {
     title: 'Height and body weight',
     steps: [
@@ -31,6 +31,37 @@ export const HOW: Record<'size' | 'jumpIn' | 'medball' | 'strideMph', { title: s
       'Tape from the line to the back of the heel closest to the line. Nearest half inch.',
       'A fall or a step back counts as no jump: do it again.',
       '3 jumps with about 30 seconds between. Enter all three. The best one counts.',
+    ],
+  },
+  sideIn: {
+    title: 'Side jump',
+    video: 'https://www.youtube.com/watch?v=e2WreUSXvbU',
+    steps: [
+      'Watch the video first. Small changes in form change the number.',
+      'Stand sideways on his push-off leg, the same leg he drives with on the mound. Jump sideways as far as he can and hold the landing.',
+      'Tape from the inside of the push-off foot at the start to the outside of the push-off foot where it lands. Nearest half inch.',
+      'A fall or an extra step counts as no jump: do it again.',
+      '3 jumps with about 30 seconds between. Enter all three. The best one counts.',
+    ],
+  },
+  pushFt: {
+    title: 'Med ball push for distance',
+    video: 'https://youtu.be/4c-Fu9s71Kg',
+    steps: [
+      'Always the 6 lb ball, whatever ball is picked above. The levels are for 6 lb only.',
+      'Watch the video first and do it the same way.',
+      'Step and push the ball up on an arc, elbow in line with the wrist. Push it like a shot put, never throw it like a pitch.',
+      'Tape from his back foot to where the ball lands. Nearest half foot.',
+      '2 easy warm-up pushes, then 3 full ones about 30 seconds apart. Enter all three. The best one counts.',
+    ],
+  },
+  chinUps: {
+    title: 'Chin-ups',
+    video: 'https://www.youtube.com/watch?v=lMj_T0buO_c',
+    steps: [
+      'Palms facing him. Start from a full hang and bring the chin over the bar. No kicking or swinging.',
+      'One set. Stop at the first rep that isn\u2019t clean. Count only the clean ones.',
+      'Skip it if hanging or pulling bothers his arm or shoulder.',
     ],
   },
   medball: {
@@ -69,6 +100,7 @@ export function HowTo({ which }: { which: keyof typeof HOW }) {
         <div className="howto-body">
           {h.figure && <ExerciseFigure id={h.figure} size={120} />}
           <ol>{h.steps.map((s) => <li key={s}>{s}</li>)}</ol>
+          {h.video && <p><a href={h.video} target="_blank" rel="noreferrer">Watch how to do it</a></p>}
         </div>
       )}
     </div>
@@ -104,7 +136,7 @@ export function TestDayPage({ pick }: { pick?: string | null }) {
         <button className="btn ghost" onClick={() => navigate('/more')}>More</button>
         <h1>Test day</h1>
       </header>
-      <p className="hint">Every 6 to 8 weeks, run the same way each time. Each pitcher is compared only with his own last test. Results stay out of rankings, Stats and Depth. No extra throwing, and no testing on a pain, sore or hold day.</p>
+      <p className="hint">Every 6 to 8 weeks, run the same way each time. Results stay out of rankings, Stats and Depth. No extra throwing, and no testing on a pain, sore or hold day.</p>
       <section className="panel">
         <div className="row2">
           <label>Date <input type="date" value={date} max={boiseDate()} onChange={(e) => e.target.value && setDate(e.target.value)} /></label>
@@ -144,6 +176,9 @@ export function TestDayPage({ pick }: { pick?: string | null }) {
 function summaryLine(t: TestRecord): string {
   const bits: string[] = [];
   const j = best(t.jumpIn); if (j !== null) bits.push(`jump ${j} in`);
+  const side = best(t.sideIn); if (side !== null) bits.push(`side ${side} in`);
+  const push = best(t.pushFt); if (push !== null) bits.push(`push ${push} ft`);
+  const chin = best(t.chinUps); if (chin !== null) bits.push(`${chin} chin-ups`);
   const a = best(t.mbThrowSide); const b = best(t.mbGloveSide);
   if (a !== null || b !== null) bits.push(`med ball ${a ?? '–'} / ${b ?? '–'} mph`);
   const s = best(t.strideMph); if (s !== null) bits.push(`stride ${s} mph`);
@@ -184,11 +219,11 @@ function TestEntry({ athlete, date, ball, record, all }: { athlete: Athlete; dat
     void save(() => ({ heightIn: fv || iv ? fv * 12 + iv : null }));
   }
 
-  const row = (key: TestKey, label = TEST_LABEL[key]) => (
+  const row = (key: TestKey, label = TEST_LABEL[key], boxes = ATTEMPTS) => (
     <div className="attempts">
       <span className="label">{label} <span className="hint">({UNIT[key]})</span></span>
       <div className="attempt-boxes">
-        {Array.from({ length: ATTEMPTS }, (_, i) => (
+        {Array.from({ length: boxes }, (_, i) => (
           <input key={i} type="number" inputMode="decimal" step="0.5" min="0" aria-label={`${label}, attempt ${i + 1}`}
             defaultValue={t[key]?.[i] ?? ''} onBlur={(e) => setAttempt(key, i, e.target.value)} />
         ))}
@@ -222,6 +257,24 @@ function TestEntry({ athlete, date, ball, record, all }: { athlete: Athlete; dat
       </section>
 
       <section>
+        <h3>{HOW.sideIn.title}</h3>
+        <HowTo which="sideIn" />
+        {row('sideIn', 'Side jumps')}
+      </section>
+
+      <section>
+        <h3>{HOW.pushFt.title} <span className="tag">6 lb ball</span></h3>
+        <HowTo which="pushFt" />
+        {row('pushFt', 'Pushes')}
+      </section>
+
+      <section>
+        <h3>{HOW.chinUps.title}</h3>
+        <HowTo which="chinUps" />
+        {row('chinUps', 'Clean reps', 1)}
+      </section>
+
+      <section>
         <h3>{HOW.medball.title}</h3>
         <HowTo which="medball" />
         {ballMismatch
@@ -251,7 +304,7 @@ function ChangeLine({ all, t, k }: { all: TestRecord[]; t: TestRecord; k: TestKe
   const c = change(all, t, k);
   if (!c) return null;
   const u = UNIT[k];
-  if (c.diff === null) return <p className="hint">Best {c.now} {u}. First test{k === 'jumpIn' ? '' : ` with a ${t.ballLb} lb ball`}.</p>;
+  if (c.diff === null) return <p className="hint">Best {c.now} {u}. First test{!USES_BALL[k] ? '' : ` with a ${t.ballLb} lb ball`}.</p>;
   const sign = c.diff > 0 ? '+' : '';
   return <p className="hint">Best {c.now} {u}: <strong>{sign}{c.diff} {u}</strong> ({sign}{c.pct}%) since {prettyDate(c.beforeDate!)}.</p>;
 }
@@ -273,12 +326,15 @@ export function TestHistory({ athleteId }: { athleteId: string }) {
       {!list.length && <p className="hint">No tests yet.</p>}
       {list.length > 0 && (
         <table className="table test-history">
-          <thead><tr><th>Date</th><th>Jump</th><th>Med ball throw / glove</th><th>Stride</th><th>Size</th></tr></thead>
+          <thead><tr><th>Date</th><th>Jump</th><th>Side</th><th>Push</th><th>Chin-ups</th><th>Med ball throw / glove</th><th>Stride</th><th>Size</th></tr></thead>
           <tbody>
             {list.map((t) => (
               <tr key={t.id}>
                 <td>{prettyDate(t.date)}</td>
                 <td><Cell all={tests} t={t} k="jumpIn" /></td>
+                <td><Cell all={tests} t={t} k="sideIn" /></td>
+                <td><Cell all={tests} t={t} k="pushFt" /></td>
+                <td><Cell all={tests} t={t} k="chinUps" /></td>
                 <td><Cell all={tests} t={t} k="mbThrowSide" /> / <Cell all={tests} t={t} k="mbGloveSide" />{t.ballLb && (best(t.mbThrowSide) !== null || best(t.mbGloveSide) !== null) ? <div className="hint">{t.ballLb} lb ball{sideGap(t) !== null ? `, glove side ${sideGap(t)}% off` : ''}</div> : null}</td>
                 <td><Cell all={tests} t={t} k="strideMph" /></td>
                 <td className="hint">{[feetInches(t.heightIn), t.weightLb ? `${t.weightLb} lb` : ''].filter(Boolean).join(', ')}</td>

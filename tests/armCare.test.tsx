@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { EX, PLAIN, armStrength, armWarmup, bandSeries, hasArmStrength } from '../src/plan/plans';
+import { EX, PLAIN, armStrength, armWarmup, bandSeries, elbowSet } from '../src/plan/plans';
 import { render } from '@testing-library/react';
 import { ExerciseItems } from '../src/plan/StepList';
 import { planForRole } from '../src/plan/cycle';
 import { regularDay } from '../src/lib/track';
-import { DEFAULT_VIDEOS, youtubeId } from '../src/plan/videos';
+import { DEFAULT_VIDEOS, clipOf, youtubeId } from '../src/plan/videos';
 
 const ids = (p: { blocks: Array<{ items: Array<{ id: string }> }> }) => p.blocks.flatMap((b) => b.items.map((x) => x.id));
 describe('arm care is two jobs', () => {
@@ -27,17 +27,24 @@ describe('arm care is two jobs', () => {
     for (const f of ['good', 'tired', 'sore', 'pain'] as const) for (const r of ['bullpen', 'recover', 'strength', 'prep', 'off'] as const) expect(ids(planForRole(f, r)).includes('firmFrontLeg')).toBe(f === 'good' && r === 'bullpen');
     expect(JSON.stringify(EX.firmFrontLeg)).not.toMatch(/\block/i);
   });
-  it('full sets are never on or the day before a bullpen, arm work is after throwing, and only on a normal arm', () => {
+  it('arm work is one light set every day, is is after throwing, and only on a normal arm', () => {
     for (const x of armStrength) {
       expect(ids(planForRole('good', 'off'))).not.toContain(x.id);
-      for (const r of ['bullpen', 'prep'] as const) {
+      for (const r of ['bullpen', 'recover', 'strength', 'prep'] as const) {
         const { blocks } = planForRole('good', r);
-        expect(blocks.some(hasArmStrength)).toBe(false);
         expect(blocks[2].items.find((y) => y.id === x.id)?.dose).toMatch(/^1 x 10.*light$/);
       }
       for (const r of ['bullpen', 'recover', 'strength', 'prep', 'off'] as const) for (const f of ['tired', 'sore', 'pain'] as const) expect(ids(planForRole(f, r))).not.toContain(x.id);
     }
     for (const r of ['bullpen', 'recover', 'strength', 'prep', 'off'] as const) for (const x of bandSeries) expect(ids(planForRole('sore', r))).not.toContain(x.id);
+  });
+  it('the elbow set is never on a tired, sore or hurting arm', () => {
+    for (const x of elbowSet) for (const r of ['bullpen', 'recover', 'strength', 'prep', 'off'] as const) for (const f of ['tired', 'sore', 'pain'] as const) expect(ids(planForRole(f, r))).not.toContain(x.id);
+  });
+  it('a link can play just one part of a video', () => {
+    expect(clipOf('https://www.youtube.com/watch?v=8Knc6HEjxwk&t=95&end=120')).toBe('&start=95&end=120');
+    expect(clipOf('https://youtu.be/8Knc6HEjxwk?t=1m35s')).toBe('&start=95');
+    expect(clipOf('https://www.youtube.com/watch?v=8Knc6HEjxwk&end=x')).toBe('');
   });
   it('every exercise has a clip and a picture, except the ones that need only words', () => {
     const none = Object.keys(EX).filter((id) => !youtubeId(DEFAULT_VIDEOS[id] ?? ''));
