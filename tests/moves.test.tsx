@@ -48,7 +48,7 @@ describe('the lists', () => {
   it('post game starts as the same list as post throw, one light set', () => {
     const [post, after] = ['post', 'postgame'].map((id) => SECTIONS.find((s) => s.id === id)!.base.map((x) => x.id));
     expect(after).toEqual(post);
-    expect(POST_GAME.items.map((x) => x.id)).toEqual(post);
+    expect(POST_GAME.items.flatMap((x) => (x.alt ? [x.id, x.alt] : [x.id]))).toEqual(post);
     expect(POST_GAME.items.some((x) => /^3 x/.test(x.dose ?? ''))).toBe(false);
   });
 });

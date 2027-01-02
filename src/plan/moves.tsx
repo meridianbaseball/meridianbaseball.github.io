@@ -9,8 +9,9 @@ import { DEFAULT_VIDEOS, loadVideos, saveVideo, youtubeId, type Videos } from '.
 export type Section = 'pre' | 'throw' | 'post' | 'game' | 'postgame';
 export interface Edit { section: Section | 'all'; exercise_id: string; name: string | null; dose: string; added: boolean; removed: boolean; created_at?: string }
 
-const PRE = [...armWarmup.flatMap((x) => (x.alt ? [x, EX[x.alt]] : [x])), EX.firmFrontLeg];
-const POST = AFTER_DAILY.items;
+const withAlts = (xs: Exercise[]) => xs.flatMap((x) => (x.alt ? [x, EX[x.alt]] : [x]));
+const PRE = [...withAlts(armWarmup), EX.firmFrontLeg];
+const POST = withAlts(AFTER_DAILY.items);
 /** A whole routine to watch on game day, not a step of its own. */
 export const ROUTINE: Exercise = { id: 'startRoutine', name: 'Trevor Bauer\u2019s routine', why: '', how: '' };
 export const SECTIONS: Array<{ id: Section; title: string; hint: string; base: Exercise[] }> = [
@@ -24,6 +25,8 @@ export const SECTIONS: Array<{ id: Section; title: string; hint: string; base: E
 export const WHEN: Partial<Record<Section, Record<string, string>>> = {
   pre: { firmFrontLeg: 'Wednesday and Saturday', reverseThrowBall: 'His choice instead of the band' },
   throw: { easyCatch: 'Catch days', catchPlay: 'Bullpen days, before the mound', pen: 'Bullpen days', maxLongToss: 'Long toss Saturdays in February', penArm: 'After long toss' },
+  post: { elbowBands: 'If he has J-bands, instead of Turn-over curls', fingertipHold: 'If he has a kettlebell, instead of Fingertip curls' },
+  postgame: { elbowBands: 'If he has J-bands, instead of Turn-over curls', fingertipHold: 'If he has a kettlebell, instead of Fingertip curls' },
   game: { reverseThrowBall: 'His choice instead of the band', startRoutine: 'The whole routine, to watch' },
 };
 
