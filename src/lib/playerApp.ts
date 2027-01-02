@@ -73,7 +73,7 @@ export interface BullpenSummary {
   meanMph: number | null;
   highMph: number | null;
   effort: string;
-  types: Array<{ type: string; thrown: number; scored: number; targets: number; zone: number; reads: number; highMph: number | null }>;
+  types: Array<{ type: string; thrown: number; scored: number; targets: number; zone: number; reads: number; highMph: number | null; /** Left out with no radar, and on bullpens sent before Jan 2027. */ meanMph?: number }>;
   motions: Array<{ motion: string; thrown: number; scored: number; targets: number; zone: number }>;
 }
 
@@ -218,7 +218,7 @@ export function summarizeDay(cards: PitchSession[], rows: PitchRecord[]): Bullpe
     thrown: all.thrown, scored: all.scored, targets: all.targets, zone: all.zone,
     reads: all.reads, meanMph: all.meanMph === null ? null : Math.round(all.meanMph * 10) / 10, highMph: all.highMph,
     effort: [...new Set(cards.map((c) => c.setup.effort).filter(Boolean))].join(', '),
-    types: groupBy((r) => r.pitchType).map(([type, x]) => ({ type, thrown: x.thrown, scored: x.scored, targets: x.targets, zone: x.zone, reads: x.reads, highMph: x.highMph })),
+    types: groupBy((r) => r.pitchType).map(([type, x]) => ({ type, thrown: x.thrown, scored: x.scored, targets: x.targets, zone: x.zone, reads: x.reads, highMph: x.highMph, ...(x.meanMph === null ? {} : { meanMph: Math.round(x.meanMph * 10) / 10 }) })),
     motions: groupBy((r) => r.start ?? '').map(([motion, x]) => ({ motion, thrown: x.thrown, scored: x.scored, targets: x.targets, zone: x.zone })),
   };
 }
