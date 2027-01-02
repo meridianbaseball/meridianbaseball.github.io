@@ -298,7 +298,8 @@ export const chartCardId = (athleteId: string, date: string) => `chart:${athlete
 export function renumber(rows: readonly PitchRecord[]): PitchRecord[] {
   const sorted = [...rows].sort((x, y) => x.at.localeCompare(y.at) || x.seq - y.seq || x.id.localeCompare(y.id));
   const seqs = rows.map((r) => r.seq);
-  if (new Set(seqs).size === seqs.length) return []; // no repeats: leave the numbers as charted
+  // Old pitches without a time, and no repeats: leave the numbers as charted.
+  if (new Set(seqs).size === seqs.length && rows.some((r) => !r.at)) return [];
   return sorted.map((r, i) => ({ ...r, seq: i + 1 })).filter((r, i) => sorted[i].seq !== r.seq);
 }
 
@@ -356,9 +357,12 @@ export async function recordPitch(db: LabDB, sessionId: string, input: { pitchTy
     if (left <= 0) throw new Error(day.gate.canThrow ? 'No pitches left on this card or today\'s ceiling.' : day.gate.reasons[0]);
     const seq = rows.reduce((m, r) => Math.max(m, r.seq), 0) + 1;
     if (seq > BOX_LIMIT) throw new Error('This card is full.');
+    // Two coaches charting one card at once would both write pitch 5; the coach's own ending keeps both.
+    let id = isOwner() ? `${sessionId}:${seq}` : `${sessionId}:${seq}:${coachMe()!.user_id.slice(0, 8)}`;
+    // Numbers move when pitches from another phone slot in or are taken back, so a number can come round again.
+    if (await db.pitches.get(id)) id = `${id}:${Date.now().toString(36)}`;
     const rec: PitchRecord = {
-      // Two coaches charting one card at once would both write pitch 5; the coach's own ending keeps both.
-      id: isOwner() ? `${sessionId}:${seq}` : `${sessionId}:${seq}:${coachMe()!.user_id.slice(0, 8)}`, sessionId, athleteId: s.athleteId, date: s.date, seq, pitchType: input.pitchType, call: input.call,
+      id, sessionId, athleteId: s.athleteId, date: s.date, seq, pitchType: input.pitchType, call: input.call,
       mph: input.mph, ...(input.start ? { start: input.start } : {}), source: 'live', at: now(),
     };
     await db.pitches.add(rec);

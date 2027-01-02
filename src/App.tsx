@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { db } from './db';
 import { PlayerSync } from './components/PlayerApp';
-import { pullHelperCards, pushRoster, teamKey } from './lib/sync';
+import { pullHelperCards, pushLive, pushRoster, teamKey } from './lib/sync';
 import { SchedulePage } from './pages/Schedule';
 import { AttendancePage } from './pages/Attendance';
 import { GroupsPage } from './pages/Groups';
@@ -139,7 +139,7 @@ function UpdateBanner() {
   );
 }
 
-/** On the pitching coach's phone: pulls helper cards every few seconds while the app is open. */
+/** On every coach's phone: pulls helper cards and sends today's cards to the helpers every few seconds while the app is open. */
 function HelperSync() {
   const [on, setOn] = useState(() => !!teamKey());
   useEffect(() => {
@@ -155,10 +155,12 @@ function HelperSync() {
       busy = true;
       void pushRoster(db).catch(() => undefined)
         .then(() => pullHelperCards(db)).catch(() => undefined)
+        .then(() => pushLive(db)).catch(() => undefined)
         .finally(() => { busy = false; });
     };
     go();
-    const t = setInterval(go, 8000);
+    // Every 4 seconds, so a helper and a coach splitting one pitcher see each other's pitches quickly.
+    const t = setInterval(go, 4000);
     document.addEventListener('visibilitychange', go);
     window.addEventListener('online', go);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', go); window.removeEventListener('online', go); };

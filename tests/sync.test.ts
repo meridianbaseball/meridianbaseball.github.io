@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../src/db';
 import { clearAll } from '../src/lib/backup';
-import { boiseDate, loadDay, playerCode } from '../src/lib/bullpen';
-import { loadCards, saveCards, type HelperCard } from '../src/lib/helper';
+import { boiseDate, chartCardId, getOrStartCard, loadDay, playerCode, recordPitch } from '../src/lib/bullpen';
+import { combined, loadCards, saveCards, type HelperCard } from '../src/lib/helper';
 import { seedFictional } from '../src/lib/seed';
-import { ensureTeamKey, helperLink, helperRoster, helperTeam, pullHelperCards, pushPending, readHelperLink, shortName } from '../src/lib/sync';
+import { ensureTeamKey, helperLink, helperLive, helperRoster, helperTeam, pullHelperCards, pullLive, pushLive, pushPending, readHelperLink, shortName } from '../src/lib/sync';
 
 const A = 'demo-mason-brooks';
 const KEY = 'a'.repeat(48);
@@ -92,6 +92,58 @@ describe('helper sync', () => {
     await pullHelperCards(db);
     expect((await loadDay(db, A, boiseDate())).gate.status).toBe('hold');
     expect(await db.concerns.count()).toBe(1);
+  });
+});
+
+describe('a helper and a coach splitting one pitcher', () => {
+  const tick = () => new Promise((r) => setTimeout(r, 3));
+  it('the helper picks up at the next pitch, both phones end with one card in throwing order, and a coach stop reaches the helper', async () => {
+    localStorage.setItem('helper.team', KEY);
+    localStorage.setItem('sync.teamKey', KEY);
+    // The coach charts the first two.
+    const sid = await getOrStartCard(db, A);
+    expect(sid).toBe(chartCardId(A, boiseDate()));
+    await recordPitch(db, sid, { pitchType: 'Fastball', call: 'T', mph: 74 }); await tick();
+    await recordPitch(db, sid, { pitchType: 'Fastball', call: 'Z', mph: 75 }); await tick();
+    expect(await pushLive(db)).toBe(1);
+    expect(await pushLive(db)).toBe(0); // nothing changed, nothing sent
+    // What helpers can read: code and pitches only.
+    const sent = bodies.filter((b) => b.includes('live:')).join();
+    expect(sent).not.toMatch(/Mason|Brooks|armScale|note/);
+
+    // The helper opens him and sees the coach's two.
+    expect(await pullLive()).toBe(true);
+    const live = helperLive()[playerCode(A)];
+    let card = helperCard([], { effort: '', start: '' });
+    expect(combined(card, live).map((p) => p.seq)).toEqual([1, 2]);
+    await tick();
+    card = { ...card, pitches: [{ seq: 1, type: 'Changeup', call: 'O', mph: null, at: new Date().toISOString() }] };
+    await tick();
+    card = { ...card, pitches: [...card.pitches, { seq: 2, type: 'Fastball', call: 'T', mph: 76, at: new Date().toISOString() }] };
+    expect(combined(card, live).map((p) => [p.seq, p.call])).toEqual([[1, 'T'], [2, 'Z'], [3, 'O'], [4, 'T']]);
+    saveCards([card]);
+    await pushPending();
+
+    // On the coach's phone: one card, four pitches, in the order thrown.
+    await pullHelperCards(db);
+    expect(await db.sessions.where('athleteId').equals(A).filter((s) => s.date === boiseDate()).count()).toBe(1);
+    const rows = (await db.pitches.where('sessionId').equals(sid).toArray()).sort((x, y) => x.seq - y.seq);
+    expect(rows.map((r) => [r.seq, r.call])).toEqual([[1, 'T'], [2, 'Z'], [3, 'O'], [4, 'T']]);
+    expect((await pullHelperCards(db)).updated).toBe(0);
+    // The coach takes him back and charts pitch 5.
+    await tick();
+    expect((await recordPitch(db, sid, { pitchType: 'Fastball', call: 'Z', mph: null })).seq).toBe(5);
+
+    // Back on the helper's phone: five, nobody counted twice.
+    await pushLive(db);
+    await pullLive();
+    expect(combined(card, helperLive()[playerCode(A)]).length).toBe(5);
+
+    // A stop on a coach's phone tells the helper.
+    await db.sessions.update(sid, { stopped: true });
+    await pushLive(db);
+    await pullLive();
+    expect(helperLive()[playerCode(A)].stopped).toBe(true);
   });
 });
 

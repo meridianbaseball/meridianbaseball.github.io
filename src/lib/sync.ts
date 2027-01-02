@@ -4,7 +4,7 @@ import type { LabDB } from '../db';
 import type { Athlete } from '../types';
 import { isPitcher } from './positions';
 import { boiseDate, playerCode } from './bullpen';
-import { decodeCards, encodeCard, findByCode, loadCards, mirrorCard, saveCards, toRecords, type HelperCard } from './helper';
+import { decodeCards, encodeCard, findByCode, liveCard, loadCards, mirrorCard, mirrorOwnCard, saveCards, toRecords, type HelperCard, type LiveCard } from './helper';
 
 export const SYNC_URL = 'https://ritprpmqbobdtbqcoxme.supabase.co';
 // Publishable key: safe in a public app. The tables are reachable only through key-checked functions.
@@ -106,6 +106,7 @@ export async function pullHelperCards(db: LabDB): Promise<PullResult> {
   let updated = 0;
   const unknown: string[] = [];
   for (const row of rows ?? []) {
+    if (row.id.startsWith(LIVE)) continue; // a coach phone's copy for the helpers, not a helper's card
     let card: HelperCard;
     try {
       // Re-read through the same strict parser used for pasted cards.
@@ -122,6 +123,39 @@ export async function pullHelperCards(db: LabDB): Promise<PullResult> {
   }
   localStorage.setItem(LAST, new Date().toISOString());
   return { cards: rows?.length ?? 0, updated, unknown };
+}
+
+/** Server card id for the copy of a pitcher's card that helpers read. */
+export const LIVE = 'live:';
+const LIVE_SENT = 'sync.liveSent';
+
+/**
+ * Sends today's bullpen cards to the helpers, so a helper who takes over a pitcher sees what the coaches already
+ * charted and picks up at the next pitch. Player code and pitches only (type, call, mph, windup or stretch, time):
+ * no name, no arm feel, no notes. Sends only cards that changed.
+ */
+export async function pushLive(db: LabDB): Promise<number> {
+  const key = teamKey();
+  if (!key) return 0;
+  const today = boiseDate();
+  let sent: Record<string, string> = {};
+  try { sent = JSON.parse(localStorage.getItem(LIVE_SENT) ?? '{}'); } catch { sent = {}; }
+  const sessions = (await db.sessions.where('date').equals(today).toArray()).filter((x) => x.id.startsWith('chart:'));
+  let n = 0;
+  const next: Record<string, string> = {};
+  for (const s of sessions) {
+    const pitches = await db.pitches.where('sessionId').equals(s.id).toArray();
+    const code = playerCode(s.athleteId);
+    const card = liveCard(s, pitches);
+    const json = JSON.stringify(card);
+    next[code] = json;
+    if (sent[code] === json) continue;
+    // The code goes in its own column, not in the card, so a phone that has not updated yet skips this card.
+    await rpc('push_card', { team_key: key, card_id: `${LIVE}${code}:${today}`, code, card_date: today, card });
+    n++;
+  }
+  localStorage.setItem(LIVE_SENT, JSON.stringify(next));
+  return n;
 }
 
 export function lastPull(): string | null {
@@ -173,6 +207,35 @@ export async function pullRoster(): Promise<boolean> {
   const next = JSON.stringify(clean);
   if (next === localStorage.getItem(HR)) return false;
   localStorage.setItem(HR, next);
+  return true;
+}
+
+const HL = 'helper.live';
+
+/** On a helper's phone: the pitcher cards the coaches' phones sent today, by player code. */
+export function helperLive(): Record<string, LiveCard> {
+  try {
+    const v = JSON.parse(localStorage.getItem(HL) ?? '{}');
+    return v && v.date === boiseDate() ? v.cards : {};
+  } catch {
+    return {};
+  }
+}
+
+/** On a helper's phone: brings in today's pitcher cards. Returns true when anything changed. */
+export async function pullLive(): Promise<boolean> {
+  const key = helperTeam();
+  if (!key) return false;
+  const today = boiseDate();
+  const rows = await rpc<Array<{ id: string; code: string; card: LiveCard }>>('pull_cards', { team_key: key, since: today });
+  const cards: Record<string, LiveCard> = {};
+  for (const r of rows ?? []) {
+    if (!r.id.startsWith(LIVE) || !/^P-[0-9A-Z]{3}$/.test(r.code) || r.card?.date !== today || !Array.isArray(r.card.pitches)) continue;
+    cards[r.code] = r.card;
+  }
+  const next = JSON.stringify({ date: today, cards });
+  if (next === localStorage.getItem(HL)) return false;
+  localStorage.setItem(HL, next);
   return true;
 }
 
@@ -271,7 +334,8 @@ export async function rebuildFromServer(db: LabDB, key: string, call: <T>(fn: st
     if (!athleteId) { unknown.add(card.code); continue; }
     const { session } = toRecords(card, athleteId);
     if (await db.sessions.get(session.id)) { out.bullpensKept++; continue; }
-    await mirrorCard(db, card, athleteId);
+    // Rebuilt bullpens keep their own card, as they were first saved.
+    await mirrorOwnCard(db, card, athleteId);
     out.bullpensAdded++;
     out.pitches += card.pitches.length;
   }

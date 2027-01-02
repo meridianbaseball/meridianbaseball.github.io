@@ -110,7 +110,7 @@ describe('helper cards', () => {
     await user.click(screen.getByRole('button', { name: 'Finished his pitches' }));
     const saved = loadCards();
     expect(saved[0].code).toBe('P-RCB');
-    expect(saved[0].pitches).toEqual([{ seq: 1, type: 'Fastball', call: 'T', mph: 70, start: 'Windup' }]);
+    expect(saved[0].pitches.map(({ at, ...p }) => (expect(at).toMatch(/Z$/), p))).toEqual([{ seq: 1, type: 'Fastball', call: 'T', mph: 70, start: 'Windup' }]);
     expect(saved[0].done).toBe(true);
     expect(screen.getByRole('button', { name: 'Send to coach' })).toBeTruthy();
   });
