@@ -6,6 +6,8 @@ import { db } from '../src/db';
 import { clearAll } from '../src/lib/backup';
 import { PITCH_TYPES } from '../src/lib/bullpen';
 import { BLANK_ARSENAL, HALF_VIDEO, PITCHES, RULES, chartNames, nextArsenal, pairings, pitchById, saveArsenal, videoId } from '../src/lib/pitches';
+import { MIN_READS, fastballNow, gaps, speedRange } from '../src/lib/pitchGap';
+import type { BullpenSummary } from '../src/lib/playerApp';
 import { DEFAULT_VIDEOS, youtubeId } from '../src/plan/videos';
 import type { Arsenal, Athlete } from '../src/types';
 
@@ -33,7 +35,8 @@ describe('what pairs', () => {
   const top = (x: Partial<Arsenal>) => Object.fromEntries(pairings(a(x)).map((p) => [p.role, p.pitch.id]));
   it('follows his arm slot and fastball, and works back from a breaking ball or a changeup', () => {
     expect(top({ slot: 'high', fb: 'ride' })).toEqual({ ch: 'threeFinger', bb: 'curve126', fb2: 'twoSeam' });
-    expect(top({ slot: 'low', fb: 'sink' })).toMatchObject({ ch: 'circle', bb: 'slider' });
+    expect(top({ slot: 'low', fb: 'sink' })).toMatchObject({ ch: 'circle', bb: 'sweeper' });
+    expect(top({ slot: 'mid', fb: 'sink' })).toMatchObject({ bb: 'slider' });
     expect(top({ fb: 'cut' })).toEqual({ ch: 'circle', bb: 'curve', fb2: 'twoSeam' });
     expect(top({ bb: 'side' })).toEqual({ ch: 'circle', fb2: 'sinker' });
     expect(top({ ch: 'fade' })).toEqual({ bb: 'slider' });
@@ -49,6 +52,27 @@ describe('what pairs', () => {
     expect(nextArsenal(ok, { fb: 'run' }).learnOk).toBe(true);
     expect(nextArsenal(ok, { learn: 'splitter' }).learnOk).toBe(false);
     expect(nextArsenal(ok, { throws: ['circle'] })).toMatchObject({ learn: '', learnOk: false });
+  });
+});
+
+describe('the speed gap', () => {
+  const t = (type: string, reads: number, meanMph?: number) => ({ type, thrown: reads, scored: 0, targets: 0, zone: 0, reads, highMph: meanMph ?? null, ...(meanMph === undefined ? {} : { meanMph }) });
+  const pen = (date: string, ...types: ReturnType<typeof t>[]): BullpenSummary => ({ date, live: false, thrown: 20, scored: 0, targets: 0, zone: 0, reads: 0, meanMph: null, highMph: null, effort: '', types, motions: [] });
+  const ch = { throws: ['circle'], learn: '' };
+  it('compares only bullpens with both pitches, each day against its own fastball', () => {
+    const pens = [pen('2027-01-02', t('Fastball', 10, 78), t('Changeup', 4, 74)), pen('2027-01-06', t('Fastball', 2, 80), t('Changeup', 4, 75)), pen('2027-01-09', t('Fastball', 15, 90))];
+    expect(gaps(pens, ch)).toMatchObject([{ chart: 'Changeup', name: 'Circle changeup', mph: 74.5, fastball: 79, slower: 4.5, reads: 8, fastballReads: 12, range: { lo: 71, hi: 74 }, tooClose: true }]);
+  });
+  it('waits for enough readings, and skips older bullpens with no average', () => {
+    expect(gaps([pen('2027-01-02', t('Fastball', 10, 78), t('Changeup', MIN_READS - 1, 72))], ch)).toEqual([]);
+    expect(gaps([pen('2027-01-02', t('Fastball', 10), t('Changeup', 10))], ch)).toEqual([]);
+    expect(fastballNow([pen('2027-01-02', t('Fastball', MIN_READS - 1, 78))])).toBeNull();
+  });
+  it('shows no big league range when a slider and a sweeper share the button, and never says too slow', () => {
+    const pens = [pen('2027-01-02', t('Fastball', 10, 80), t('Slider', 6, 78))];
+    expect(gaps(pens, { throws: ['slider', 'sweeper'], learn: '' })[0]).toMatchObject({ name: 'Slider', range: null, tooClose: false });
+    expect(gaps(pens, { throws: ['sweeper'], learn: '' })[0]).toMatchObject({ range: { lo: 69, hi: 71 }, tooClose: false });
+    expect(speedRange('eephus', 80)).toBeNull();
   });
 });
 
@@ -77,5 +101,17 @@ describe('coach app', () => {
     const pairs = screen.getByRole('region', { name: 'What pairs well' });
     await user.click(within(pairs).getByRole('button', { name: 'Sinks' }));
     expect(await within(pairs).findByText('Circle changeup')).toBeTruthy();
+  });
+  it('shows the speed gap from the bullpens he already charted', async () => {
+    await db.athletes.add(mk('a'));
+    await saveArsenal(db, 'a', nextArsenal(null, { throws: ['circle'], fb: 'run' }));
+    await db.sessions.add({ id: 's', athleteId: 'a', date: '2027-01-02', groupId: null, lane: 1, radar: true, setup: { effort: '90%' } as never, planned: [], status: 'finished', stopped: false, source: 'live', note: '', startedAt: '', finishedAt: '' });
+    await db.pitches.bulkAdd(Array.from({ length: 12 }, (_, i) => ({ id: `s:${i}`, sessionId: 's', athleteId: 'a', date: '2027-01-02', seq: i + 1, pitchType: i % 2 ? 'Changeup' : 'Fastball', call: 'T' as const, mph: i % 2 ? 76 : 78, source: 'live' as const, at: '' })));
+    render(<App />);
+    await go('/athlete/a');
+    const g = await screen.findByRole('group', { name: 'Speed gap' });
+    expect(within(g).getByText('Circle changeup: 2.0 mph slower')).toBeTruthy();
+    expect(g.textContent).toContain('71 to 73');
+    expect(g.textContent).toContain('Close to his fastball.');
   });
 });

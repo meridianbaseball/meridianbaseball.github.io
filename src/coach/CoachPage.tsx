@@ -315,7 +315,7 @@ function PlayerDetail({ p, team, today, onChange }: { p: RemotePlayer; team: Tea
         {saveError && <p className="error" role="alert">{saveError}</p>}
       </section>
       <MyPitches value={p.arsenal} coach onSave={async (x) => { await setPlayerArsenal(sb(), p.id, x); await onChange(); }} />
-      <details className="panel fold"><summary><span className="fold-title">What pairs well</span></summary><div className="fold-body"><Pairings value={p.arsenal} coach onSave={async (x) => { await setPlayerArsenal(sb(), p.id, x); await onChange(); }} /></div></details>
+      <details className="panel fold"><summary><span className="fold-title">What pairs well</span></summary><div className="fold-body"><Pairings value={p.arsenal} coach pens={team.pens.filter((x) => x.player_id === p.id).map((x) => x.summary)} onSave={async (x) => { await setPlayerArsenal(sb(), p.id, x); await onChange(); }} /></div></details>
       {!p.working_on && p.focus.length > 0 && <p><strong>Focus:</strong> {p.focus.join('; ')}</p>}
       <section className="panel"><h2>Note to him</h2><CoachNoteBox key={p.id + (p.coach_note_at ?? '')} note={p.coach_note ?? ''} at={p.coach_note_at} onSave={async (t) => { await setCoachNote(sb(), p.id, t); await onChange(); }} /></section>
       <section className="panel"><h2>Athletic trainer</h2><OwnPlanEditor key={p.id + p.trainer_program.join('|') + p.trainer_note} lines={p.trainer_program} note={p.trainer_note} onSave={async (l, n) => { await setTrainerProgram(sb(), p.id, l, n); await onChange(); }} /></section>

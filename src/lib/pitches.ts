@@ -26,6 +26,19 @@ export interface Pitch {
   move: [number, number]; slower: boolean;
 }
 
+/** What each pitch does best in the big leagues. Every pitch of the 2025 and 2026 MLB regular seasons, Baseball Savant; each line held in both.
+ *  Only for pitches that data has a name for. Strikes are a share of all pitches, misses of swings, chases of pitches off the plate. */
+const CHANGE_BEST = 'Getting hitters to chase, mostly ones who bat from the other side.';
+const CURVE_BEST = 'Putting hitters away with two strikes.';
+const SINKER_BEST = 'Strikes and ground balls. The pitch thrown for a strike most often.';
+const SLIDER_BEST = 'Misses, and it\u2019s the slow pitch thrown for a strike most often.';
+const BEST: Record<string, string> = {
+  fourSeam: 'Strikes, and misses when it\u2019s up.', twoSeam: SINKER_BEST, sinker: SINKER_BEST, oneSeam: SINKER_BEST, cutter: 'Strikes.',
+  circle: CHANGE_BEST, threeFinger: CHANGE_BEST, kick: CHANGE_BEST, vulcan: CHANGE_BEST, splitter: 'Misses and chases. The most of any pitch.',
+  curve: CURVE_BEST, curve126: CURVE_BEST, knuckleCurve: CURVE_BEST, slider: SLIDER_BEST, gyro: SLIDER_BEST, sweeper: 'Hitters who bat from the same side you throw.',
+};
+export const bestFor = (id: string): string | undefined => BEST[id];
+
 const TWO: Tip[] = [{ x: 0 }, { x: 25 }];
 const THREE: Tip[] = [{ x: 0 }, { x: 25 }, { x: -25 }];
 export const PITCHES: readonly Pitch[] = [
@@ -91,14 +104,14 @@ export const RULES: readonly Rule[] = [
   { when: { bb: 'down' }, role: 'ch', picks: ['circle', 'threeFinger'], why: 'Your breaking ball already goes straight down, so a changeup that fades gives you a side-to-side pitch.' },
   { when: { bb: 'tight' }, role: 'ch', picks: ['circle', 'threeFinger', 'kick'], why: 'Your breaking ball is hard and short, so you need something clearly slower.' },
   { when: { slot: 'low' }, role: 'ch', picks: ['circle', 'vulcan'], why: 'A lower arm slot already moves the ball to your arm side, which is what a circle change does.' },
-  { when: { slot: 'high' }, role: 'ch', picks: ['threeFinger', 'kick', 'splitter'], why: 'From a high slot it\u2019s easier to make a changeup drop than fade.' },
+  { when: { slot: 'high' }, role: 'ch', picks: ['threeFinger', 'kick', 'splitter'], why: 'Changeups get plenty of misses from a high slot. Make it clearly slower than your fastball.' },
 
   { when: { fb: 'ride' }, role: 'bb', picks: ['curve126', 'curve', 'knuckleCurve', 'gyro'], why: 'Fastball up, curveball down. They start on the same line and split apart.' },
   { when: { fb: 'run' }, role: 'bb', picks: ['slider', 'sweeper', 'curve'], why: 'Your fastball runs to your arm side. A slider goes the other way.' },
-  { when: { fb: 'sink' }, role: 'bb', picks: ['slider', 'curve', 'sweeper'], why: 'Your sinker goes to your arm side, so the hitter has to cover both sides of the plate.' },
+  { when: { fb: 'sink' }, role: 'bb', picks: ['sweeper', 'slider', 'curve'], why: 'Your sinker goes to your arm side and a sweeper goes the other way, so the hitter has to cover both sides of the plate.' },
   { when: { fb: 'cut' }, role: 'bb', picks: ['curve', 'curve126', 'knuckleCurve'], why: 'A slider can look too much like a fastball that cuts. A curveball gives you a different speed and more drop.' },
   { when: { fb: 'straight' }, role: 'bb', picks: ['slider', 'gyro', 'curve'], why: 'A late, hard break off a straight fastball is tough to tell apart early.' },
-  { when: { slot: 'high' }, role: 'bb', picks: ['curve126', 'curve', 'knuckleCurve', 'gyro'], why: 'A high arm slot gets on top of the ball, which helps it go down.' },
+  { when: { slot: 'high' }, role: 'bb', picks: ['curve126', 'slider', 'curve', 'knuckleCurve'], why: 'A high arm slot gets on top of the ball, which helps it go down.' },
   { when: { slot: 'mid' }, role: 'bb', picks: ['slider', 'curve', 'sweeper'], why: 'Three quarter can make a slider or a curveball. Keep the one you can throw for a strike.' },
   { when: { slot: 'low' }, role: 'bb', picks: ['sweeper', 'slider'], why: 'A lower arm slot gets around the ball, which helps it go sideways.' },
   { when: { ch: 'fade' }, role: 'bb', picks: ['slider', 'sweeper', 'curve'], why: 'Your changeup goes to your arm side. This goes the other way.' },
@@ -137,12 +150,13 @@ export function pairings(a: Pick<Arsenal, Q | 'throws'>): Pairing[] {
 export function mixes(a: Pick<Arsenal, Q>): string[] {
   const out: string[] = [];
   if (a.bb && a.bb !== 'none') {
-    if (a.fb === 'ride' && (a.bb === 'down' || a.bb === 'both')) out.push('Fastball at the top of the zone, then your breaking ball started at the same spot.');
+    if (a.fb === 'ride' && (a.bb === 'down' || a.bb === 'both')) out.push('Fastball at the top of the zone, then your breaking ball down.');
     else if ((a.fb === 'run' || a.fb === 'sink') && a.bb !== 'down') out.push('Fastball on your arm side, breaking ball on your glove side. Make him cover both.');
     else if (a.fb === 'cut' && (a.bb === 'side' || a.bb === 'tight')) out.push('Your fastball and breaking ball go the same way, so change the speed and height between them.');
-    else if (a.fb) out.push('Throw your fastball and breaking ball at the same starting spot, so they look alike early.');
+    else if (a.fb) out.push('Finish your breaking ball at the bottom edge of the zone or just below. Where it ends up matters most.');
   }
-  if (a.ch && a.ch !== 'none') out.push('Changeup with the same arm speed as your fastball. The slower it gets there, the more he\u2019s out in front.');
+  if (a.ch && a.ch !== 'none') out.push('Changeup with the same arm speed as your fastball, started on the same line. The slower it gets there, the more he\u2019s out in front.');
+  if (a.ch && a.ch !== 'none' && a.bb && a.bb !== 'none') out.push('Try two different slow pitches in a row, like a changeup right after a breaking ball. Big league hitters miss the second one a little more.');
   if (a.ch === 'fade') out.push('A fading changeup is good against a hitter who bats from the other side.');
   return out;
 }
