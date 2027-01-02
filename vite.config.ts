@@ -1,7 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
-import { readdirSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readdirSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
 const BUILD = new Date().toISOString().slice(0, 16).replace('T', ' ');
 
@@ -11,8 +11,11 @@ function serviceWorker(): Plugin {
   return {
     name: 'pitching-lab-sw',
     apply: 'build',
-    generateBundle(_, bundle) {
-      const files = ['./', './index.html', './plan.html', './staff.html', ...readdirSync('public').map((f) => `./${f}`), ...Object.keys(bundle).filter((f) => f !== 'index.html' && f !== 'plan.html' && f !== 'staff.html').map((f) => `./${f}`)];
+    // After everything is written, from what is really there. Vite drops some files late, and one name on this list
+    // that is missing from the site stops every phone from ever getting a new version.
+    writeBundle({ dir }) {
+      const out = dir!;
+      const files = ['./', ...readdirSync(out, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.name !== 'sw.js' && !f.name.startsWith('.')).map((f) => `./${join(f.parentPath, f.name).slice(out.length + 1).replaceAll('\\', '/')}`)];
       const source = `// Generated at build time. Version ${BUILD}.
 const CACHE = ${JSON.stringify('pitching-lab-' + BUILD)};
 const FILES = ${JSON.stringify([...new Set(files)])};
@@ -41,7 +44,7 @@ self.addEventListener('fetch', (e) => {
   })());
 });
 `;
-      this.emitFile({ type: 'asset', fileName: 'sw.js', source });
+      writeFileSync(join(out, 'sw.js'), source);
     },
   };
 }
