@@ -167,7 +167,8 @@ export function LaneView({ lane }: { lane: Lane }) {
 
   async function undo() {
     setOpenSeq(null);
-    const r = await undoLast(db, s.id);
+    if (!last) return;
+    const r = await undoLast(db, s.id, last.id);
     setLast(null);
     setMsg(r ? `Removed pitch ${r.seq}.` : '');
     if (r) setType(r.pitchType);
@@ -254,7 +255,7 @@ export function LaneView({ lane }: { lane: Lane }) {
           ) : (
             <span>{msg}</span>
           )}
-          {rows.length > 0 && s.status === 'open' && <button className="btn small" onClick={undo}>Undo last</button>}
+          {last && s.status === 'open' && <button className="btn small" onClick={undo}>Undo last</button>}
         </div>
       )}
 

@@ -7,6 +7,7 @@ import type { Table, Transaction } from 'dexie';
 import type { LabDB } from '../db';
 import type { Athlete } from '../types';
 import { isOwner } from './me';
+import { renumber } from './bullpen';
 
 /** Every table on the phone that is saved, by its name on the server. */
 export const KINDS = ['athletes', 'memory', 'reviews', 'confusions', 'retention', 'intakes', 'health', 'plans', 'checkins', 'concerns', 'sessions', 'pitches', 'otherThrows', 'depth', 'tests', 'schedule', 'away', 'armTests'] as const;
@@ -188,8 +189,17 @@ async function syncSettings(sb: SupabaseClient, team: string): Promise<number> {
 
 const OVERLAP = 30_000;
 
-/** One round trip: send what changed here, then bring in what changed elsewhere. Safe to run again and again. */
-export async function syncCloud(db: LabDB, sb: SupabaseClient): Promise<CloudResult> {
+let running: Promise<CloudResult> | null = null;
+/**
+ * One round trip: send what changed here, then bring in what changed elsewhere. Safe to run again and again.
+ * The background loop and the live chart screen both call it; a call while one is running shares that one.
+ */
+export function syncCloud(db: LabDB, sb: SupabaseClient): Promise<CloudResult> {
+  if (!running) running = syncOnce(db, sb).finally(() => { running = null; });
+  return running;
+}
+
+async function syncOnce(db: LabDB, sb: SupabaseClient): Promise<CloudResult> {
   const team = await teamId(sb);
   const out: CloudResult = { sent: 0, received: 0 };
 
@@ -225,6 +235,7 @@ export async function syncCloud(db: LabDB, sb: SupabaseClient): Promise<CloudRes
       quiet.add(tx);
       // Read inside the transaction: a tap on this phone is either already on the list or waits its turn after this.
       const waiting = readOutbox();
+      const cards = new Set<string>();
       for (const r of rows) {
         const kind = r.kind as Kind;
         if (!KINDS.includes(kind) || !shares(kind) || waiting[key(r)]) continue;
@@ -232,7 +243,12 @@ export async function syncCloud(db: LabDB, sb: SupabaseClient): Promise<CloudRes
         const id = parseRid(r.rid);
         if (r.deleted || !r.data) await t.delete(id);
         else await t.put(fromServer(kind, r.data, await t.get(id)));
+        if (kind === 'pitches' && typeof r.data?.sessionId === 'string') cards.add(r.data.sessionId);
         out.received++;
+      }
+      // Two coaches on one card: put pitch numbers back in throwing order, the same way on every phone.
+      for (const card of cards) {
+        for (const p of renumber(await db.pitches.where('sessionId').equals(card).toArray())) await db.pitches.update(p.id, { seq: p.seq });
       }
     });
   }

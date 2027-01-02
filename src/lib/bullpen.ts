@@ -284,8 +284,32 @@ export async function startGroup(db: LabDB, athleteIds: string[], radarLane = 1,
  * The one card a pitcher uses on this phone today. Coming back after a break resumes it;
  * a finished card that still has room is reopened. Every card takes radar readings.
  */
+/**
+ * A pitcher's bullpen card for the day has the same id on every coach's phone, so a second coach who opens him
+ * (even before the first coach's pitches have arrived) adds to the same card instead of starting another.
+ */
+export const chartCardId = (athleteId: string, date: string) => `chart:${athleteId}:${date}`;
+
+/**
+ * Pitch numbers in the order the pitches were thrown. Two coaches tapping at nearly the same moment can both save
+ * "pitch 5"; once both reach a phone, every phone puts them in time order the same way, so they agree.
+ * Returns only the pitches whose number changes.
+ */
+export function renumber(rows: readonly PitchRecord[]): PitchRecord[] {
+  const sorted = [...rows].sort((x, y) => x.at.localeCompare(y.at) || x.seq - y.seq || x.id.localeCompare(y.id));
+  const seqs = rows.map((r) => r.seq);
+  if (new Set(seqs).size === seqs.length) return []; // no repeats: leave the numbers as charted
+  return sorted.map((r, i) => ({ ...r, seq: i + 1 })).filter((r, i) => sorted[i].seq !== r.seq);
+}
+
 export async function getOrStartCard(db: LabDB, athleteId: string, date = boiseDate(), settings: PracticeSettings = getSettings()): Promise<string> {
   return db.transaction('rw', db.sessions, async () => {
+    const fixed = chartCardId(athleteId, date);
+    const shared = await db.sessions.get(fixed);
+    if (shared) {
+      if (shared.status !== 'open' && !shared.stopped) await db.sessions.update(fixed, { status: 'open', finishedAt: null });
+      return fixed;
+    }
     const mine = (await db.sessions.where('athleteId').equals(athleteId).filter((s) => s.date === date && s.source === 'live' && !s.groupId && !s.stopped).toArray())
       .sort((x, y) => y.startedAt.localeCompare(x.startedAt));
     const open = mine.find((s) => s.status === 'open');
@@ -294,7 +318,7 @@ export async function getOrStartCard(db: LabDB, athleteId: string, date = boiseD
       await db.sessions.update(mine[0].id, { status: 'open', finishedAt: null });
       return mine[0].id;
     }
-    const id = newId();
+    const id = fixed;
     // Most pitchers keep the same spot on the rubber, so start from his last bullpen's.
     const before = (await db.sessions.where('athleteId').equals(athleteId).toArray()).filter((s) => s.setup?.rubber).sort((x, y) => y.startedAt.localeCompare(x.startedAt));
     const rubber = before[0]?.setup.rubber ?? '';
@@ -342,11 +366,14 @@ export async function recordPitch(db: LabDB, sessionId: string, input: { pitchTy
   });
 }
 
-/** Removes the most recent pitch on a card. */
-export async function undoLast(db: LabDB, sessionId: string): Promise<PitchRecord | null> {
+/**
+ * Removes a pitch this phone just saved. With two coaches on one card, "the last pitch" could be the other coach's,
+ * so the screen passes the one it saved; without it, the newest pitch goes.
+ */
+export async function undoLast(db: LabDB, sessionId: string, id?: string): Promise<PitchRecord | null> {
   return db.transaction('rw', db.pitches, async () => {
     const rows = await db.pitches.where('sessionId').equals(sessionId).sortBy('seq');
-    const last = rows[rows.length - 1];
+    const last = id ? rows.find((r) => r.id === id) : rows[rows.length - 1];
     if (!last) return null;
     await db.pitches.delete(last.id);
     return last;

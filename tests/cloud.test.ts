@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { LabDB } from '../src/db';
 import { NotACoach, cloudOn, pendingCount, startRestore, syncCloud, turnOn, watch, wipePhone } from '../src/lib/cloud';
-import { addConcern, resolveConcern, saveCheckIn } from '../src/lib/bullpen';
+import { addConcern, boiseDate, chartCardId, getOrStartCard, recordPitch, resolveConcern, saveCheckIn, undoLast } from '../src/lib/bullpen';
 import { setCoachMe } from '../src/lib/me';
 import type { Athlete } from '../src/types';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -153,6 +153,35 @@ describe('two coaches on the same records', () => {
     startRestore();
     await syncCloud(b, server.sb);
     phoneB = snapshot();
+  });
+
+  it('one bullpen on two phones: same card, a coach hands off mid-bullpen, pitch numbers end up in throwing order', async () => {
+    const tick = () => new Promise((r) => setTimeout(r, 3));
+    const today = boiseDate();
+    // Coach A starts him; coach B opens him before anything has synced. Same card either way.
+    const idA = await onA(() => getOrStartCard(a, 'x1', today));
+    const idB = await onB(() => getOrStartCard(b, 'x1', today));
+    expect(idA).toBe(chartCardId('x1', today));
+    expect(idB).toBe(idA);
+    await onA(async () => { await recordPitch(a, idA, { pitchType: 'Fastball', call: 'T', mph: 74 }); await tick(); await recordPitch(a, idA, { pitchType: 'Fastball', call: 'Z', mph: 75 }); });
+    await tick();
+    // B taps before A's pitches arrive: B also thinks this is pitch 1.
+    const mine = await onB(() => recordPitch(b, idB, { pitchType: 'Changeup', call: 'O', mph: null }));
+    expect(mine.seq).toBe(1);
+    await syncA(); await syncB(); await syncA();
+    for (const d of [a, b]) {
+      expect(await d.sessions.where('athleteId').equals('x1').count()).toBe(1);
+      const rows = (await d.pitches.where('sessionId').equals(idA).toArray()).sort((x, y) => x.seq - y.seq);
+      expect(rows.map((r) => [r.seq, r.call])).toEqual([[1, 'T'], [2, 'Z'], [3, 'O']]);
+    }
+    // After the hand-off, B picks up at the next number.
+    await tick();
+    expect((await onB(() => recordPitch(b, idB, { pitchType: 'Fastball', call: 'T', mph: null }))).seq).toBe(4);
+    // Undo on B takes back B's pitch, never A's.
+    const undone = await onB(() => undoLast(b, idB, mine.id));
+    expect(undone?.call).toBe('O');
+    await syncB(); await syncA();
+    expect((await a.pitches.where('sessionId').equals(idA).toArray()).map((r) => r.call).sort()).toEqual(['T', 'T', 'Z']);
   });
 
   it('check-ins and holds made on both phones at once all survive, in the order they happened', async () => {

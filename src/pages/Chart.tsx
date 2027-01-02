@@ -3,6 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { db, displayName } from '../db';
 import { Photo, navigate } from '../components/common';
+import { cloudOn, onCloudChange, pendingCount, syncCloud } from '../lib/cloud';
+import { ensureCoach } from '../lib/playerApp';
 import { BOX_LIMIT, boiseDate, getOrStartCard, getSettings, loadDay } from '../lib/bullpen';
 import type { Athlete } from '../types';
 import { LaneView } from './Lanes';
@@ -10,6 +12,8 @@ import { NeedsArmFeel } from '../components/NeedsArmFeel';
 import { HelpersAndPaper, PracticeSetting } from '../components/PracticeTools';
 
 const ACTIVE = 'chart.active';
+/** How often the chart screen checks for other coaches' pitches. */
+export const LIVE_MS = 3000;
 
 /**
  * One screen for charting any number of pitchers. Tap a name to chart him; tap another name to switch.
@@ -32,6 +36,25 @@ export function Chart({ pick }: { pick?: string | null }) {
   const [picking, setPicking] = useState(false);
   const [settings, setSettings] = useState(getSettings);
   const [error, setError] = useState('');
+
+  // Live while charting: every few seconds, and right after a pitch is saved here, so another coach's phone
+  // (and the pitching coach's, on the other mound) shows the same card within seconds.
+  useEffect(() => {
+    if (!cloudOn()) return;
+    let soon: ReturnType<typeof setTimeout> | undefined;
+    const go = () => {
+      if (document.visibilityState === 'hidden' || !navigator.onLine) return;
+      void ensureCoach().then((sb) => syncCloud(db, sb)).catch(() => undefined);
+    };
+    const t = setInterval(go, LIVE_MS);
+    const off = onCloudChange(() => {
+      if (!pendingCount()) return;
+      clearTimeout(soon);
+      soon = setTimeout(go, 300);
+    });
+    go();
+    return () => { clearInterval(t); clearTimeout(soon); off(); };
+  }, []);
 
   useEffect(() => {
     if (!active) return;
