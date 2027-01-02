@@ -27,6 +27,8 @@ import { useTopOn } from '../components/common';
 import { shrinkPhoto } from './photo';
 import { NextUp, TeamSchedule, useTeamSchedule } from '../components/ScheduleList';
 import { FirstGame } from '../components/FirstGame';
+import { loadReviews } from '../lib/gripReviews';
+import type { Reviews } from '../lib/grips';
 import { isPitcher } from '../lib/positions';
 import { MentalPanel, PlayerSigns, useMySigns, type SignsStart } from '../components/Signs';
 import { CameBoard, ImHere } from '../components/Attendance';
@@ -228,7 +230,10 @@ function Pitches({ me, value, onChange }: { me: RemotePlayer; value: Arsenal | n
   const [pens, setPens] = useState<BullpenSummary[]>([]);
   // The speed gap is extra: with no connection the rest of the page still works, and Bullpens says what went wrong.
   useEffect(() => { let live = true; player.bullpens(me.id).then((r) => { if (live) setPens(r); }, () => undefined); return () => { live = false; }; }, [me.id]);
-  return <><HalfCard /><MyPitches value={value} onSave={save} /><Pairings value={value} onSave={save} pens={pens} /><PitchLibrary value={value} onSave={save} /></>;
+  const [reviews, setReviews] = useState<Reviews>({});
+  // Until the approved list arrives, or with no connection, the grip shows in words.
+  useEffect(() => { let live = true; loadReviews(client('player')).then((r) => { if (live) setReviews(r); }, () => undefined); return () => { live = false; }; }, []);
+  return <><HalfCard /><MyPitches value={value} onSave={save} /><Pairings value={value} onSave={save} pens={pens} /><PitchLibrary value={value} onSave={save} reviews={reviews} pens={pens} /></>;
 }
 
 /** A position player's app: the schedule, his coach's note, and what he is working on in each part. No arm check-in and no throwing plan. */

@@ -1,3 +1,4 @@
+import { GRIPS } from '../src/lib/grips';
 import { answered, saveTrack } from '../src/lib/track';
 import { blankTest } from '../src/lib/testDay';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -681,6 +682,18 @@ describe('position players', () => {
 });
 
 describe('pitches', () => {
+  it('a pitcher sees the grips a coach approved, and nothing to approve', async () => {
+    server.tables.grip_reviews = [{ pitch_id: 'sinker', rev: GRIPS.sinker.rev, status: 'ok', note: '' }];
+    server.session = { user: { id: 'u1' }, access_token: 't' };
+    const user = userEvent.setup();
+    render(<PlanPage />);
+    await user.click(await screen.findByRole('link', { name: 'Pitches' }));
+    const card = (name: string) => screen.getAllByText(name).find((e) => e.closest('details.fold'))!.closest('details')! as HTMLElement;
+    await user.click(within(card('Sinker')).getByText('Sinker'));
+    expect(await within(card('Sinker')).findByText('Ways to hold it')).toBeTruthy();
+    expect(within(card('Cutter')).getByText('Grip:')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+  });
   it('he picks a pitch and one to learn, sees what pairs, and it lands on the coach phone', async () => {
     await clearAll(db);
     const now = new Date().toISOString();

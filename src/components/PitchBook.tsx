@@ -1,12 +1,14 @@
 // Pitches: the library with grips and videos, what he throws, and what would pair with it. The same parts show in the player's app,
 // on his page in the coach app and in the coach view.
-import { useState, type ReactNode } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import type { Arsenal } from '../types';
 import { bestFor, BLANK_ARSENAL, FAMILIES, HALF_VIDEO, PITCHES, QUESTIONS, ROLE_TITLE, mixes, nextArsenal, pairings, pitchById, videoId, type Pitch } from '../lib/pitches';
-import { MIN_READS, fastballNow, gaps, speedRange } from '../lib/pitchGap';
+import { MIN_READS, fastballNow, gaps, pitchSpeed, speedRange } from '../lib/pitchGap';
 import type { BullpenSummary } from '../lib/playerApp';
 import { WatchVideo } from '../plan/videos';
-import { GripPic, MovePic } from './PitchPics';
+import { GRIPS, approved, standing, toCheck, type Review, type Reviews } from '../lib/grips';
+import { GripCard } from './GripCard';
+import { MovePic } from './PitchPics';
 
 type Save = (a: Arsenal) => Promise<unknown>;
 const handOf = (v: Arsenal | null | undefined, fallback?: string): 'R' | 'L' => ((v?.hand || fallback) === 'L' ? 'L' : 'R');
@@ -29,21 +31,24 @@ export function HalfCard({ more }: { more?: ReactNode }) {
   return (
     <section className="panel half-card" aria-labelledby="half-h">
       <h2 id="half-h">Every pitch: cut the ball in half</h2>
-      <div className="half-row">
-        <GripPic p={PITCHES[0]} hand="R" />
         <div>
           <p>Middle finger on top, thumb right under it. Together they cut the ball in half.</p>
           <p>Now you&rsquo;re pushing through the center, so the ball goes where your hand goes. Off to one side, it slides off that way.</p>
           <p className="hint">Tom House says an eighth of an inch off center is about eight inches at the plate.</p>
         </div>
-      </div>
       <WatchVideo id={HALF_VIDEO} label="Watch Tom House" />
       {more}
     </section>
   );
 }
 
-export function PitchLibrary({ value, onSave, hand, extra }: { value?: Arsenal | null; onSave?: Save; hand?: string; extra?: (p: Pitch) => ReactNode }) {
+/** A coach's check on each 3D grip. */
+export interface GripCheck { onReview: (r: Review) => Promise<void> }
+
+/** reviews: which 3D grips are approved. Without `check` (players), a picture shows only once it is. */
+export function PitchLibrary({ value, onSave, hand, extra, reviews = {}, check, pens = [] }: { value?: Arsenal | null; onSave?: Save; hand?: string; extra?: (p: Pitch) => ReactNode; reviews?: Reviews; check?: GripCheck; pens?: readonly BullpenSummary[] }) {
+  // One ball is drawn at a time per open pitch, and only while it is open.
+  const [open, setOpen] = useState<readonly string[]>([]);
   const { busy, change, error } = useSave(value, onSave);
   const [own, setOwn] = useState<'R' | 'L' | null>(null);
   const h = own ?? handOf(value, hand);
@@ -55,21 +60,23 @@ export function PitchLibrary({ value, onSave, hand, extra }: { value?: Arsenal |
         {(['R', 'L'] as const).map((x) => <button key={x} type="button" className={`seg-b ${h === x ? 'on' : ''}`} aria-pressed={h === x} onClick={() => pick(x)}>{x === 'R' ? 'Right-handed' : 'Left-handed'}</button>)}
       </div>
       {error}
+      {check && <p className="big-line">{toCheck(reviews) ? `${toCheck(reviews)} of ${PITCHES.length} grips to check` : 'Every grip is checked'}</p>}
       {FAMILIES.map((f) => (
         <div key={f.id}>
           <h2>{f.title}</h2>
           {PITCHES.filter((p) => p.family === f.id).map((p) => (
-            <details key={p.id} className="panel fold" id={`pitch-${p.id}`}>
-              <summary><span className="fold-title">{p.name}</span><span className="fold-value">{throws.includes(p.id) ? 'Throws it' : value?.learn === p.id ? 'Learning' : p.ask ? 'Ask first' : ''}</span></summary>
+            <details key={p.id} className="panel fold" id={`pitch-${p.id}`} onToggle={(e) => { const now = e.currentTarget.open; setOpen((o) => (now ? [...o.filter((x) => x !== p.id), p.id] : o.filter((x) => x !== p.id))); }}>
+              <summary><span className="fold-title">{p.name}</span><span className="fold-value">{check ? { ok: 'Approved', fix: 'Needs a fix', check: 'Check it' }[standing(reviews, p.id)] : throws.includes(p.id) ? 'Throws it' : value?.learn === p.id ? 'Learning' : p.ask ? 'Ask first' : ''}</span></summary>
               <div className="fold-body">
                 <p>{p.does}</p>
                 {bestFor(p.id) && <p><strong>Best for, in the big leagues:</strong> {bestFor(p.id)}</p>}
+                {check || approved(reviews, p.id)
+                  ? open.includes(p.id) && <GripCard id={p.id} name={p.name} hand={h} speed={pitchSpeed(p.id, pens)} />
+                  : <><p><strong>Grip:</strong> {p.grip}</p><p><strong>Hand:</strong> {p.hand}</p></>}
                 <div className="pitch-pics">
-                  <figure><GripPic p={p} hand={h} /><figcaption>From the hitter&rsquo;s side</figcaption></figure>
                   <figure><MovePic p={p} hand={h} /><figcaption>From the mound{p.slower ? ', slower' : ''}</figcaption></figure>
                 </div>
-                <p><strong>Grip:</strong> {p.grip}</p>
-                <p><strong>Hand:</strong> {p.hand}</p>
+                {check && <CheckGrip key={`${reviews[p.id]?.status}-${reviews[p.id]?.note}`} id={p.id} reviews={reviews} onReview={check.onReview} />}
                 {p.ask && <p><strong>Ask your coach first.</strong> {p.ask}</p>}
                 <WatchVideo id={videoId(p.id)} />
                 {onSave && (
@@ -85,6 +92,39 @@ export function PitchLibrary({ value, onSave, hand, extra }: { value?: Arsenal |
         </div>
       ))}
     </section>
+  );
+}
+
+/** Approve this grip for the pitchers, or say what's wrong with it. */
+function CheckGrip({ id, reviews, onReview }: { id: string; reviews: Reviews; onReview: GripCheck['onReview'] }) {
+  const was = standing(reviews, id);
+  const [writing, setWriting] = useState(false);
+  const [note, setNote] = useState(was === 'fix' ? reviews[id].note : '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const send = async (status: Review['status'], text: string) => {
+    setBusy(true);
+    setError('');
+    try { await onReview({ pitch_id: id, rev: GRIPS[id].rev, status, note: text }); } catch (e) { setError((e as Error).message || 'That didn\u2019t save.'); } finally { setBusy(false); }
+  };
+  return (
+    <div className="grip-check" role="group" aria-label="Your check">
+      <p><strong>{was === 'ok' ? 'Approved. Your pitchers see this grip.' : was === 'fix' ? 'Needs a fix. Your pitchers don\u2019t see it.' : 'Is this grip right? Pitchers see it once you approve it.'}</strong></p>
+      {was === 'fix' && !writing && <p>{reviews[id].note}</p>}
+      {!GRIPS[id].pros.length && <p className="hint">No big leaguer&rsquo;s own description of this grip was found, so check it closely.</p>}
+      {writing ? (
+        <form className="stack" onSubmit={(e: FormEvent) => { e.preventDefault(); void send('fix', note.trim()); }}>
+          <label>What&rsquo;s wrong with it?<textarea value={note} onChange={(e) => setNote(e.target.value)} required maxLength={500} /></label>
+          <div className="row"><button className="btn primary" disabled={busy || !note.trim()}>Save</button><button type="button" className="btn ghost" onClick={() => setWriting(false)}>Cancel</button></div>
+        </form>
+      ) : (
+        <div className="row">
+          {was !== 'ok' && <button type="button" className="btn primary" disabled={busy} onClick={() => void send('ok', '')}>Approve</button>}
+          <button type="button" className="btn" disabled={busy} onClick={() => setWriting(true)}>{was === 'ok' ? 'Take it back' : was === 'fix' ? 'Change the note' : 'Needs a fix'}</button>
+        </div>
+      )}
+      {error && <p className="error" role="alert">{error}</p>}
+    </div>
   );
 }
 
