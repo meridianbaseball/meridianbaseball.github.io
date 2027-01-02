@@ -1,4 +1,5 @@
 import { TodayRoll } from '../components/Attendance';
+import { SignInHere } from '../components/SignInHere';
 import { Holds } from '../components/Holds';
 import { BackupNudge } from '../components/Safekeeping';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -63,6 +64,7 @@ export function Roster() {
         <button className="btn primary" onClick={() => navigate(side === 'field' ? '/athlete/new?side=field' : '/athlete/new')}>Add player</button>
       </header>
       <FirstGame game={keptFirstGame()} today={boiseDate()} />
+      <SignInHere back="/roster" players={athletes.length} />
       <TodayRoll />
       <div className="seg" role="group" aria-label="Who">
         {([['pitch', 'Pitchers', isPitcher], ['field', 'Position players', playsField]] as const).map(([v, label, test]) => (

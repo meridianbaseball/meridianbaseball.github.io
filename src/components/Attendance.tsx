@@ -7,6 +7,7 @@ import { autoHere, boiseTime, checkInOpen, checkMeIn, clearMark, expected, loadC
 import { FIRST_PRACTICE, eventLabel, timeLine, type SchedEvent, type SharedSchedule } from '../lib/schedule';
 import { useCoachEvents } from '../lib/coachSchedule';
 import { boiseDate } from '../lib/bullpen';
+import { playerAppOn } from '../lib/playerApp';
 import { navigate } from './common';
 
 type Get = () => Promise<SupabaseClient>;
@@ -24,7 +25,7 @@ function useRoster(): { people: Mate[]; seen: Seen[] } | undefined {
   }, []);
 }
 
-export function AttendanceCoach({ events, ids = {}, today, getClient, time = boiseTime }: { events: SchedEvent[]; ids?: Record<string, string>; today: string; getClient: Get; time?: () => string }) {
+export function AttendanceCoach({ events, ids = {}, today, getClient, onStart, time = boiseTime }: { /** Puts today on the schedule, for a day nobody planned. */ onStart?: () => Promise<void>; events: SchedEvent[]; ids?: Record<string, string>; today: string; getClient: Get; time?: () => string }) {
   const roster = useRoster();
   const [marks, setMarks] = useState<Mark[] | null>(null);
   const [error, setError] = useState('');
@@ -58,13 +59,16 @@ export function AttendanceCoach({ events, ids = {}, today, getClient, time = boi
     try { await f(await getClient()); await load(); } catch { setError('That didn\u2019t save. Try again.'); } finally { setBusy(false); }
   }
   const e = list.find((x) => x.id === pick) ?? sessionNow(list, today, time());
+  const startToday = onStart && !list.some((x) => x.date === today) && (
+    <button className="btn primary big" disabled={busy} onClick={() => { setPick(''); setBusy(true); void onStart().finally(() => setBusy(false)); }}>Take roll for today</button>
+  );
   const chip = (on: boolean, text: string, go: () => void, name?: string) => <button type="button" className={`chip ${on ? 'on' : ''}`} aria-pressed={on} aria-label={name} disabled={busy} onClick={go}>{text}</button>;
   if (!roster || !marks) return error ? <p className="error" role="alert">{error}</p> : <p className="hint">Loading&hellip;</p>;
   const { people, seen } = roster;
   if (!people.length) return <p className="hint">Add players on the Roster tab first.</p>;
   const board = tally(people, marks, team);
   function roll() {
-    if (!e) return <p className="hint">Roll opens on the day of a practice. Nothing on the schedule has happened yet.</p>;
+    if (!e) return <p className="hint">{startToday ? 'Nothing is on the schedule today. Tap to take roll anyway.' : 'Roll opens on the day of a practice. Nothing on the schedule has happened yet.'}</p>;
     const counts = official(e);
     const who = expected(e, people, ids);
     const markOf = (p: Mate) => marks!.find((m) => m.who === p.id && m.event_id === e.id);
@@ -101,6 +105,7 @@ export function AttendanceCoach({ events, ids = {}, today, getClient, time = boi
       {error && <p className="error" role="alert">{error}</p>}
       <section className="panel" aria-label="Roll call">
         <h2>Roll call</h2>
+        {startToday}
         {e && <label>Session<select value={e.id} onChange={(x) => setPick(x.target.value)}>{list.slice(0, 60).map((x) => <option key={x.id} value={x.id}>{x.date === today ? 'Today' : dayName(x.date)}, {label(x)}</option>)}</select></label>}
         {roll()}
       </section>
@@ -114,11 +119,11 @@ export function AttendanceCoach({ events, ids = {}, today, getClient, time = boi
   );
 }
 
-/** On the Roster tab, on a day with a session: one tap to roll. */
+/** On the Roster tab: one tap to roll. */
 export function TodayRoll() {
   const today = boiseDate();
   const e = sessionNow(sessions(useCoachEvents(), today).filter((x) => x.date === today), today, boiseTime());
-  if (!e) return null;
+  if (!e) return playerAppOn() ? <p><button className="btn" onClick={() => navigate('/attendance')}>Attendance</button></p> : null;
   return <button className="panel next-up" onClick={() => navigate('/attendance')}><span className="hint">Today</span><strong>{label(e)}</strong><span>Roll call</span></button>;
 }
 

@@ -81,6 +81,20 @@ describe('the other coaches\u2019 app', () => {
     expect(await screen.findByText(/Testy/)).toBeTruthy();
   });
 
+  it('the regular page on a new computer says to sign in, and never starts a new team by itself', async () => {
+    const calls: unknown[] = [];
+    vi.stubGlobal('fetch', async (...x: unknown[]) => { calls.push(x); return new Response('{}'); });
+    go('#/roster'); open(false);
+    expect((await screen.findByRole('link', { name: 'Sign in' })).getAttribute('href')).toBe('./staff.html#/roster');
+    go('#/attendance');
+    await screen.findByText('This team has never had a coach login');
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('./staff.html#/attendance');
+    expect(calls).toEqual([]);
+    cleanup(); go('#join=coachsam.pw'); open();
+    await screen.findByText(/Testy/);
+    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
+  });
+
   it('he can add a coach, send a link and fix a name, but not remove one', async () => {
     const user = userEvent.setup();
     const calls: Row[] = [];
