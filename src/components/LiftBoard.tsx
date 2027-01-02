@@ -5,6 +5,7 @@ import { LIFTS, REPS, estMax, liftView, type LiftId, type LiftLog } from '../lib
 import { logs } from '../lib/logs';
 import { EX } from '../plan/plans';
 import { WatchVideo } from '../plan/videos';
+import { MoveAnimation } from '../plan/anim/MoveAnimation';
 
 const short = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
@@ -46,7 +47,7 @@ export function LiftBoard({ getClient, playerId, bodyLb, today, you, blocked, on
             {v.trend.length > 1 && <details className="lift-log"><summary>All {v.trend.length} test days</summary><ul>{[...v.trend].reverse().map((t) => <li key={t.day}>{short(t.day)}: {t.value} lb</li>)}</ul></details>}
             {sets.length > 0 && <ul className="log-list">{sets.map((s) => <li key={s.id}><span>Today: {Number(s.weight_lb)} lb x {s.reps}</span><button className="btn ghost small" onClick={() => { act((a) => a.removeLift(s.id)).catch(() => setError('That didn\u2019t save. Try again.')); }}>Remove</button></li>)}</ul>}
             {!blocked && <AddSet lift={l.id} label={l.label} onSave={(weight_lb, reps) => act((a) => a.addLift({ player_id: playerId, day: today, lift: l.id, weight_lb, reps }))} />}
-            <details className="lift-log"><summary>Video and how</summary><p>{EX[l.id].how}</p><WatchVideo id={l.id} /></details>
+            <LiftHow id={l.id} />
           </section>
         );
       })}
@@ -78,5 +79,15 @@ function AddSet({ lift, label, onSave }: { lift: LiftId; label: string; onSave: 
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn primary" disabled={busy}>Save</button>
     </form>
+  );
+}
+
+function LiftHow({ id }: { id: keyof typeof EX }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="lift-log" onToggle={(e) => setOpen(e.currentTarget.open)}><summary>How to do it</summary>
+      {open && <MoveAnimation id={id} name={EX[id].name} />}
+      <p>{EX[id].how}</p><div className="explain"><WatchVideo id={id} label="See it explained on YouTube" /></div>
+    </details>
   );
 }

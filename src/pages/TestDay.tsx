@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { db, displayName } from '../db';
 import { navigate } from '../components/common';
-import { ExerciseFigure } from '../plan/figures';
+import { MoveAnimation } from '../plan/anim/MoveAnimation';
 import { boiseDate, prettyDate } from '../lib/bullpen';
 import {
   ATTEMPTS, BALL_CHOICES, DEFAULT_BALL, TEST_LABEL, UNIT, USES_BALL, blankTest, best, change, feetInches, hasAny, sideGap, whyNoTest,
@@ -98,7 +98,7 @@ export function HowTo({ which }: { which: keyof typeof HOW }) {
       <button className="btn ghost small" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide how' : 'How to measure'}</button>
       {open && (
         <div className="howto-body">
-          {h.figure && <ExerciseFigure id={h.figure} size={120} />}
+          {h.figure && <MoveAnimation id={h.figure} name={h.title} />}
           <ol>{h.steps.map((s) => <li key={s}>{s}</li>)}</ol>
           {h.video && <p><a href={h.video} target="_blank" rel="noreferrer">Watch how to do it</a></p>}
         </div>

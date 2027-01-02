@@ -20,7 +20,7 @@ export const DAYS: Array<{ id: DayKind; label: string; hint: string }> = [
   { id: 'off', label: 'Off day', hint: 'No throwing' },
 ];
 
-export interface Exercise { id: string; name: string; how: string; /** What it does for him, one line. */ why: string; dose?: string; /** Small heading inside a longer list. */ part?: string; band?: boolean; /** A throwing drill: only on a Good day. */ drill?: boolean; /** Another move he may do instead, by id. */ alt?: string }
+export interface Exercise { id: string; name: string; how: string; /** What it does for him, one line. */ why: string; dose?: string; /** Small heading inside a longer list. */ part?: string; band?: boolean; /** A throwing drill: only on a Good day. */ drill?: boolean; /** Another move he may do instead, by id. */ alt?: string; /** Set when a coach has deleted some of the other ways to do it. */ ways?: string[] }
 
 /** RJ, Dec 31: catch ends with a feel for the changeup. Inside the throws he already makes, never extra. */
 export const CHANGEUP_FINISH = 'As you come back in, use your changeup grip for the last 5 throws.';
@@ -86,7 +86,28 @@ export const EX: Record<string, Exercise> = {
   // How to throw the bullpen he already has. Never adds a pitch.
   pen: { id: 'pen', dose: 'Your planned pitches', name: 'Bullpen', why: 'Practice pitching from the mound.', how: 'Throw to the glove at today\u2019s effort.' },
   penArm: { id: 'penArm', dose: 'Your planned pitches', name: 'Smooth and easy', why: 'Keeps your feel for the mound while your arm stays fresh.', how: 'Same easy effort on every pitch, no radar. Stop if it gets sorer as you throw.' },
+  // Other ways to do a move, for when he has no gear or no room, or needs it easier. Claude's picks. Each does the same job as the move it stands in for.
+  highKnees: { id: 'highKnees', dose: '2 minutes', name: 'Jog in place', why: 'Same job with no room to run.', how: 'Light on your feet, knees coming up, arms moving. Easy enough to talk.' },
+  quickFeet: { id: 'quickFeet', dose: '2 x 10 seconds', name: 'Run in place, slow to fast', why: 'Same job with no room to sprint.', how: 'Start easy and get faster the whole 10 seconds. Stay on the balls of your feet, knees up. Finish at about 90%, never all-out. Rest between the two.' },
+  bentITY: { id: 'bentITY', dose: '6 of each, empty hands', name: 'Bent-over I-T-Y\u2019s', why: 'Same muscles with no bands.', how: 'Push your hips back and lean over with a flat back, arms hanging. Raise both arms past your ears for the I, straight out for the T, and in between for the Y. Thumbs up. Slow on the way down, and do not shrug.' },
+  wallPushReach: { id: 'wallPushReach', dose: '1 x 10, easy', name: 'Wall push-ups with a reach', why: 'Warms up your chest and shoulder blades with no bands.', how: 'Hands on a wall or fence at chest height, feet back. Bring your chest toward it, push away, then keep your elbows straight and reach a little farther so your upper back rounds.' },
+  armCircles: { id: 'armCircles', dose: '10 each way', name: 'Arm circles', why: 'Gets your shoulder moving with no bands.', how: 'Arms straight out to your sides. Start with small circles and let them get bigger. Loose and easy, then go the other way.' },
+  ballSqueeze: { id: 'ballSqueeze', dose: '5 x 5 seconds', name: 'Two-finger ball squeeze', why: 'Turns on your grip and forearm with no weights.', how: 'Hold a baseball like your fastball, two fingers on top and your thumb under it. Squeeze hard for 5 seconds, then let go. Just before you throw, so stop at 5.' },
+  bandEr: { id: 'bandEr', dose: '1 x 10 to 15, light', name: 'Standing rotate out with a band', why: 'Same brakes, standing up, with a band.', how: 'Stand with your glove side toward the fence and the band in your throwing hand. Elbow tucked at your side and bent 90 degrees, thumb up. Turn your hand out, then take 3 seconds to come back. Your elbow never leaves your side.', band: true },
+  bentYT: { id: 'bentYT', dose: '1 x 10 to 15 each, empty hands', name: 'Bent-over Y and T raises', why: 'Same muscles when there is nowhere to lie down.', how: 'Push your hips back and lean over with a flat back, arms hanging. Raise your arms into a Y, thumbs up, 3 seconds down. Then into a T. Do not swing or stand up as you lift.' },
+  dumbbellTurns: { id: 'dumbbellTurns', dose: '1 x 10 to 15 each way, light', name: 'Dumbbell turns', why: 'Same muscles when you have no bat.', how: 'Sit with your forearm on your leg and hold a light dumbbell by one end, so the weight sticks out past your thumb. Turn it slowly palm down, then palm up.' },
+  kneePushUpPlus: { id: 'kneePushUpPlus', dose: '1 x 10 to 15', name: 'Push-up plus on your knees', why: 'Same muscles, easier.', how: 'Knees on the floor, straight line from your knees to your head. Do a push-up. At the top, keep your elbows straight and push the floor away until your upper back rounds a little. Hold 1 second.' },
+  twoLegBridge: { id: 'twoLegBridge', dose: '2 x 10, 2-second hold', name: 'Two-leg bridge', why: 'Same muscles, easier.', how: 'Both feet flat. Drive through your heels, hips level, no arching. Feel it in your glutes, not your low back.' },
 };
+
+/** Other ways to do a move, on any day it shows up. Nothing here is harder on the arm than the move itself. The choices that are only for a
+ * normal arm stay on the plan as `alt`. */
+export const OTHER_WAYS: Record<string, string[]> = {
+  jog: ['highKnees'], buildUps: ['quickFeet'], bandITY: ['bentITY'], bandChestFly: ['wallPushReach'], forwardThrow: ['armCircles'], squeezeCarry: ['ballSqueeze'],
+  sideLyingEr: ['bandEr'], proneYT: ['bentYT'], hammerTurns: ['dumbbellTurns'], pushUpPlus: ['kneePushUpPlus'], sleeperStretch: ['shoulderStretch'], singleLegBridge: ['twoLegBridge'],
+};
+/** Everything he can do in place of this move, the plan's own choice first. */
+export const waysFor = (x: Exercise): string[] => [...(x.alt ? [x.alt] : []), ...(x.ways ?? OTHER_WAYS[x.id] ?? [])];
 
 
 /** Ordinary throwing is one plain line: no video and no picture (RJ, Dec 31), unless a coach saves a video for it. */

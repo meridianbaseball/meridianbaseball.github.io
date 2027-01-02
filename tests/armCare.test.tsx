@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AFTER_DAILY, EX, PLAIN, armStrength, armWarmup, bandSeries, elbowSet } from '../src/plan/plans';
+import { AFTER_DAILY, EX, OTHER_WAYS, PLAIN, armStrength, armWarmup, bandSeries, elbowSet, waysFor } from '../src/plan/plans';
 import { render } from '@testing-library/react';
 import { ExerciseItems } from '../src/plan/StepList';
 import { planForRole } from '../src/plan/cycle';
@@ -48,7 +48,9 @@ describe('arm care is two jobs', () => {
   });
   it('every exercise has a clip and a picture, except the ones that need only words', () => {
     const none = Object.keys(EX).filter((id) => !youtubeId(DEFAULT_VIDEOS[id] ?? ''));
-    expect(none.sort()).toEqual(['easyCardio', ...PLAIN].sort());
+    // Claude's other ways to do a move are shown by their animation alone.
+    const own = Object.values(OTHER_WAYS).flat().filter((id) => id !== 'shoulderStretch');
+    expect(none.sort()).toEqual(['easyCardio', ...PLAIN, ...own].sort());
     for (const id of Object.keys(DEFAULT_VIDEOS).filter((x) => !x.startsWith('pitch-'))) expect(id === 'startRoutine' || !!EX[id], id).toBe(true);
   });
   it('the ball reverse throw is an option on a normal arm only, never a step of its own', () => {
@@ -59,17 +61,17 @@ describe('arm care is two jobs', () => {
     }
     expect(bandSeries.some((x) => x.alt)).toBe(false);
     expect(EX.reverseThrowBall.how).toMatch(/instead of the band, not both.*Easy effort/);
-    const { getByText } = render(<ExerciseItems items={armWarmup} />);
-    expect(getByText(/Or: Reverse throws with a ball/)).toBeTruthy();
+    expect(waysFor(armWarmup.find((x) => x.id === 'reverseThrow')!)).toEqual(['reverseThrowBall']);
   });
   it('ordinary throwing is one plain line, with no video and no drawing', () => {
     const { container, getByText } = render(<ExerciseItems items={[EX.catchPlay, EX.pen]} />);
-    expect(container.querySelectorAll('.ex-fig, .vid-mark, details')).toHaveLength(0);
+    expect(container.querySelectorAll('.move-still, .vid-mark, details')).toHaveLength(0);
     expect(getByText(EX.catchPlay.how)).toBeTruthy();
   });
-  it('one picture per move: a move with a video shows no drawing', () => {
-    const { container } = render(<ExerciseItems items={[EX.swoops, EX.easyCardio]} />);
-    expect(container.querySelectorAll('.ex-fig')).toHaveLength(1);
+  it('every move shows its picture; one with only a video shows the play mark', () => {
+    const { container } = render(<ExerciseItems items={[EX.swoops, EX.easyCardio, EX.elbowBands]} />);
+    expect(container.querySelectorAll('.move-still')).toHaveLength(2);
+    expect(container.querySelectorAll('.ex-play')).toHaveLength(1);
     expect(container.querySelectorAll('.vid-mark')).toHaveLength(1);
   });
   it('every exercise says why it matters in one short line, with no promise about injuries or speed', () => {

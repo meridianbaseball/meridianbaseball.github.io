@@ -42,7 +42,8 @@ export function withDrill(plan: Plan, arm: ArmState, role: Role, drill: DayDrill
   const block: Block = {
     title: DRILL_STEP,
     note: drill.throws ? 'Play easy catch until your arm is loose, then do these. They count in today\u2019s throws, not extra.' : undefined,
-    items: [{ id: drill.id || 'ownDrill', name: drill.name, how: drill.how, dose: drill.dose || undefined, why: '' }],
+    // The throwing drill and the band move share an id, and only one of them is a throw.
+    items: [{ id: drill.id === 'reverseThrow' ? 'reverseThrowNet' : drill.id || 'ownDrill', name: drill.name, how: drill.how, dose: drill.dose || undefined, why: '' }],
   };
   const i = at < 0 ? 0 : at;
   return { ...plan, blocks: [...plan.blocks.slice(0, i), block, ...plan.blocks.slice(i)] };
