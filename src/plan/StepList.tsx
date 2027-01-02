@@ -1,7 +1,7 @@
 // A day as one short list: a line per step, tap to see its exercises. On his own phone each line ticks off.
-import { Fragment, useContext, createContext } from 'react';
-import { ExerciseFigure } from './figures';
-import { EX, PLAIN, type Block, type Exercise } from './plans';
+import { Fragment, useContext, useState, type ReactNode } from 'react';
+import { MoveAnimation, MoveStill, hasAnimation } from './anim/MoveAnimation';
+import { EX, PLAIN, waysFor, type Block, type Exercise } from './plans';
 import { DRILL_STEP } from '../lib/working';
 import { EditsContext, nameOf } from './moves';
 import { VideoMark, WatchVideo, useHasVideo } from './videos';
@@ -47,39 +47,58 @@ export function StepList({ blocks, done, onTick, moves, checkedIn }: { moves?: M
   );
 }
 
-/** Off on the Exercise videos page: videos only there, no moving drawings (RJ, Dec 31). */
-export const Drawings = createContext(true);
+/** What opens under a name: the animation, the words, then a video for when he wants a person to explain it. A move with no animation
+ * leads with its video. */
+function HowTo({ id, name, how }: { id: string; name: string; how: string }) {
+  const moving = hasAnimation(id);
+  return (
+    <>
+      {moving && <MoveAnimation id={id} name={name} />}
+      {how && <p className="hint">{how}</p>}
+      <div className={moving ? 'explain' : undefined}><WatchVideo id={id} label={moving ? 'See it explained on YouTube' : undefined} /></div>
+    </>
+  );
+}
+
+/** Nothing inside runs until it is opened. */
+function Fold({ className, head, children }: { className: string; head: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return <details className={className} onToggle={(e) => { e.stopPropagation(); setOpen(e.currentTarget.open); }}><summary>{head}</summary>{open && children}</details>;
+}
 
 export function ExerciseItems({ items, isOn, onTap }: { items: Exercise[]; isOn?: (id: string) => boolean; onTap?: (id: string) => void }) {
   const hasVideo = useHasVideo();
-  const drawings = useContext(Drawings);
   const edits = useContext(EditsContext);
   // A move a coach added has no steps to read: a plain line, or its video.
-  const plain = (x: Exercise) => !hasVideo(x.id) && (PLAIN.has(x.id) || (!x.how && !EX[x.id]));
+  const plain = (x: Exercise) => !hasVideo(x.id) && !hasAnimation(x.id) && (PLAIN.has(x.id) || (!x.how && !EX[x.id]));
   const tick = (x: Exercise) => onTap && <button type="button" className="move-tick" role="checkbox" aria-checked={!!isOn?.(x.id)} aria-label={`${x.name} done`} onClick={() => onTap(x.id)}><span className={`step-num ${isOn?.(x.id) ? 'on' : ''}`} aria-hidden="true">{isOn?.(x.id) ? '\u2713' : ''}</span></button>;
+  const picture = (id: string) => (hasAnimation(id) ? <MoveStill id={id} /> : hasVideo(id) ? <span className="ex-play" aria-hidden="true">&#9654;</span> : null);
   const row = `ex-item${onTap ? ' can-tick' : ''}`;
   return (
     <ol className="ex-list">
-      {items.map((x, i) => (
-        <Fragment key={x.id}>
-        {x.part && x.part !== items[i - 1]?.part && <li className="ex-part">{x.part}</li>}
-        {plain(x) ? <li className={row}><div className="ex-text"><strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}{x.how && <p className="hint">{x.how}</p>}</div>{tick(x)}</li> : <li className={row}>
-          <details className="ex-text">
-            <summary>{hasVideo(x.id) ? <span className="ex-play" aria-hidden="true">&#9654;</span> : drawings && <ExerciseFigure id={x.id} size={56} />}<strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}{x.why && <span className="why">{x.why}</span>}<VideoMark id={x.id} label={x.how ? undefined : 'Video'} /></summary>
-            {x.how && <p className="hint">{x.how}</p>}
-            <WatchVideo id={x.id} />
-            {x.alt && (
-              <div className="ex-alt">
-                <strong>Or: {nameOf(edits, x.alt, EX[x.alt].name)}</strong><span className="dose">{EX[x.alt].dose}</span>
-                <p className="hint">{EX[x.alt].how}</p>
-                <WatchVideo id={x.alt} />
-              </div>
-            )}
-          </details>
-          {tick(x)}
-        </li>}
-        </Fragment>
-      ))}
+      {items.map((x, i) => {
+        const ways = waysFor(x);
+        return (
+          <Fragment key={x.id}>
+          {x.part && x.part !== items[i - 1]?.part && <li className="ex-part">{x.part}</li>}
+          {plain(x) ? <li className={row}><div className="ex-text"><strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}{x.how && <p className="hint">{x.how}</p>}</div>{tick(x)}</li> : <li className={row}>
+            <Fold className="ex-text" head={<>{picture(x.id)}<strong>{x.name}</strong>{x.dose && <span className="dose">{x.dose}</span>}{x.why && <span className="why">{x.why}</span>}{!hasAnimation(x.id) && <VideoMark id={x.id} label={x.how ? undefined : 'Video'} />}</>}>
+              <HowTo id={x.id} name={x.name} how={x.how} />
+              {ways.length > 0 && (
+                <div className="ex-ways">
+                  <strong>{ways.length > 1 ? 'Or do one of these instead' : 'Or do this instead'}</strong>
+                  {ways.map((id) => {
+                    const name = nameOf(edits, id, EX[id].name);
+                    return <Fold key={id} className="ex-way" head={<>{picture(id)}<strong>{name}</strong><span className="dose">{EX[id].dose}</span><span className="why">{EX[id].why}</span></>}><HowTo id={id} name={name} how={EX[id].how} /></Fold>;
+                  })}
+                </div>
+              )}
+            </Fold>
+            {tick(x)}
+          </li>}
+          </Fragment>
+        );
+      })}
     </ol>
   );
 }

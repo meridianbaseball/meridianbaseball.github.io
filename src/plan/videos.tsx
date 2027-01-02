@@ -114,7 +114,6 @@ export async function saveVideo(sb: SupabaseClient, exerciseId: string, url: str
   if (res.error) throw new Error(/check/i.test(res.error.message) ? 'Paste a youtube.com or youtu.be link.' : res.error.message);
 }
 
-/** One picture per move: with a video there is no moving drawing. */
 export function useHasVideo(): (id: string) => boolean {
   const own = useContext(VideoContext);
   return (id) => !!youtubeId(own[id] ?? DEFAULT_VIDEOS[id] ?? '');

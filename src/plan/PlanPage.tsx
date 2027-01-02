@@ -18,6 +18,7 @@ import { RampPanel } from '../components/RampPanel';
 
 const playerClient = () => Promise.resolve(client('player'));
 import { StepList, type MoveTicks } from './StepList';
+import { Lefty } from './anim/MoveAnimation';
 import { DayTop } from './DayTop';
 import { StartDay } from './StartDay';
 import { dayStreak } from '../lib/streak';
@@ -69,7 +70,7 @@ export function PlanPage() {
   const { levels } = usePlanLevels(me ? playerClient : null);
 
   return (
-    <VideoContext.Provider value={videos}><EditsContext.Provider value={edits}>
+    <VideoContext.Provider value={videos}><EditsContext.Provider value={edits}><Lefty.Provider value={me?.arsenal?.hand === 'L'}>
     <div className="app plan">
       <Brand who={me ? me.first_name : undefined} />
       {error && <p className="error">{error}</p>}
@@ -80,7 +81,7 @@ export function PlanPage() {
       {me && pitcher && !askParent && !askProfile && <PlayerHome me={me} levels={levels} onParentOk={() => { localStorage.removeItem(LATER); setLater(false); }} onProfile={() => { localStorage.removeItem(PROFILE_LATER); setProfileLater(false); }} onSignOut={async () => { await player.signOut(); await refresh(); }} />}
       {me === null && <SignIn onDone={refresh} />}
     </div>
-    </EditsContext.Provider></VideoContext.Provider>
+    </Lefty.Provider></EditsContext.Provider></VideoContext.Provider>
   );
 }
 

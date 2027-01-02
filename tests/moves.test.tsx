@@ -24,7 +24,7 @@ import { POST_GAME, StartDay } from '../src/plan/StartDay';
 import { planForRole } from '../src/plan/cycle';
 import { regularDay } from '../src/lib/track';
 import { sorePlan, stateFromFeel } from '../src/lib/soreness';
-import type { Plan } from '../src/plan/plans';
+import { waysFor, type Plan } from '../src/plan/plans';
 
 const ids = (p: Plan) => p.blocks.flatMap((b) => b.items.map((x) => x.id));
 const edit = (o: Partial<Edit>): Edit => ({ section: 'pre', exercise_id: 'x', name: null, dose: '', added: false, removed: false, ...o });
@@ -37,7 +37,7 @@ afterEach(() => cleanup());
 describe('the lists', () => {
   it('hold exactly what the regular plan gives players', () => {
     const steps = [{ pct: 80, week: 4 }, { pct: 100, week: 8 }];
-    const used = new Set(roles.flatMap((r) => steps.flatMap((s) => ['2027-02-10', '2027-02-20'].flatMap((d) => regularDay(planForRole('good', r), r, 'good', s as never, d).plan.blocks.flatMap((b) => b.items.flatMap((x) => (x.alt ? [x.id, x.alt] : [x.id])))))));
+    const used = new Set(roles.flatMap((r) => steps.flatMap((s) => ['2027-02-10', '2027-02-20'].flatMap((d) => regularDay(planForRole('good', r), r, 'good', s as never, d).plan.blocks.flatMap((b) => b.items.flatMap((x) => [x.id, ...waysFor(x)]))))));
     const listed = SECTIONS.filter((s) => !s.id.includes('game')).flatMap((s) => s.base.map((x) => x.id));
     expect([...listed].sort()).toEqual([...used].sort());
   });
@@ -48,7 +48,7 @@ describe('the lists', () => {
   it('post game starts as the same list as post throw, one light set', () => {
     const [post, after] = ['post', 'postgame'].map((id) => SECTIONS.find((s) => s.id === id)!.base.map((x) => x.id));
     expect(after).toEqual(post);
-    expect(POST_GAME.items.flatMap((x) => (x.alt ? [x.id, x.alt] : [x.id]))).toEqual(post);
+    expect(POST_GAME.items.flatMap((x) => [x.id, ...waysFor(x)])).toEqual(post);
     expect(POST_GAME.items.some((x) => /^3 x/.test(x.dose ?? ''))).toBe(false);
   });
 });
@@ -127,11 +127,11 @@ describe('the coach page', () => {
     expect(await panel('Pre game, pitchers').findByText('Slides')).toBeTruthy();
     expect(srv.rows.team_exercises.map((r) => r.dose)).toEqual(['0', '1']);
   });
-  it('has four sections and no drawings', async () => {
+  it('has every section, with a picture of each move', async () => {
     const { container } = render(<ExerciseVideos />);
     await screen.findByRole('heading', { name: 'Pre throw' });
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Pre throw', 'Throwing', 'Post throw', 'Pre game, pitchers', 'Post game, pitchers', 'Sore days']);
-    expect(container.querySelector('.ex-fig')).toBeNull();
+    expect(container.querySelectorAll('.move-still').length).toBeGreaterThan(20);
   });
   it('adds, renames, switches a video, deletes and puts back', async () => {
     const user = userEvent.setup();

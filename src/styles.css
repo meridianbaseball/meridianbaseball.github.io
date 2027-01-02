@@ -488,21 +488,7 @@ body, button, input, select, textarea { word-spacing: .08em; }
 /* Exercise pictures */
 .ex-list li.ex-item { display: flex; gap: 12px; align-items: flex-start; }
 .ex-text { flex: 1; min-width: 0; }
-.ex-fig, .ex-clip { flex: none; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
-.ex-clip { height: auto; object-fit: cover; }
-.fig-ground { stroke: #c9ccd3; stroke-width: 1.5; }
-.fig-body { stroke: #00274c; stroke-width: 5; stroke-linecap: round; }
-.fig-arm { stroke: #ffcb05; stroke-width: 5.5; stroke-linecap: round; }
-.fig-head { fill: #00274c; }
-.fig-band { stroke: #2e7d32; stroke-width: 2; stroke-dasharray: 3 2; }
-.fig-anchor { fill: #6b7280; }
-.fig-ball { fill: #fff; stroke: #b23a2e; stroke-width: 1.5; }
-.fig-db { fill: #4b5563; }
-.fig-hammer { stroke: #4b5563; stroke-width: 3; stroke-linecap: round; }
-.fig-prop { fill: #d6d9df; }
-.fig-prop-line { stroke: #d6d9df; stroke-width: 3; stroke-linecap: round; }
 .ex-list:has(> .ex-item) { padding-left: 0; list-style: none; }
-.fig-medball { fill: #8b5e34; stroke: #5c3d20; stroke-width: 1.5; }
 /* Test day */
 .test-list { list-style: none; margin: 0; padding: 0; }
 .test-row { padding: 0; }
@@ -530,7 +516,7 @@ body, button, input, select, textarea { word-spacing: .08em; }
 .ex-text summary { list-style: none; cursor: pointer; display: flex; flex-direction: column; gap: 2px; padding-top: 6px; }
 .ex-text summary::-webkit-details-marker { display: none; }
 .ex-text summary .dose { color: var(--muted, #6b7280); font-size: .92rem; }
-.ex-text summary::after { content: 'How'; font-size: .8rem; color: var(--blue, #00274c); text-decoration: underline; margin-top: 2px; }
+.ex-text summary::after { content: 'How'; font-size: .8rem; color: var(--accent); text-decoration: underline; margin-top: 2px; }
 .ex-text[open] summary::after { content: 'Hide'; }
 .ex-text p { margin: 6px 0 0; }
 .ex-list li.ex-item { margin-bottom: 8px; }
@@ -793,8 +779,6 @@ details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pil
 .lift-log summary { cursor: pointer; min-height: 32px; }
 
 .ex-video.tall iframe { aspect-ratio: 9 / 16; max-width: 270px; height: auto; }
-.ex-alt { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
-.ex-alt .dose { display: block; }
 .ex-item > .ex-text:not(details) .dose { display: block; color: var(--muted, #6b7280); font-size: .92rem; }
 
 /* One card per move, full width of the panel, so each one stands on its own */
@@ -802,7 +786,7 @@ details.block[open] .open-pill .when-closed, details.block:not([open]) .open-pil
 .start-day > .steps > .ex-list { margin-left: 0; }
 .steps .ex-list li.ex-item { display: block; margin: 0 0 12px; padding: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 1px 3px rgba(0, 0, 0, .06); }
 .steps .ex-text summary { position: relative; padding: 0 0 0 60px; min-height: 46px; }
-.steps .ex-text summary .ex-play, .steps .ex-text summary .ex-fig { position: absolute; left: 0; top: 2px; width: 46px; height: 46px; }
+.steps .ex-text summary .ex-play, .steps .ex-text summary .move-still { position: absolute; left: 0; top: 2px; width: 46px; height: 46px; }
 .ex-play { display: grid; place-items: center; border-radius: 12px; background: #00274c; color: #ffcb05; font-size: 17px; padding-left: 2px; box-sizing: border-box; }
 /* The play tile already says there is a video; the words stay for screen readers. */
 .steps .ex-text summary .vid-mark { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
@@ -990,3 +974,21 @@ label.check input { width: 22px; min-height: 22px; margin: 0; }
 .grip-pros { list-style: none; margin: 0; padding: 0; } .grip-pros li { border-top: 1px solid var(--line); padding: 8px 0; } .grip-pros a { font-weight: 700; margin-right: 4px; }
 .grip-spin label { display: flex; justify-content: space-between; gap: 12px; } .grip-spin input { width: 100%; height: 44px; margin: 0; accent-color: var(--accent); }
 .grip-check { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; } .grip-check textarea { font: inherit; width: 100%; min-height: 84px; }
+
+/* The moving player (src/plan/anim). Same light ground in dark mode, like a photo. */
+.move-still { width: 46px; height: 46px; border-radius: 12px; object-fit: cover; background: #dfe9f2; flex: none; }
+.lefty { transform: scaleX(-1); }
+.move-anim { margin: 10px 0; }
+.move-stage { position: relative; aspect-ratio: 4 / 3; max-width: 480px; border-radius: 14px; overflow: hidden; background: #dfe9f2; touch-action: pan-y; cursor: grab; }
+.move-stage canvas, .move-stage img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.move-stage img { object-fit: contain; }
+.move-anim figcaption { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 480px; min-height: 44px; margin-top: 8px; }
+.explain .btn.watch { background: none; border: 0; box-shadow: none; padding: 0; min-height: 44px; color: var(--accent); text-decoration: underline; font-weight: 600; }
+.ex-ways { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.ex-way { margin-top: 10px; }
+.ex-way > summary { position: relative; list-style: none; cursor: pointer; display: flex; flex-direction: column; gap: 2px; padding: 0 0 0 60px; min-height: 46px; }
+.ex-way > summary::-webkit-details-marker { display: none; }
+.ex-way > summary::after { content: 'How'; font-size: .8rem; color: var(--accent); text-decoration: underline; margin-top: 2px; }
+.ex-way[open] > summary::after { content: 'Hide'; }
+.ex-way > summary .move-still, .ex-way > summary .ex-play { position: absolute; left: 0; top: 2px; width: 46px; height: 46px; }
+.move-head { display: flex; gap: 12px; align-items: flex-start; }
