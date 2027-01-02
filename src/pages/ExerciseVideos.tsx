@@ -1,11 +1,11 @@
 // The exercises players do, by when they do them. A coach adds, renames, deletes or swaps a video here; every player's app follows.
 import { useState } from 'react';
 import { DEFAULT_VIDEOS, VideoContext, WatchVideo, searchUrl } from '../plan/videos';
-import { SECTIONS, WHEN, newId, saveMove, sectionList, setRemoved, useMoves, type Moves, type Section } from '../plan/moves';
+import { SECTIONS, newId, whenFor, saveMove, sectionList, setRemoved, useMoves, type Moves, type Section } from '../plan/moves';
 import type { Exercise } from '../plan/plans';
 import { ensureCoach, playerAppOn } from '../lib/playerApp';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { Drawings } from '../plan/StepList';
+import { MoveAnimation, MoveStill, hasAnimation } from '../plan/anim/MoveAnimation';
 import { SoreLevels } from '../components/PlanEditor';
 
 export function ExerciseVideos() {
@@ -21,7 +21,7 @@ export function ExerciseVideos() {
               <>
                 <p className="hint">Changes show in every player&rsquo;s app and on The plan. A new name or video follows the exercise everywhere.</p>
                 {SECTIONS.map((s) => <SectionPanel key={s.id} s={s} m={m} getClient={ensureCoach} />)}
-                <section className="moves" aria-label="Sore days"><h2>Sore days</h2><p className="hint">What a 3, 4 or 5 does. The same cards as on The plan.</p><Drawings.Provider value={false}><SoreLevels m={m} getClient={ensureCoach} /></Drawings.Provider></section>
+                <section className="moves" aria-label="Sore days"><h2>Sore days</h2><p className="hint">What a 3, 4 or 5 does. The same cards as on The plan.</p><SoreLevels m={m} getClient={ensureCoach} /></section>
               </>
             )}
       </div>
@@ -34,6 +34,8 @@ export function SectionPanel({ s, m, getClient }: { s: (typeof SECTIONS)[number]
   const { on, off } = sectionList(m.edits, s.id);
   /** The row being edited, or 'new'. */
   const [open, setOpen] = useState<string | null>(null);
+  /** The row whose animation is playing. */
+  const [show, setShow] = useState<string | null>(null);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   async function run(f: () => Promise<void>, done: string) {
@@ -50,16 +52,17 @@ export function SectionPanel({ s, m, getClient }: { s: (typeof SECTIONS)[number]
       <ul className="video-list">
         {on.map((x) => {
           const base = s.base.find((b) => b.id === x.id);
-          const when = WHEN[s.id]?.[x.id] ?? (base ? '' : x.dose ?? '');
+          const when = whenFor(s.id, x.id, m.edits) || (base ? '' : x.dose ?? '');
           return (
             <li key={x.id} className="panel">
-              <strong>{x.name}</strong>
-              {when && <div className="hint">{when}</div>}
+              <div className="move-head">{hasAnimation(x.id) && <MoveStill id={x.id} />}<div><strong>{x.name}</strong>{when && <div className="hint">{when}</div>}</div></div>
               {open === x.id
                 ? <MoveForm section={s.id} own={!base} original={!!DEFAULT_VIDEOS[x.id]} start={{ name: x.name, url: m.videos[x.id] ?? DEFAULT_VIDEOS[x.id] ?? '', dose: x.dose ?? '' }} busy={busy} onSave={save(x.id, base?.name)} onCancel={() => setOpen(null)} />
                 : (
                   <>
+                    {show === x.id && <MoveAnimation id={x.id} name={x.name} />}
                     <div className="row move-acts">
+                      {hasAnimation(x.id) && <button className="btn small" aria-expanded={show === x.id} aria-label={`${show === x.id ? 'Hide' : 'Show'} animation, ${x.name}`} onClick={() => setShow(show === x.id ? null : x.id)}>{show === x.id ? 'Hide animation' : 'Animation'}</button>}
                       <WatchVideo id={x.id} />
                       <button className="btn small" disabled={busy} aria-label={`Edit ${x.name}`} onClick={() => { setMsg(''); setOpen(x.id); }}>Edit</button>
                       <button className="btn small ghost danger-text" disabled={busy} aria-label={`Delete ${x.name}`} onClick={() => void remove(x, true)}>Delete</button>

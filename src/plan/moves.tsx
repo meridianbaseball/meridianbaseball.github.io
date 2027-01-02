@@ -3,13 +3,14 @@
 // Names and videos belong to the exercise, so they follow it into every section. Adding and deleting is per section.
 import { createContext, useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { EX, AFTER_DAILY, armWarmup, type Block, type Exercise, type Plan } from './plans';
+import { EX, AFTER_DAILY, OTHER_WAYS, armWarmup, waysFor, type Block, type Exercise, type Plan } from './plans';
 import { DEFAULT_VIDEOS, loadVideos, saveVideo, youtubeId, type Videos } from './videos';
 
 export type Section = 'pre' | 'throw' | 'post' | 'game' | 'postgame';
 export interface Edit { section: Section | 'all'; exercise_id: string; name: string | null; dose: string; added: boolean; removed: boolean; created_at?: string }
 
-const withAlts = (xs: Exercise[]) => xs.flatMap((x) => (x.alt ? [x, EX[x.alt]] : [x]));
+/** Each move, then the other ways to do it. */
+const withAlts = (xs: Exercise[]) => xs.flatMap((x) => [x, ...waysFor(x).map((id) => EX[id])]);
 const PRE = [...withAlts(armWarmup), EX.firmFrontLeg];
 const POST = withAlts(AFTER_DAILY.items);
 /** A whole routine to watch on game day, not a step of its own. */
@@ -29,6 +30,12 @@ export const WHEN: Partial<Record<Section, Record<string, string>>> = {
   postgame: { elbowBands: 'If he has J-bands, instead of Turn-over curls', barHang: 'If he has a pull-up bar, instead of the dumbbell hold' },
   game: { reverseThrowBall: 'His choice instead of the band', startRoutine: 'The whole routine, to watch' },
 };
+
+/** What the coach reads under a name: when it comes up, or what it stands in for. */
+export function whenFor(s: Section, id: string, edits: Edit[]): string {
+  const of = Object.keys(OTHER_WAYS).find((k) => OTHER_WAYS[k].includes(id));
+  return WHEN[s]?.[id] ?? (of ? `Another way to do ${nameOf(edits, of, EX[of].name)}` : '');
+}
 
 export const newId = () => `own-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const rowFor = (edits: Edit[], s: Edit['section'], id: string) => edits.find((e) => e.section === s && e.exercise_id === id);
@@ -58,7 +65,8 @@ export function editBlock<B extends Block>(b: B, edits: Edit[], s: Section | nul
     const alt = x.alt && s && remove && isRemoved(edits, s, x.alt) ? undefined : x.alt;
     // A step with its own wording, such as the bullpen before a start, keeps it.
     const own = EX[x.id] && x.name !== EX[x.id].name && x.id !== 'wristCurls';
-    return { ...x, alt, name: own ? x.name : nameOf(edits, x.id, x.name) };
+    const all = OTHER_WAYS[x.id]; const ways = all && s && remove && all.some((id) => isRemoved(edits, s, id)) ? all.filter((id) => !isRemoved(edits, s, id)) : x.ways;
+    return { ...x, alt, ...(ways && { ways }), name: own ? x.name : nameOf(edits, x.id, x.name) };
   });
   const more = s && add ? addedTo(edits, s).map((x) => ({ ...x, part: kept.at(-1)?.part })) : [];
   const items = [...kept, ...more];
