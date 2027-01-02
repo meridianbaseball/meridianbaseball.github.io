@@ -1043,3 +1043,8 @@ label.check input { width: 22px; min-height: 22px; margin: 0; }
 .film-marks li { margin-bottom: 8px; }
 .film-marks .mark { width: 100%; justify-content: flex-start; text-align: left; gap: 10px; }
 .film-marks .mark.on { border-color: var(--accent); border-width: 2px; }
+
+.att-group { border-bottom: 1px solid var(--line); }
+.att-group > summary { padding: 12px 0; }
+.att-group > summary strong { margin-left: auto; }
+.att-group .log-list { margin: 0 0 12px 12px; }

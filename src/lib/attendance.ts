@@ -3,14 +3,15 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { boiseDate } from './bullpen';
 import { must } from './playerApp';
-import { isPitcher } from './positions';
+import { isPitcher, playsField } from './positions';
+import { GRADES, gradeFromGradYear } from './grade';
 import { FIRST_PRACTICE, clock, isGroup, kindFor, minutesOf, whoOf, type SchedEvent, type SchedLevel, type SharedSchedule } from './schedule';
 import type { Athlete, PitchSession } from '../types';
 
 export type Status = 'here' | 'excused' | 'out';
 /** who: his roster id, so a player counts the same with or without a login. */
 export interface Mark { who: string; event_id: string; day: string; kind: 'open' | 'lesson' | 'practice'; status: Status; by_coach: boolean }
-export type Mate = Pick<Athlete, 'id' | 'firstName' | 'lastName' | 'preferredName' | 'level' | 'positions'>;
+export type Mate = Pick<Athlete, 'id' | 'firstName' | 'lastName' | 'preferredName' | 'level' | 'positions'> & { gradYear?: number | null };
 export interface CameRow { name: string; came: number; of: number; me: boolean }
 
 const PAGE = 1000;
@@ -56,6 +57,45 @@ export function tally(people: readonly Mate[], marks: readonly Mark[], team: boo
   });
   const rate = (r: { came: number; of: number }) => (r.of ? r.came / r.of : -1);
   return rows.sort((a, b) => (team ? rate(b) - rate(a) : 0) || b.came - a.came || a.p.firstName.localeCompare(b.p.firstName));
+}
+
+export type By = 'team' | 'grade' | 'side';
+/** Players sorted into teams, grades, or pitchers and position players. A two-way player is in both of the last two. Empty groups are left out. */
+export function groupsBy(people: readonly Mate[], by: By): Array<{ name: string; people: Mate[] }> {
+  const grade = (p: Mate) => gradeFromGradYear(p.gradYear ?? null);
+  const known = new Set<number>(GRADES.map(([n]) => n));
+  const all: Array<[string, (p: Mate) => boolean]> = by === 'team' ? [...(['Varsity', 'JV', 'Freshman'] as const).map((t): [string, (p: Mate) => boolean] => [t, (p) => p.level === t]), ['No team yet', (p) => !p.level]]
+    : by === 'grade' ? [...GRADES.map(([n, label]): [string, (p: Mate) => boolean] => [label, (p) => grade(p) === n]), ['No grade set', (p) => !known.has(grade(p) ?? -1)]]
+    : [['Pitchers', isPitcher], ['Position players', playsField]];
+  return all.map(([name, is]) => ({ name, people: people.filter(is) })).filter((g) => g.people.length);
+}
+
+/** One day's count. `of` is everyone marked here or out, and stays 0 for a voluntary session, which has no absences. */
+export interface Day { id: string; day: string; came: number; of: number }
+/** Sessions somebody came to, newest first, counting only `people`. Two-player lessons are left out of voluntary days: only two could come.
+ *  A session meant for other players is left out too, unless one of these came anyway. */
+export function dayCounts(people: readonly Mate[], marks: readonly Mark[], team: boolean, events: readonly SchedEvent[] = [], ids: Record<string, string> = {}): Day[] {
+  const mine = new Set(people.map((p) => p.id));
+  const out = new Map<string, Day>();
+  const held = new Set(marks.filter((m) => m.status === 'here').map((m) => m.event_id));
+  for (const m of marks) {
+    if (!held.has(m.event_id) || m.kind === 'lesson' || official({ kind: m.kind, date: m.day }) !== team) continue;
+    const d = out.get(m.event_id) ?? { id: m.event_id, day: m.day, came: 0, of: 0 };
+    out.set(m.event_id, d);
+    if (!mine.has(m.who)) continue;
+    if (m.status === 'here') d.came++;
+    if (team && m.status !== 'excused') d.of++;
+  }
+  const forThem = (d: Day) => { if (d.came || d.of) return true; if (team) return false; const e = events.find((x) => x.id === d.id); return !e || expected(e, people, ids).length > 0; };
+  return [...out.values()].filter(forThem).sort((a, b) => b.day.localeCompare(a.day) || b.id.localeCompare(a.id));
+}
+/** One group in a line. Voluntary: how many usually come. Team practices: days made out of days that counted. */
+export function groupLine(size: number, days: readonly Day[], team: boolean): string {
+  if (!days.length) return 'None yet';
+  const came = days.reduce((n, d) => n + d.came, 0);
+  if (!team) { const avg = Math.round((came / days.length) * 10) / 10; return `${avg} of ${size} a day`; }
+  const of = days.reduce((n, d) => n + d.of, 0);
+  return of ? `${Math.round((came / of) * 100)}% (${came} of ${of})` : 'None yet';
 }
 
 export const markFor = (e: SchedEvent, who: string, status: Status): Mark => ({ who, event_id: e.id, day: e.date, kind: e.kind as Mark['kind'], status, by_coach: true });

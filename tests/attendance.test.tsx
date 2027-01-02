@@ -5,8 +5,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { db } from '../src/db';
 import { clearAll } from '../src/lib/backup';
 import type { Athlete } from '../src/types';
-import { rollToday, autoHere, checkInOpen, expected, mySessions, seenFrom, sessionNow, sessions, tally, type Mark, type Mate } from '../src/lib/attendance';
+import { dayCounts, groupLine, groupsBy, rollToday, autoHere, checkInOpen, expected, mySessions, seenFrom, sessionNow, sessions, tally, type Mark, type Mate } from '../src/lib/attendance';
 import { useState } from 'react';
+import { gradYearFromGrade } from '../src/lib/grade';
+import { AthleteForm } from '../src/pages/AthleteForm';
 import { AttendanceCoach, CameBoard, ImHere } from '../src/components/Attendance';
 import type { SchedEvent } from '../src/lib/schedule';
 
@@ -126,7 +128,7 @@ describe('attendance', () => {
     await waitFor(() => expect(s.t.attendance).toHaveLength(1));
     expect(screen.queryByRole('button', { name: /out$/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /excused/ })).toBeNull();
-    expect(screen.getByText('Coaches only.')).toBeTruthy();
+    expect(screen.getByText(/^Coaches only\./)).toBeTruthy();
     await waitFor(() => expect(screen.getByRole('button', { name: 'First1 Last1 here' }).getAttribute('aria-pressed')).toBe('true'));
     await user.click(screen.getByRole('button', { name: 'First1 Last1 here' }));
     await waitFor(() => expect(s.t.attendance).toHaveLength(0));
@@ -146,6 +148,49 @@ describe('attendance', () => {
     expect(screen.queryByRole('button', { name: 'Take roll for today' })).toBeNull();
     expect(rollToday('2027-03-01', 'JV')).toMatchObject({ kind: 'practice', title: 'Team practice', level: 'JV' });
     expect(rollToday('2027-01-09').title).toBe('Open workout');
+  });
+  it('a coach\u2019s own profile is never on the roll, and a profile made as a player can be switched to a coach', async () => {
+    const s = server([]);
+    await roster(mate(1), { ...mate(2), lastName: 'Coachy' });
+    const user = userEvent.setup();
+    render(<AthleteForm id="L2" />);
+    await user.click(await screen.findByRole('checkbox', { name: /a coach/ }));
+    await user.click(screen.getAllByRole('button', { name: /^Save/ })[0]);
+    await waitFor(async () => expect((await db.athletes.get('L2'))?.staff).toBe(true));
+    cleanup();
+    render(<AttendanceCoach events={[ev('Open', '2027-01-06', 'open', { who: 'team' })]} today="2027-01-06" getClient={s.get} />);
+    await user.click(await screen.findByRole('button', { name: 'Everyone is here' }));
+    await waitFor(() => expect(s.t.attendance_no_login.map((r) => r.local_id)).toEqual(['L1']));
+    expect(screen.queryByText(/First2/)).toBeNull();
+  });
+  it('breaks attendance down by team, grade, position and day', async () => {
+    const gy = (n: number) => gradYearFromGrade(n);
+    const all = [{ ...mate(1, ['P'], 'JV'), gradYear: gy(10) }, { ...mate(2, ['P', 'SS'], 'JV'), gradYear: gy(11) }, { ...mate(3, ['C'], 'Varsity'), gradYear: null }];
+    expect(groupsBy(all, 'team').map((g) => [g.name, g.people.length])).toEqual([['Varsity', 1], ['JV', 2]]);
+    expect(groupsBy(all, 'grade').map((g) => [g.name, g.people.length])).toEqual([['Sophomore', 1], ['Junior', 1], ['No grade set', 1]]);
+    expect(groupsBy(all, 'side').map((g) => [g.name, g.people.length])).toEqual([['Pitchers', 2], ['Position players', 2]]);
+    // Voluntary: nobody is ever counted as missing, and a two-player lesson is not a low-turnout day.
+    const vol = [mark('L1', '2027-01-06', 'here', 'open'), mark('L2', '2027-01-06', 'here', 'open'), mark('L1', '2027-01-09', 'here', 'open'), mark('L1', '2027-01-10', 'here', 'lesson')];
+    expect(dayCounts(all, vol, false).map((d) => [d.day, d.came, d.of])).toEqual([['2027-01-09', 1, 0], ['2027-01-06', 2, 0]]);
+    expect(groupLine(2, dayCounts(all.slice(0, 2), vol, false), false)).toBe('1.5 of 2 a day');
+    expect(groupLine(1, dayCounts(all.slice(2), vol, false), false)).toBe('0 of 1 a day');
+    // Team practices: excused is out of both numbers, and another team's practice never counts against this one.
+    const prac = [mark('L1', '2027-03-01', 'here'), mark('L2', '2027-03-01', 'excused'), mark('L1', '2027-03-02', 'out'), mark('L2', '2027-03-02', 'here')];
+    expect(groupLine(2, dayCounts(all.slice(0, 2), prac, true), true)).toBe('67% (2 of 3)');
+    expect(groupLine(1, dayCounts(all.slice(2), prac, true), true)).toBe('None yet');
+
+    const s = server([1, 2, 3]);
+    s.t.attendance.push(...vol.map(({ who, ...m }) => ({ ...m, player_id: `p${who.slice(1)}` })));
+    await roster(...all);
+    const user = userEvent.setup();
+    render(<AttendanceCoach events={[]} today="2027-01-12" getClient={s.get} />);
+    const panel = within(await screen.findByRole('region', { name: 'Totals' }));
+    expect(panel.getByText('1.5 of 3 a day')).toBeTruthy();
+    await user.click(panel.getByRole('button', { name: 'By team' }));
+    expect(panel.getByText('1.5 of 2 a day')).toBeTruthy();
+    expect(within(panel.getByRole('list', { name: 'JV' })).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['First1 Last13', 'First2 Last21']);
+    await user.click(panel.getByRole('button', { name: 'By day' }));
+    expect(within(panel.getByRole('list', { name: 'By day' })).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['Sat, Jan 91 came', 'Wed, Jan 62 came']);
   });
   it('check-in opens half an hour before and closes half an hour after', () => {
     const e = { start: '15:30', end: '17:00' };

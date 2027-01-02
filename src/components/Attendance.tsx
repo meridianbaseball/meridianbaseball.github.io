@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { db, displayName } from '../db';
-import { autoHere, boiseTime, checkInOpen, checkMeIn, clearMark, expected, loadCame, loadMarks, markFor, myMarks, mySessions, official, saveMarks, seenAt, seenFrom, sessionNow, sessions, tally, type CameRow, type Mark, type Mate, type Seen, type Status } from '../lib/attendance';
+import { dayCounts, groupLine, groupsBy, type By, autoHere, boiseTime, checkInOpen, checkMeIn, clearMark, expected, loadCame, loadMarks, markFor, myMarks, mySessions, official, saveMarks, seenAt, seenFrom, sessionNow, sessions, tally, type CameRow, type Mark, type Mate, type Seen, type Status } from '../lib/attendance';
 import { FIRST_PRACTICE, eventLabel, timeLine, type SchedEvent, type SharedSchedule } from '../lib/schedule';
 import { useCoachEvents } from '../lib/coachSchedule';
 import { boiseDate } from '../lib/bullpen';
@@ -32,6 +32,7 @@ export function AttendanceCoach({ events, ids = {}, today, getClient, onStart, t
   const [busy, setBusy] = useState(false);
   const [pick, setPick] = useState('');
   const [team, setTeam] = useState(today >= FIRST_PRACTICE);
+  const [view, setView] = useState<'player' | By | 'day'>('player');
   const list = sessions(events, today);
   const auto = useRef({ list, ids, roster });
   auto.current = { list, ids, roster };
@@ -66,7 +67,9 @@ export function AttendanceCoach({ events, ids = {}, today, getClient, onStart, t
   if (!roster || !marks) return error ? <p className="error" role="alert">{error}</p> : <p className="hint">Loading&hellip;</p>;
   const { people, seen } = roster;
   if (!people.length) return <p className="hint">Add players on the Roster tab first.</p>;
-  const board = tally(people, marks, team);
+  const days = dayCounts(people, marks, team, list, ids);
+  const names = new Map(list.map((x) => [x.id, label(x)]));
+  const rows = (of: Mate[]) => tally(of, marks, team).map(({ p, came, of: n }) => <li key={p.id}><span>{displayName(p)}</span><span>{team ? (n ? `${came} of ${n}` : 'None yet') : came}</span></li>);
   function roll() {
     if (!e) return <p className="hint">{startToday ? 'Nothing is on the schedule today. Tap to take roll anyway.' : 'Roll opens on the day of a practice. Nothing on the schedule has happened yet.'}</p>;
     const counts = official(e);
@@ -112,8 +115,15 @@ export function AttendanceCoach({ events, ids = {}, today, getClient, onStart, t
       <section className="panel" aria-label="Totals">
         <h2>Who is coming</h2>
         <div className="chips" role="group" aria-label="Count">{chip(!team, 'Voluntary', () => setTeam(false))}{chip(team, 'Team practices', () => setTeam(true))}</div>
-        <ol className="log-list" aria-label="Who is coming">{board.map(({ p, came, of }) => <li key={p.id}><span>{displayName(p)}</span><span>{team ? (of ? `${came} of ${of}` : 'None yet') : came}</span></li>)}</ol>
-        <p className="hint">{team ? 'Players with a login see this list too, from Feb 26 on.' : 'Coaches only.'}</p>
+        <p>{days.length ? <><strong>{groupLine(people.length, days, team)}</strong> over {days.length} {team ? (days.length === 1 ? 'practice' : 'practices') : (days.length === 1 ? 'workout' : 'workouts')}</> : 'Nothing counted yet.'}</p>
+        <div className="chips" role="group" aria-label="Break down by">{([['player', 'Player'], ['team', 'Team'], ['grade', 'Grade'], ['side', 'Position'], ['day', 'Day']] as const).map(([v, t]) => <span key={v}>{chip(view === v, t, () => setView(v), `By ${t.toLowerCase()}`)}</span>)}</div>
+        {view === 'player' && <ol className="log-list" aria-label="Who is coming">{rows(people)}</ol>}
+        {view === 'day' && <ul className="log-list" aria-label="By day">{days.map((d) => <li key={d.id}><span>{dayName(d.day)}{names.has(d.id) && <span className="hint how">{names.get(d.id)}</span>}</span><span>{team ? `${d.came} of ${d.of}` : `${d.came} came`}</span></li>)}</ul>}
+        {view !== 'player' && view !== 'day' && groupsBy(people, view).map((g) => (
+          <details key={`${view}${g.name}`} className="fold att-group"><summary><span>{g.name}</span><strong>{groupLine(g.people.length, dayCounts(g.people, marks, team, list, ids), team)}</strong></summary><ol className="log-list" aria-label={g.name}>{rows(g.people)}</ol></details>
+        ))}
+        {view === 'side' && <p className="hint">A two-way player counts in both.</p>}
+        <p className="hint">{team ? 'Excused days don\u2019t count. Players with a login see the list by player too, from Feb 26 on.' : 'Coaches only. These days are voluntary, so this counts who came and never who missed.'}</p>
       </section>
     </div>
   );
