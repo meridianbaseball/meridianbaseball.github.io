@@ -1,3 +1,5 @@
+import { ClipList } from '../components/ClipView';
+import { clipUrl, loadClips, shots, type Shot } from '../lib/clipCloud';
 import { type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { client, player, type BullpenSummary, type RemoteCheckin, type RemotePlayer } from '../lib/playerApp';
 import { logs } from '../lib/logs';
@@ -78,7 +80,7 @@ export function PlanPage() {
       {me && askParent && <ParentOk me={me} onDone={refresh} onLater={() => { localStorage.setItem(LATER, boiseDay()); setLater(true); }} />}
       {me && askProfile && <MyProfile me={me} onDone={refresh} onLater={() => { localStorage.setItem(PROFILE_LATER, boiseDay()); setProfileLater(true); }} />}
       {me && !pitcher && <FieldHome me={me} onSignOut={async () => { await player.signOut(); await refresh(); }} />}
-      {me && pitcher && !askParent && !askProfile && <PlayerHome me={me} levels={levels} onParentOk={() => { localStorage.removeItem(LATER); setLater(false); }} onProfile={() => { localStorage.removeItem(PROFILE_LATER); setProfileLater(false); }} onSignOut={async () => { await player.signOut(); await refresh(); }} />}
+      {me && pitcher && !askParent && !askProfile && <PlayerHome me={me} onRefresh={refresh} levels={levels} onParentOk={() => { localStorage.removeItem(LATER); setLater(false); }} onProfile={() => { localStorage.removeItem(PROFILE_LATER); setProfileLater(false); }} onSignOut={async () => { await player.signOut(); await refresh(); }} />}
       {me === null && <SignIn onDone={refresh} />}
     </div>
     </Lefty.Provider></EditsContext.Provider></VideoContext.Provider>
@@ -134,7 +136,7 @@ export const PARENT_NOTE = [
   'Hi, this is Coach Rouse, Meridian pitching coach. I\u2019m excited to share something new for this season: every one of our pitchers is getting his own individual development plan. No two arms are the same, so no two plans will be either. Each pitcher will have throwing, arm care and drills built around him, with one goal: keep his arm healthy and help him become the best pitcher he can be.',
   'To make that work, your son will use our team app to log his throwing and arm care and tell us how his arm feels each day. That lets us know exactly when he is ready for more and when he needs a lighter day. Only the coaches see what he logs.',
 ];
-export const PARENT_SAVED_LINE = 'His name, photo and notes are saved for the coaches.';
+export const PARENT_SAVED_LINE = 'His name, photo, pitching video and notes are saved for the coaches.';
 
 /** First sign-in: a parent reads the note, types their name and taps Agree. Saved with the date; turns on his arm check-in. */
 function ParentOk({ me, onDone, onLater }: { me: RemotePlayer; onDone: () => Promise<void>; onLater: () => void }) {
@@ -148,6 +150,8 @@ function ParentOk({ me, onDone, onLater }: { me: RemotePlayer; onDone: () => Pro
       setError('');
       try {
         await player.parentOk(name);
+        // The line above names video. If this part doesn't save, Today asks for it.
+        await player.videoOk(name).catch(() => undefined);
         await onDone();
       } catch (err) {
         setError((err as Error).message);
@@ -162,6 +166,29 @@ function ParentOk({ me, onDone, onLater }: { me: RemotePlayer; onDone: () => Pro
       <button className="btn primary big" disabled={busy}>{busy ? 'Saving\u2026' : `Agree for ${me.first_name}`}</button>
       <button type="button" className="btn ghost" onClick={onLater}>Later</button>
     </form>
+  );
+}
+
+/** For a parent who agreed before video was part of it. */
+function VideoOk({ me, onDone }: { me: RemotePlayer; onDone: () => Promise<void> }) {
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  return (
+    <details className="panel fold">
+      <summary><span className="fold-title">For a parent: pitching video</span></summary>
+      <form className="fold-body stack" onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        setError('');
+        try { await player.videoOk(name); await onDone(); } catch (err) { setError((err as Error).message); setBusy(false); }
+      }}>
+        <p>Coaches film {me.first_name}&rsquo;s delivery in slow motion so he can watch himself improve. The video is saved for him and the coaches.</p>
+        <label>Parent&rsquo;s name<input autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={80} /></label>
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="btn primary" disabled={busy}>{busy ? 'Saving\u2026' : `Agree to video for ${me.first_name}`}</button>
+      </form>
+    </details>
   );
 }
 
@@ -194,7 +221,7 @@ function SignIn({ onDone }: { onDone: () => Promise<void> }) {
   );
 }
 
-function PlayerHome({ me, levels, onSignOut, onParentOk, onProfile }: { me: RemotePlayer; levels: Levels; onSignOut: () => void; onParentOk: () => void; onProfile: () => void }) {
+function PlayerHome({ me, levels, onSignOut, onParentOk, onProfile, onRefresh }: { onRefresh: () => Promise<void>; me: RemotePlayer; levels: Levels; onSignOut: () => void; onParentOk: () => void; onProfile: () => void }) {
   const [tab, setTab] = useState<'today' | 'schedule' | 'drills' | 'pitches' | 'bullpens' | 'signs' | 'savvy'>('today');
   const signs = useMySigns(playerClient, me.id);
   const [start, setStart] = useState<SignsStart>('list');
@@ -212,7 +239,8 @@ function PlayerHome({ me, levels, onSignOut, onParentOk, onProfile }: { me: Remo
         <h1>{tab === 'today' ? 'Today' : tab === 'schedule' ? 'Schedule' : tab === 'drills' ? 'Progress' : tab === 'pitches' ? 'Pitches' : tab === 'signs' ? 'Signs' : tab === 'savvy' ? 'Baseball Savvy' : 'My bullpens'}</h1>
         <button className="btn ghost" onClick={onSignOut}>Sign out</button>
       </header>
-      {tab === 'signs' ? <PlayerSigns start={start} mine={signs} playerId={me.id} getClient={playerClient} onBack={() => setTab('today')} /> : tab === 'savvy' ? <PlayerSavvy mine={savvy} start={savvyStart} playerId={me.id} getClient={playerClient} onBack={() => setTab('today')} /> : tab === 'today' ? <><ImHere sched={sched.data} playerId={me.id} today={boiseDay()} getClient={playerClient} /><Today signs={signs.signs.length > 0 && <MentalPanel mine={signs} working={me.parts?.mind} onOpen={openSigns} />} savvy={<SavvyPanel mine={savvy} onOpen={openSavvy} />} me={me} levels={levels} sched={sched.data} onOpenSchedule={() => setTab('schedule')} onParentOk={onParentOk} onProfile={onProfile} /></> : tab === 'schedule' ? <><CameBoard getClient={playerClient} /><TeamSchedule {...sched} today={boiseDay()} /></> : tab === 'drills' ? <MyProgress me={me} /> : tab === 'pitches' ? <Pitches me={me} value={arsenal} onChange={setArsenal} /> : <Bullpens me={me} />}
+      {tab === 'signs' ? <PlayerSigns start={start} mine={signs} playerId={me.id} getClient={playerClient} onBack={() => setTab('today')} /> : tab === 'savvy' ? <PlayerSavvy mine={savvy} start={savvyStart} playerId={me.id} getClient={playerClient} onBack={() => setTab('today')} /> : tab === 'today' ? <><ImHere sched={sched.data} playerId={me.id} today={boiseDay()} getClient={playerClient} /><Today signs={signs.signs.length > 0 && <MentalPanel mine={signs} working={me.parts?.mind} onOpen={openSigns} />} savvy={<SavvyPanel mine={savvy} onOpen={openSavvy} />} me={me} levels={levels} sched={sched.data} onOpenSchedule={() => setTab('schedule')} onParentOk={onParentOk} onProfile={onProfile} /></> : tab === 'schedule' ? <><CameBoard getClient={playerClient} /><TeamSchedule {...sched} today={boiseDay()} /></> : tab === 'drills' ? <MyProgress me={me} /> : tab === 'pitches' ? <Pitches me={me} value={arsenal} onChange={setArsenal} /> : <><MyClips me={me} /><Bullpens me={me} /></>}
+      {tab === 'today' && me.arm_permission && !me.staff && !me.video_ok_at && <VideoOk me={me} onDone={onRefresh} />}
       <nav className="tabs" aria-label="Sections">
         <a href="#today" className={tab === 'today' ? 'on' : ''} aria-current={tab === 'today' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('today'); }}>Today</a>
         <a href="#schedule" className={tab === 'schedule' ? 'on' : ''} aria-current={tab === 'schedule' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('schedule'); }}>Schedule</a>
@@ -443,6 +471,20 @@ export function CheckIn({ lastScale, onSave }: { lastScale: number | null; onSav
 
 function rate(n: number, d: number): string {
   return d ? `${Math.round((n / d) * 100)}% (${n} of ${d})` : 'none called';
+}
+
+/** His own slow-mo, from any coach's phone. Nothing shows until there is a clip. */
+function MyClips({ me }: { me: RemotePlayer }) {
+  const [list, setList] = useState<Shot[]>([]);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let live = true;
+    loadClips(client('player'), { playerId: me.id }).then((r) => { if (live) setList(shots([], r, () => undefined)); }, () => { if (live) setError('Your video didn\u2019t load. Check your connection.'); });
+    return () => { live = false; };
+  }, [me.id]);
+  if (error) return <p className="error" role="alert">{error}</p>;
+  if (!list.length) return null;
+  return <section className="panel" aria-label="Your slow-mo"><h2>Your slow-mo</h2><ClipList list={list} throws="" getUrl={(c) => clipUrl(client('player'), c.id)} /></section>;
 }
 
 function Bullpens({ me }: { me: RemotePlayer }) {

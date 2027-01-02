@@ -33,6 +33,9 @@ export interface RemotePlayer {
   parent_ok_name?: string | null;
   parent_ok_at?: string | null;
   parent_ok_by?: 'app' | 'coach' | null;
+  /** A parent's OK for pitching video. Kept apart from the first OK, which didn't mention video. */
+  video_ok_name?: string | null;
+  video_ok_at?: string | null;
   /** A one-way note from the coaches, shown at the top of his app. */
   coach_note?: string;
   coach_note_at?: string | null;
@@ -182,7 +185,7 @@ export async function coachSignIn(username: string, password: string): Promise<v
 
 export async function listPlayers(): Promise<RemotePlayer[]> {
   const sb = await ensureCoach();
-  return must(await sb.from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_name, parent_ok_at, parent_ok_by, coach_note, coach_note_at, focus, trainer_program, trainer_note, active')) as RemotePlayer[];
+  return must(await sb.from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_name, parent_ok_at, parent_ok_by, video_ok_name, video_ok_at, coach_note, coach_note_at, focus, trainer_program, trainer_note, active')) as RemotePlayer[];
 }
 
 export async function giveLogin(a: Pick<Athlete, 'id' | 'firstName' | 'preferredName' | 'lastName' | 'positions' | 'staff'>): Promise<Login> {
@@ -198,7 +201,9 @@ export async function newPassword(playerId: string): Promise<Login> {
   return callAccounts(await ensureCoach(), { action: 'reset_password', player_id: playerId });
 }
 export async function removeLogin(playerId: string): Promise<void> {
-  await callAccounts(await ensureCoach(), { action: 'delete_player', player_id: playerId });
+  const sb = await ensureCoach();
+  await (await import('./clipCloud')).removeClipsOfPlayer(sb, playerId);
+  await callAccounts(sb, { action: 'delete_player', player_id: playerId });
 }
 /** The coaches' note to one pitcher. Empty takes it off his app. */
 export async function setCoachNote(sb: SupabaseClient, playerId: string, text: string): Promise<void> {
@@ -209,6 +214,11 @@ export async function setArmPermission(playerId: string, on: boolean): Promise<v
   const sb = await ensureCoach();
   const stamp = on ? { parent_ok_by: 'coach', parent_ok_at: new Date().toISOString(), parent_ok_name: null } : { parent_ok_by: null, parent_ok_at: null, parent_ok_name: null };
   must(await sb.from('players').update({ arm_permission: on, ...stamp }).eq('id', playerId));
+}
+
+/** A parent's OK for video that came by text or on paper. Taking it back stops new clips; the ones there stay until a coach deletes them. */
+export async function setVideoOk(playerId: string, on: boolean): Promise<void> {
+  must(await (await ensureCoach()).from('players').update({ video_ok_at: on ? new Date().toISOString() : null, video_ok_name: null }).eq('id', playerId));
 }
 
 /** The athletic trainer's exercises for him, one per line. An empty list puts him back on the regular plan. */
@@ -460,7 +470,7 @@ export const player = {
     const sb = client('player');
     const { data } = await sb.auth.getSession();
     if (!data.session) return null;
-    const row = must(await sb.from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_at, profile_at, coach_note, coach_note_at, focus, track, working_on, arsenal, arm_hold, trainer_program, trainer_note, game_plan, positions, parts, active').eq('user_id', data.session.user.id).maybeSingle());
+    const row = must(await sb.from('players').select('id, local_id, first_name, last_name, username, arm_permission, parent_ok_at, video_ok_at, staff, profile_at, coach_note, coach_note_at, focus, track, working_on, arsenal, arm_hold, trainer_program, trainer_note, game_plan, positions, parts, active').eq('user_id', data.session.user.id).maybeSingle());
     if (!row) return null;
     const r = row as RemotePlayer;
     return { ...r, focus: r.focus ?? [], trainer_program: r.trainer_program ?? [], trainer_note: r.trainer_note ?? '' };
@@ -480,6 +490,11 @@ export const player = {
   /** A parent's OK, typed on his phone. Turns on his arm check-in. */
   async parentOk(parentName: string): Promise<void> {
     const { error } = await client('player').rpc('give_parent_ok', { parent_name: parentName });
+    if (error) throw new Error(/full name/i.test(error.message) ? 'Type your full name.' : 'That didn\u2019t save. Try again.');
+  },
+  /** A parent's OK for pitching video. */
+  async videoOk(parentName: string): Promise<void> {
+    const { error } = await client('player').rpc('give_video_ok', { parent_name: parentName });
     if (error) throw new Error(/full name/i.test(error.message) ? 'Type your full name.' : 'That didn\u2019t save. Try again.');
   },
   async checkins(playerId: string, since: string): Promise<RemoteCheckin[]> {

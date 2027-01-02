@@ -20,6 +20,7 @@ import {
   type AthleteDay,
 } from '../lib/bullpen';
 import type { Athlete, Call, ConcernKind, PitchRecord, PitchSession } from '../types';
+import { FilmClips, FilmGuide } from '../components/Film';
 import { WorkingOn } from '../components/WorkingOn';
 import { saveWorking } from '../lib/working';
 
@@ -226,6 +227,7 @@ export function LaneView({ lane }: { lane: Lane }) {
               <span className="next-n">{rows.length >= BOX_LIMIT ? 'Card complete' : `Ceiling reached: ${rows.length} on this card`}</span>
             )}
           </div>
+          {live && <FilmGuide session={s} throws={a.throws} nextSeq={nextSeq} left={left} />}
           <EffortSwitch value={s.setup.effort} onChange={(effort) => db.sessions.update(s.id, { 'setup.effort': effort })} />
           <RubberPicker value={s.setup.rubber} onChange={(rubber) => db.sessions.update(s.id, { 'setup.rubber': rubber })} />
           <MotionSwitch value={motion} onChange={setMotion} />
@@ -255,6 +257,8 @@ export function LaneView({ lane }: { lane: Lane }) {
           {rows.length > 0 && s.status === 'open' && <button className="btn small" onClick={undo}>Undo last</button>}
         </div>
       )}
+
+      <FilmClips session={s} rows={rows} left={s.status === 'open' ? left : 0} throws={a.throws} />
 
       <PitchGrid rows={rows} onPick={(seq) => setEditSeq(editSeq === seq ? null : seq)} selected={editSeq} />
       {editSeq !== null && rows.find((r) => r.seq === editSeq) && (

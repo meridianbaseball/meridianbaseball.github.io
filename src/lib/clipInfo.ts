@@ -10,6 +10,8 @@ export interface ClipInfo {
   height: number;
   codec: string; // 'hvc1', 'avc1'
   bytes: number;
+  /** When it was filmed, in milliseconds, from the file itself. 0 when the file doesn't say. */
+  filmedAt: number;
 }
 
 interface Box { type: string; start: number; end: number }
@@ -58,6 +60,10 @@ export async function clipInfo(file: Blob): Promise<ClipInfo | null> {
   if (!v) return null;
   const moov = boxesIn(v, 0, v.byteLength)[0];
   if (!moov) return null;
+  const mvhd = boxesIn(v, moov.start, moov.end).find((b) => b.type === 'mvhd');
+  // Seconds since 1904.
+  const made = !mvhd ? 0 : v.getUint8(mvhd.start) === 1 ? Number(v.getBigUint64(mvhd.start + 4)) : v.getUint32(mvhd.start + 4);
+  const filmedAt = made > 2082844800 ? (made - 2082844800) * 1000 : 0;
   for (const trak of boxesIn(v, moov.start, moov.end).filter((b) => b.type === 'trak')) {
     const stsd = find(v, trak.start, trak.end, 'stsd');
     const mdhd = find(v, trak.start, trak.end, 'mdhd');
@@ -85,7 +91,7 @@ export async function clipInfo(file: Blob): Promise<ClipInfo | null> {
     return {
       fps: Math.round(Math.abs(average - most) < 10 ? average : most), frames, seconds: Math.round((ticks / scale) * 10) / 10,
       width: v.getUint16(entry + 32), height: v.getUint16(entry + 34),
-      codec: String.fromCharCode(v.getUint8(entry + 4), v.getUint8(entry + 5), v.getUint8(entry + 6), v.getUint8(entry + 7)), bytes: file.size,
+      codec: String.fromCharCode(v.getUint8(entry + 4), v.getUint8(entry + 5), v.getUint8(entry + 6), v.getUint8(entry + 7)), bytes: file.size, filmedAt,
     };
   }
   return null;

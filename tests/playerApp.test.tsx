@@ -69,6 +69,10 @@ vi.mock('@supabase/supabase-js', () => {
           c.name = a.new_name.trim();
           return { data: null, error: null };
         }
+        if (fn === 'give_video_ok') {
+          Object.assign((server.tables.players ?? []).find((r) => r.user_id === server.session?.user.id) ?? {}, { video_ok_name: args.parent_name.trim(), video_ok_at: new Date().toISOString() });
+          return { data: null, error: null };
+        }
         if (fn !== 'give_parent_ok') return { data: null, error: { message: 'unknown' } };
         const n = args.parent_name.trim();
         if (n.length < 2) return { data: null, error: { message: 'Type your full name' } };
@@ -166,7 +170,7 @@ describe('player app', () => {
     const user = userEvent.setup();
     render(<PlanPage />);
     expect(await screen.findByText(/Coach Rouse, Meridian pitching coach/)).toBeTruthy();
-    expect(screen.getByText('His name, photo and notes are saved for the coaches.')).toBeTruthy();
+    expect(screen.getByText('His name, photo, pitching video and notes are saved for the coaches.')).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/medical|athletic trainer|costs/i);
     await user.click(screen.getByRole('button', { name: 'Agree for Avery' }));
     expect(server.tables.players[0].arm_permission).toBe(false); // a name is required
@@ -182,7 +186,7 @@ describe('player app', () => {
     expect(await screen.findByText('How sore is your arm?')).toBeTruthy();
     const row = server.tables.players[0];
     expect(row).toMatchObject({ last_name: 'Stone-Ruiz', photo: 'data:image/jpeg;base64,AAAA' });
-    expect(row).toMatchObject({ arm_permission: true, parent_ok_name: 'Jordan Stone', parent_ok_by: 'app' });
+    expect(row).toMatchObject({ arm_permission: true, parent_ok_name: 'Jordan Stone', parent_ok_by: 'app', video_ok_name: 'Jordan Stone' });
     expect(typeof row.parent_ok_at).toBe('string');
   });
 

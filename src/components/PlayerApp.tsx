@@ -1,3 +1,4 @@
+import { sendClips } from '../lib/clipCloud';
 import { syncGames } from '../lib/gamedayStore';
 import { NotACoach, cloudOn, syncCloud } from '../lib/cloud';
 import { SIGNED_OUT, isOwner } from '../lib/me';
@@ -6,7 +7,7 @@ import { db, displayName } from '../db';
 import {
   coachLogin, coachSignIn, ensureCoach, giveLogin, listPlayers, loginMessage, newPassword, playerAppOn, playerLink,
   removeLogin, setArmPermission, setTrainerProgram, syncPlayers, type Login, type RemotePlayer,
-  parentOkLine, setCoachNote,
+  parentOkLine, setCoachNote, setVideoOk,
 } from '../lib/playerApp';
 import { CoachNoteBox } from './CoachNote';
 import { isPitcher } from '../lib/positions';
@@ -37,6 +38,8 @@ export function PlayerSync() {
         }
         await ensureCoach().then((sb) => syncGames(db, sb)).catch(() => undefined);
         await syncPlayers(db).catch(() => undefined);
+        // Not waited on: a long video upload must not hold up check-ins and pitches.
+        void ensureCoach().then(sendClips).catch(() => undefined);
       })().finally(() => { busy = false; });
     };
     go();
@@ -66,7 +69,7 @@ export function PlayerAppPanel({ athlete }: { athlete: Athlete }) {
   const [login, setLogin] = useState<Login | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [confirm, setConfirm] = useState<'permission' | 'remove' | null>(null);
+  const [confirm, setConfirm] = useState<'permission' | 'remove' | 'video' | null>(null);
   const [copied, setCopied] = useState(false);
 
   async function load() {
@@ -125,6 +128,7 @@ export function PlayerAppPanel({ athlete }: { athlete: Athlete }) {
             {' '}Arm check-ins from his phone are <strong>{remote.arm_permission ? 'on' : 'off'}</strong>
             {remote.arm_permission ? '' : ' until then, and his photo stays on this phone'}. His bullpens and focus points show on his phone either way.
           </p>}
+          {pitcher && !athlete.staff && <p className="hint">Parent OK for video: <strong>{remote.video_ok_at ? remote.video_ok_name ? `${remote.video_ok_name}, in the app` : 'recorded by a coach' : 'not yet, so his clips stay on the phone that added them'}</strong>.</p>}
           <div className="row">
             {pitcher && !remote.arm_permission && confirm !== 'permission' && (athlete.staff
               ? <button className="btn" disabled={busy} onClick={() => act(() => setArmPermission(remote.id, true))}>Turn arm check-ins on</button>
@@ -136,6 +140,11 @@ export function PlayerAppPanel({ athlete }: { athlete: Athlete }) {
                 <button className="btn ghost" onClick={() => setConfirm(null)}>Cancel</button>
               </>
             )}
+            {pitcher && !athlete.staff && remote.arm_permission && (confirm === 'video'
+              ? <><span>His parent said OK to video by text or on paper.</span><button className="btn primary" disabled={busy} onClick={() => act(() => setVideoOk(remote.id, true))}>Record it</button><button className="btn ghost" onClick={() => setConfirm(null)}>Cancel</button></>
+              : remote.video_ok_at
+                ? <button className="btn ghost" disabled={busy} onClick={() => act(() => setVideoOk(remote.id, false))}>Take back the video OK</button>
+                : <button className="btn" onClick={() => setConfirm('video')}>Record a parent OK for video</button>)}
             {pitcher && remote.arm_permission && <button className="btn ghost" disabled={busy} onClick={() => act(() => setArmPermission(remote.id, false))}>Turn arm check-ins off</button>}
             <button className="btn" disabled={busy} onClick={() => act(async () => { setLogin(await newPassword(remote.id)); setCopied(false); })}>New password</button>
           </div>
