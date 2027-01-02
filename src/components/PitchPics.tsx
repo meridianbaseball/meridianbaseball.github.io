@@ -1,44 +1,7 @@
-// Two small drawings for a pitch: where the fingers go, and which way it moves. Guides, not measurements; the video shows the real thing.
+// Which way a pitch moves, drawn small. A guide, not a measurement.
 import type { Pitch } from '../lib/pitches';
 
-const SKIN = '#e8b48c', EDGE = '#8a5a3a', SEAM = '#c0392b';
-/** Stitches along a seam, as short ticks across it. */
-const Seam = ({ d }: { d: string }) => <><path d={d} fill="none" stroke={SEAM} strokeWidth="2" /><path d={d} fill="none" stroke={SEAM} strokeWidth="9" strokeDasharray="1.8 6" opacity="0.8" /></>;
-const SEAMS: Record<Pitch['seams'], string[]> = {
-  across: ['M42 92 Q100 58 158 92', 'M42 148 Q100 182 158 148'],
-  along: ['M88 52 Q100 120 88 188', 'M124 56 Q112 120 124 184'],
-  one: ['M91 51 Q74 120 91 189', 'M160 92 Q136 120 160 148'],
-};
-
-/** From the hitter's side: fingers over the top, thumb underneath. */
-export function GripPic({ p, hand }: { p: Pitch; hand: 'R' | 'L' }) {
-  const id = `ball-${p.id}`;
-  return (
-    <svg className="grip-pic" viewBox="0 0 200 226" role="img" aria-label={`${p.name} grip, ${hand === 'L' ? 'left' : 'right'} hand`}>
-      <defs><clipPath id={id}><circle cx="100" cy="120" r="70" /></clipPath></defs>
-      {/* A right hand seen from the front has its index finger on the viewer's right. */}
-      <g transform={hand === 'L' ? 'translate(200 0) scale(-1 1)' : undefined}>
-        <rect x={100 + p.thumb - 15} y="160" width="30" height="58" rx="15" fill={SKIN} stroke={EDGE} strokeWidth="2" />
-        <circle cx="100" cy="120" r="70" fill="#fff" stroke="#9aa5b1" strokeWidth="2" />
-        <g clipPath={`url(#${id})`}>{SEAMS[p.seams].map((d) => <Seam key={d} d={d} />)}</g>
-        <rect x={100 + p.thumb - 14} y="164" width="28" height="50" rx="14" fill={SKIN} stroke={EDGE} strokeWidth="2" />
-        {[...p.tips].sort((a, b) => Math.abs(b.x) - Math.abs(a.x)).map((t) => {
-          const y = t.y ?? 98;
-          const top = t.bent && y > 110 ? y - 44 : 14 + Math.abs(t.x) * 0.45;
-          return (
-            <g key={t.x}>
-              <rect x={100 + t.x - 11} y={top} width="22" height={y - top} rx="11" fill={SKIN} stroke={EDGE} strokeWidth="2" />
-              {t.bent ? <path d={`M${100 + t.x - 9} ${y - 20} h18`} stroke={EDGE} strokeWidth="2.5" /> : null}
-              <path d={`M${100 + t.x - 6} ${y - 5} q6 5 12 0`} fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" />
-            </g>
-          );
-        })}
-        {p.half && <line x1="100" y1="4" x2="100" y2="222" stroke="#0a63c9" strokeWidth="3" strokeDasharray="7 5" />}
-      </g>
-    </svg>
-  );
-}
-
+const SEAM = '#c0392b';
 /** From the mound. The hollow ball is where a perfectly straight pitch would end up. */
 export function MovePic({ p, hand }: { p: Pitch; hand: 'R' | 'L' }) {
   // From the mound, a right-hander's arm side is on his right.

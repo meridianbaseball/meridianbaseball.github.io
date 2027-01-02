@@ -22,7 +22,6 @@ describe('the library', () => {
     expect(new Set(PITCHES.map((p) => p.id)).size).toBe(PITCHES.length);
     for (const id of [HALF_VIDEO, ...PITCHES.map((p) => videoId(p.id))]) expect(youtubeId(DEFAULT_VIDEOS[id] ?? ''), id).toMatch(/^[\w-]{11}$/);
     for (const p of PITCHES) expect(PITCH_TYPES, p.id).toContain(p.chart);
-    for (const p of PITCHES.filter((x) => x.half)) expect(p.tips.some((t) => t.x === 0), p.id).toBe(true);
     for (const r of RULES) for (const id of r.picks) expect(pitchById(id), id).toBeTruthy();
   });
   it('keeps Fastball on the chart, because top velocity is read from it', () => {

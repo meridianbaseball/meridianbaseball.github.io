@@ -65,3 +65,13 @@ export function gaps(pens: readonly BullpenSummary[], a: Pick<Arsenal, 'throws' 
   }
   return out.sort((x, y) => x.slower - y.slower);
 }
+
+/** How hard he throws one pitch, for the spin goal. measured: his own average from the radar. Otherwise a starting guess from his fastball. */
+export function pitchSpeed(id: string, pens: readonly BullpenSummary[]): { mph: number; measured: boolean } | null {
+  const chart = PITCHES.find((p) => p.id === id)?.chart, fb = fastballNow(pens);
+  if (chart === 'Fastball') return fb && { mph: fb.mph, measured: true };
+  const days = chart ? newest(pens).map((b) => typed(b, chart)).filter((t) => t !== undefined).slice(0, DAYS).map((t) => ({ mph: t.meanMph!, n: t.reads })) : [];
+  if (days.reduce((n, d) => n + d.n, 0) >= MIN_READS) return { mph: avg(days), measured: true };
+  const r = fb && speedRange(id, fb.mph);
+  return r ? { mph: (r.lo + r.hi) / 2, measured: false } : null;
+}

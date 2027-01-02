@@ -1,6 +1,8 @@
 // The pitch library for coaches: every grip and video, with a link to switch any video. Players see the same library in their app.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { HalfCard, PitchLibrary } from '../components/PitchBook';
+import { loadReviews, saveReview } from '../lib/gripReviews';
+import type { Reviews } from '../lib/grips';
 import { HALF_VIDEO, videoId } from '../lib/pitches';
 import { ensureCoach, playerAppOn } from '../lib/playerApp';
 import { useMoves, type Moves } from '../plan/moves';
@@ -9,12 +11,21 @@ import { DEFAULT_VIDEOS, VideoContext, saveVideo, youtubeId } from '../plan/vide
 export function PitchesPage() {
   const on = playerAppOn();
   const m = useMoves(on ? ensureCoach : null);
+  const [reviews, setReviews] = useState<Reviews | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (!on) return;
+    let live = true;
+    ensureCoach().then(loadReviews).then((r) => { if (live) setReviews(r); }, (e: Error) => { if (live) setError(e.message); });
+    return () => { live = false; };
+  }, [on]);
   return (
     <VideoContext.Provider value={m.videos}>
       <div>
         <header className="page-head"><h1>Pitches</h1></header>
         <HalfCard more={on && <SwitchVideo id={HALF_VIDEO} name="Tom House, cut the ball in half" m={m} />} />
-        <PitchLibrary extra={(p) => (on ? <SwitchVideo id={videoId(p.id)} name={p.name} m={m} /> : null)} />
+        {error && <p className="error" role="alert">Can&rsquo;t check grips right now. {error}</p>}
+        <PitchLibrary reviews={reviews ?? {}} check={reviews ? { onReview: async (r) => { await saveReview(await ensureCoach(), r); setReviews((x) => ({ ...x, [r.pitch_id]: r })); } } : undefined} extra={(p) => (on ? <SwitchVideo id={videoId(p.id)} name={p.name} m={m} /> : null)} />
         <Sources />
       </div>
     </VideoContext.Provider>
@@ -49,7 +60,9 @@ function Sources() {
     <details className="panel fold">
       <summary><span className="fold-title">What the research says</span><span className="fold-value">Coaches</span></summary>
       <div className="fold-body">
-        <p><strong>Cutting the ball in half is coaching.</strong> It and the eighth-of-an-inch number are <A href="https://teammstrd.com/pitch-grips-and-pre-sets-developing-a-young-pitchers-arsenal/">Tom House&rsquo;s</A>. We found no test of either. He leaves out the splitter and forkball. We leave the line off the Vulcan, splinker and knuckleball too, because of how they&rsquo;re held.</p>
+        <p><strong>Cutting the ball in half is coaching.</strong> It and the eighth-of-an-inch number are <A href="https://teammstrd.com/pitch-grips-and-pre-sets-developing-a-young-pitchers-arsenal/">Tom House&rsquo;s</A>. We found no test of either. He leaves out the splitter and forkball. We leave it out for the circle changeup, palmball, Vulcan, splinker and knuckleball too, because of how they&rsquo;re held.</p>
+        <p><strong>The 3D grips</strong> are fitted to a true-size ball and an average hand from the steps on each card. The hand angles are Tom House&rsquo;s. They are teaching pictures, not scans of a pitcher.</p>
+        <p><strong>Spin goals</strong> are the middle half of MLB pitchers in 2026, from <A href="https://baseballsavant.mlb.com/leaderboard/spin-direction-pitches">Baseball Savant</A>, divided by how hard each one throws that pitch, then scaled to your pitcher&rsquo;s speed. We found no good high school numbers. College averages are close for fastballs and sliders and lower for curveballs, about 1,900 at 68 mph.</p>
         <p><strong>The closest study</strong> filmed <A href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10729979/">14 college pitchers</A> throwing four-seams. A lower, steadier middle finger just before release went with a more consistent release. Side-to-side finger position showed no link, and the thumb wasn&rsquo;t measured.</p>
         <p><strong>Pairings come from the big leagues.</strong> In <A href="https://sabr.org/journal/article/using-clustering-to-find-pitch-subtypes-and-effective-pairings/">2016 and 2017 MLB data</A> the best pairs went with about 1.6 more points of swinging strikes, a small edge, and sinkers did well with curveballs. <A href="https://blogs.fangraphs.com/changeups-are-weird/">FanGraphs</A> ties changeup misses mostly to the speed gap. The <A href="https://www.baseballprospectus.com/news/article/111875/best-of-bp-2026-a-crash-course-on-fastball-movement/">arm slot patterns</A> are tendencies with plenty of exceptions. Nobody has tested these pairings on high school hitters, so treat each one as something to try.</p>
         <p><strong>What big leaguers do now.</strong> We counted every pitch of the 2025 and 2026 MLB regular seasons, about 1.4 million, from the <A href="https://baseballsavant.mlb.com/statcast_search">Baseball Savant</A> download. In 2026, sinkers were strikes most often (68% of pitches) and splitters got the most misses (35% of swings) and chases (36% of pitches off the plate). Sinker and sweeper show up together about 20% more than chance. Low arm slots throw more sweepers, high slots more curveballs and sliders.</p>
