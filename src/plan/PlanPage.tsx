@@ -3,7 +3,8 @@ import { client, player, type BullpenSummary, type RemoteCheckin, type RemotePla
 import { logs } from '../lib/logs';
 import { AFTER, AREAS, DAYS, FEELS, feelFromCheckIn, planFor, type DayKind, type Feel, type Plan } from './plans';
 import { addDays, daysFromGamePlan, planForRole, schedule, type GamePlanDays, type Role } from './cycle';
-import { LogToday, MyProgress, TrainerTick, useTicks } from './PlayerLogs';
+import { moveOn, useDayLog, type DayLog } from '../lib/dayLog';
+import { LogToday, MyProgress, TrainerTick } from './PlayerLogs';
 import { VideoContext } from './videos';
 import { EditsContext, applyEdits, useMoves } from './moves';
 import { THROWING_IDS, saysThrowing, usePlanLevels, type Levels } from '../lib/planLevels';
@@ -16,7 +17,7 @@ import { RAMP_START, catchDay, penLine, ramp, repeats, rowOn, type CatchDay, typ
 import { RampPanel } from '../components/RampPanel';
 
 const playerClient = () => Promise.resolve(client('player'));
-import { StepList } from './StepList';
+import { StepList, type MoveTicks } from './StepList';
 import { DayTop } from './DayTop';
 import { StartDay } from './StartDay';
 import { dayStreak } from '../lib/streak';
@@ -271,6 +272,7 @@ function FromCoach({ me }: { me: RemotePlayer }) {
 
 function Today({ signs, savvy, me, levels, sched, onOpenSchedule, onParentOk, onProfile }: { signs?: ReactNode; savvy?: ReactNode; me: RemotePlayer; levels: Levels; sched: SharedSchedule | null; onOpenSchedule: () => void; onParentOk: () => void; onProfile: () => void }) {
   const day = boiseDay();
+  const log = useDayLog(playerClient, me.id, day);
   const [todays, setTodays] = useState<RemoteCheckin[] | null>(me.arm_permission ? null : []);
   const [again, setAgain] = useState(false);
   const load = useCallback(async () => {
@@ -364,10 +366,10 @@ function Today({ signs, savvy, me, levels, sched, onOpenSchedule, onParentOk, on
       {showPlan && (planFeel === 'pain' || me.trainer_program.length > 0) && <DayTop streak={dayStreak(keptNow, day)} />}
       {showPlan && planFeel === 'pain' && <PlanView plan={planFor('pain', null)!} feel="pain" day={null} onReset={() => setAskedFeel(null)} resetLabel="Change" hideReset={!!last} />}
       {showPlan && planFeel !== 'pain' && me.trainer_program.length > 0 && (
-        <OwnPlan lines={me.trainer_program} note={me.trainer_note} sore={planFeel === 'sore'}><TrainerTick playerId={me.id} /></OwnPlan>
+        <OwnPlan lines={me.trainer_program} note={me.trainer_note} sore={planFeel === 'sore'}><TrainerTick log={log} /></OwnPlan>
       )}
-      {showPlan && planFeel !== 'pain' && me.trainer_program.length === 0 && <StartDay events={sched?.events ?? []} day={day} armOk={hist ? armState(hist, hold, day).stage === 'full' : planFeel === 'good'} />}
-      {showPlan && planFeel !== 'pain' && me.trainer_program.length === 0 && <Cycle levels={levels} drill={me.working_on?.drill} kept={keptNow} checkedIn={!!last && !again} hist={hist} hold={hold} step={road ? (d: string) => rowOn(road, d) : undefined} catching={road ? (d: string) => catchDay(road, d) : undefined} pen={road ? (d: string) => penLine(road, d) : undefined} feel={planFeel!} lastBullpen={lastBullpen} gamePlan={me.game_plan as GamePlanDays | null | undefined} playerId={me.id} dates={penDays} />}
+      {showPlan && planFeel !== 'pain' && me.trainer_program.length === 0 && <StartDay log={log} events={sched?.events ?? []} day={day} armOk={hist ? armState(hist, hold, day).stage === 'full' : planFeel === 'good'} />}
+      {showPlan && planFeel !== 'pain' && me.trainer_program.length === 0 && <Cycle levels={levels} drill={me.working_on?.drill} kept={keptNow} checkedIn={!!last && !again} hist={hist} hold={hold} step={road ? (d: string) => rowOn(road, d) : undefined} catching={road ? (d: string) => catchDay(road, d) : undefined} pen={road ? (d: string) => penLine(road, d) : undefined} feel={planFeel!} lastBullpen={lastBullpen} gamePlan={me.game_plan as GamePlanDays | null | undefined} log={log} dates={penDays} />}
       {!me.working_on && me.focus.length > 0 && (
         <section className="panel">
           <h2>Coach&rsquo;s points</h2>
@@ -477,7 +479,7 @@ function Bullpens({ me }: { me: RemotePlayer }) {
 }
 
 /** Today's piece of the plan and every day up to his next bullpen. */
-export function Cycle({ levels, drill, kept, checkedIn, hist, hold, feel, lastBullpen, gamePlan, playerId, dates, pen, catching, step }: { levels?: Levels; drill?: DayDrill | null; catching?: (date: string) => CatchDay | null; kept?: ReadonlySet<string>; checkedIn?: boolean; hist?: Entry[] | null; hold?: Hold | null; step?: (date: string) => Step | null; pen?: (date: string) => string | null; dates?: Set<string> | null; feel: Feel; lastBullpen: string | null; gamePlan?: GamePlanDays | null; playerId: string }) {
+export function Cycle({ levels, drill, kept, checkedIn, hist, hold, feel, lastBullpen, gamePlan, log, dates, pen, catching, step }: { levels?: Levels; drill?: DayDrill | null; catching?: (date: string) => CatchDay | null; kept?: ReadonlySet<string>; checkedIn?: boolean; hist?: Entry[] | null; hold?: Hold | null; step?: (date: string) => Step | null; pen?: (date: string) => string | null; dates?: Set<string> | null; feel: Feel; lastBullpen: string | null; gamePlan?: GamePlanDays | null; log: DayLog }) {
   const today = boiseDay();
   const fromCoach = daysFromGamePlan(gamePlan, today);
   const days = fromCoach ?? schedule(today, lastBullpen, undefined, undefined, dates);
@@ -489,13 +491,16 @@ export function Cycle({ levels, drill, kept, checkedIn, hist, hold, feel, lastBu
   const focused = dayPlan(arm, sel.role, step?.(sel.date) ?? null, sel.date, catching?.(sel.date), levels);
   const edits = useContext(EditsContext);
   const plan = withDrill(withPen(applyEdits(focused.plan, edits, onRegular(arm)), pen?.(sel.date) ?? null), arm, sel.role, drill);
-  const ticks = useTicks(playerId, days[0].role, pick === 0 ? plan.blocks.map((b) => b.title) : []);
+  const { setMain } = log;
+  const role = days[0].role;
+  useEffect(() => { if (pick === 0) setMain(role, plan.blocks); });
+  const ticks: Ticks = { done: log.marks.parts.filter((t) => plan.blocks.some((b) => b.title === t)), step: log.step, moves: { on: (t, id) => moveOn(log.marks, t, id), tap: log.move }, error: log.error };
   const doneN = ticks.done.length + (checkedIn ? 1 : 0);
-  const streak = dayStreak(ticks.done.length ? new Set([...(kept ?? []), today]) : kept ?? new Set(), today);
+  const streak = dayStreak(log.marks.parts.length || log.marks.moves.length ? new Set([...(kept ?? []), today]) : kept ?? new Set(), today);
   const title = fromCoach ? 'Until your next outing' : 'Your week';
   return (
     <>
-      {pick === 0 && <DayTop streak={streak} done={doneN} total={ticks.total + (checkedIn ? 1 : 0)} />}
+      {pick === 0 && <DayTop streak={streak} done={doneN} total={plan.blocks.length + (checkedIn ? 1 : 0)} />}
       <section aria-label={title}>
         <div className="cycle" role="tablist" aria-label={title}>
           {days.map((d, i) => (
@@ -584,7 +589,9 @@ export function withPen(plan: Plan, line: string | null): Plan {
   return line ? { ...plan, blocks: plan.blocks.map((b) => (b.title === 'Throw' && b.items.some((x) => x.id.startsWith('pen')) && !/^About/.test(b.note ?? '') ? { ...b, note: `${line.replace(/^Bullpen: /, '')} If anything starts to hurt, stop and tell your coach.` } : b)) } : plan;
 }
 
-export function PlanView({ checkedIn, ticks, plan, feel, day, onReset, resetLabel, hideReset, quiet, focus }: { checkedIn?: boolean; ticks?: ReturnType<typeof useTicks>; focus?: FocusToday | null; plan: Plan; feel: Feel; day: DayKind | null; onReset: () => void; resetLabel: string; hideReset?: boolean; quiet?: boolean }) {
+interface Ticks { done: string[]; step: DayLog['step']; moves: MoveTicks; error: string }
+
+export function PlanView({ checkedIn, ticks, plan, feel, day, onReset, resetLabel, hideReset, quiet, focus }: { checkedIn?: boolean; ticks?: Ticks; focus?: FocusToday | null; plan: Plan; feel: Feel; day: DayKind | null; onReset: () => void; resetLabel: string; hideReset?: boolean; quiet?: boolean }) {
   const dayLabel = day ? DAYS.find((d) => d.id === day)!.label : null;
   return (
     <section aria-live="polite">
@@ -602,7 +609,7 @@ export function PlanView({ checkedIn, ticks, plan, feel, day, onReset, resetLabe
       )}
       {plan.blocks.length > 0 && (
         <section className="panel">
-          <StepList checkedIn={checkedIn} blocks={plan.blocks} done={ticks?.done} busy={ticks?.busy} onTick={ticks && ((t) => void ticks.tick(t))} />
+          <StepList checkedIn={checkedIn} blocks={plan.blocks} done={ticks?.done} moves={ticks?.moves} onTick={ticks && ((b) => ticks.step(b))} />
           {ticks && <p className="hint">Tap a number when it’s done. Your coach sees this.</p>}
           {ticks?.error && <p className="error" role="alert">{ticks.error}</p>}
         </section>

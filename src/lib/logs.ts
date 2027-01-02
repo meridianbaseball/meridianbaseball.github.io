@@ -17,7 +17,7 @@ export const throwLabel = (k: string) => THROW_KINDS.find((x) => x.id === k)?.la
 
 export interface ThrowLog { id: string; player_id: string; day: string; kind: ThrowKind; throws: number | null; minutes: number | null; effort: number | null; note: string; created_at: string }
 export type ArmCareDone = 'all' | 'some' | 'none';
-export interface ArmCareLog { player_id: string; day: string; role: string; done: ArmCareDone; updated_at: string; /** Which parts of the day's plan he ticked off, and how many there were. */ parts?: string[]; total?: number | null }
+export interface ArmCareLog { player_id: string; day: string; role: string; done: ArmCareDone; updated_at: string; /** Which parts of the day's plan he ticked off, and how many there were. */ parts?: string[]; total?: number | null; /** Single moves he checked, and every move that was on his list, as 'step title|exercise id'. */ moves?: string[]; listed?: string[] }
 
 export function logs(sb: SupabaseClient) {
   return {
@@ -35,7 +35,7 @@ export function logs(sb: SupabaseClient) {
       if (!playerIds.length) return [];
       return must(await sb.from('player_armcare').select('*').in('player_id', playerIds).gte('day', since).order('day', { ascending: false })) as ArmCareLog[];
     },
-    async setArmCare(a: { player_id: string; day: string; role: string; done: ArmCareDone; parts?: string[]; total?: number }): Promise<void> {
+    async setArmCare(a: { player_id: string; day: string; role: string; done: ArmCareDone; parts?: string[]; total?: number | null; moves?: string[]; listed?: string[] }): Promise<void> {
       must(await sb.from('player_armcare').upsert({ ...a, updated_at: new Date().toISOString() }));
     },
     async lifts(playerIds: string[]): Promise<LiftLog[]> {

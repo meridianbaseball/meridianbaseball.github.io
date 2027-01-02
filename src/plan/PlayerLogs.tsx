@@ -1,7 +1,8 @@
 // The player's own logs: arm care done today, what he threw, his lifts and his tests.
 import { useCallback, useEffect, useState } from 'react';
 import { client, player, type RemotePlayer, type TestSummary } from '../lib/playerApp';
-import { THROW_KINDS, logs, shift, throwLabel, type ArmCareLog, type ThrowKind, type ThrowLog } from '../lib/logs';
+import { THROW_KINDS, logs, shift, throwLabel, type ThrowKind, type ThrowLog } from '../lib/logs';
+import type { DayLog, TickBlock } from '../lib/dayLog';
 import { LiftBoard } from '../components/LiftBoard';
 import { boiseDay } from './PlanPage';
 
@@ -9,37 +10,17 @@ const api = () => logs(client('player'));
 const EFFORTS = [50, 60, 70, 80, 90, 100];
 const num = (s: string): number | null => (s.trim() === '' || Number.isNaN(Number(s)) ? null : Number(s));
 
-/** Today's ticks: which parts of the plan he has done. Saved as he taps, and his coach sees them. */
-export function useTicks(playerId: string, role: string, parts: string[]) {
-  const day = boiseDay();
-  const [care, setCare] = useState<ArmCareLog | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const load = useCallback(async () => { setCare((await api().armCare([playerId], day)).find((x) => x.day === day) ?? null); }, [playerId, day]);
-  useEffect(() => { load().catch(() => undefined); }, [load]);
-  const saved = care?.parts?.length ? care.parts : care?.done === 'all' ? parts : [];
-  const done = saved.filter((x) => parts.includes(x));
-  async function tick(part: string) {
-    const next = done.includes(part) ? done.filter((x) => x !== part) : [...done, part];
-    setBusy(true);
-    setError('');
-    try {
-      await api().setArmCare({ player_id: playerId, day, role, done: next.length >= parts.length ? 'all' : next.length ? 'some' : 'none', parts: next, total: parts.length });
-      await load();
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
-  }
-  return { done, tick, busy, error, total: parts.length };
-}
-
 const TRAINER_PART = 'Athletic trainer\u2019s exercises';
+const TRAINER: TickBlock[] = [{ title: TRAINER_PART, items: [] }];
 /** The athletic trainer's program is one thing to tick. */
-export function TrainerTick({ playerId }: { playerId: string }) {
-  const { done, tick, busy, error } = useTicks(playerId, 'trainer', [TRAINER_PART]);
-  const on = done.length > 0;
+export function TrainerTick({ log }: { log: DayLog }) {
+  const { setMain } = log;
+  useEffect(() => setMain('trainer', TRAINER), [setMain]);
+  const on = log.marks.parts.includes(TRAINER_PART);
   return (
     <>
-      <button className="todo-tap" role="checkbox" aria-checked={on} disabled={busy} onClick={() => void tick(TRAINER_PART)}><span className={`todo-box ${on ? 'on' : ''}`} aria-hidden="true">{on ? '\u2713' : ''}</span> Done today</button>
-      {error && <p className="error" role="alert">{error}</p>}
+      <button className="todo-tap" role="checkbox" aria-checked={on} onClick={() => log.step(TRAINER[0])}><span className={`todo-box ${on ? 'on' : ''}`} aria-hidden="true">{on ? '\u2713' : ''}</span> Done today</button>
+      {log.error && <p className="error" role="alert">{log.error}</p>}
     </>
   );
 }

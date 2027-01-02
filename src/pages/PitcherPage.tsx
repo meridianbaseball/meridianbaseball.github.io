@@ -21,8 +21,7 @@ import { shown, shownOr } from '../lib/armScale';
 import { armHealth } from '../lib/armHealth';
 import { LiftBoard } from '../components/LiftBoard';
 import { ensureCoach, playerAppOn } from '../lib/playerApp';
-import { logs, type ArmCareLog } from '../lib/logs';
-import { addDays } from '../plan/cycle';
+import { PlayerWorkFor } from '../components/DailyWork';
 import { Gauges } from '../components/Gauges';
 import { gaugesFor, saveTrack } from '../lib/track';
 import { PlanPanel } from '../components/TrackPanel';
@@ -38,26 +37,6 @@ import { usePlanLevels } from '../lib/planLevels';
 import { OwnPlan } from '../components/OwnPlan';
 import { MyPitches, Pairings } from '../components/PitchBook';
 import { saveArsenal } from '../lib/pitches';
-
-/** What he ticked off in the player app, the last 7 days. Empty when the coach login is off or he has no login. */
-function useDoneDays(athleteId: string, today: string): ArmCareLog[] | null {
-  const [rows, setRows] = useState<ArmCareLog[] | null>(null);
-  useEffect(() => {
-    if (!playerAppOn()) return;
-    let live = true;
-    void (async () => {
-      try {
-        const sb = await ensureCoach();
-        const { data } = await sb.from('players').select('id').eq('local_id', athleteId).maybeSingle();
-        if (!data || !live) return;
-        const r = await logs(sb).armCare([(data as { id: string }).id], addDays(today, -6));
-        if (live) setRows(r);
-      } catch { /* leave it out */ }
-    })();
-    return () => { live = false; };
-  }, [athleteId, today]);
-  return rows;
-}
 
 /** The plan the athletic trainer gave him, when there is one: his app shows it in place of the week's plan. */
 function useOwnPlan(athleteId: string): { lines: string[]; note: string } | null {
@@ -107,7 +86,6 @@ function CoachLifts({ athleteId, bodyLb, today, videos }: { athleteId: string; b
 export function PitcherPage({ id }: { id: string }) {
   const today = boiseDate();
   const events = useCoachEvents();
-  const doneDays = useDoneDays(id, today);
   const { videos, edits } = useMoves(playerAppOn() ? ensureCoach : null);
   const { levels } = usePlanLevels(playerAppOn() ? ensureCoach : null);
   const own = useOwnPlan(id);
@@ -209,18 +187,7 @@ export function PitcherPage({ id }: { id: string }) {
           </Fold>
         )}
 
-        {coach && doneDays && (
-          <Fold title="Did he do it?" value={`${doneDays.filter((x) => x.done === 'all').length} of 7 days`}>
-            <ol className="done-week">
-              {Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).map((d) => {
-                const x = doneDays.find((y) => y.day === d);
-                const mark = !x ? '' : x.done === 'all' ? '\u2713' : x.done === 'some' ? '\u00bd' : '\u2013';
-                return <li key={d} className={`done-${x?.done ?? 'blank'}`}><span className="hint">{new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'narrow', timeZone: 'UTC' })}</span><strong>{mark}</strong></li>;
-              })}
-            </ol>
-            <p className="hint">From his app: {doneDays.filter((x) => x.done === 'some').length} part done, {7 - doneDays.length} not logged.</p>
-          </Fold>
-        )}
+        {coach && playerAppOn() && <Fold title="Daily work" value="Arm care, 4 weeks"><PlayerWorkFor getClient={ensureCoach} localId={id} today={today} /></Fold>}
 
         {coach && (
           <Fold title="Pitches" value={a.arsenal?.learn && !a.arsenal.learnOk ? 'Wants to learn one' : a.arsenal?.throws.length ? `Throws ${a.arsenal.throws.length}` : 'Not picked'}>

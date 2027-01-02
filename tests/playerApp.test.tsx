@@ -435,12 +435,14 @@ describe('player logs and drills', () => {
     server.tables.player_checkins.push({ id: 'k0', player_id: 'p1', day: today, arm_scale: 1, areas: [], flag: '', created_at: new Date().toISOString() });
     render(<PlanPage />);
     const list = await screen.findByRole('list', { name: "Today's list" });
-    const boxes = within(list).getAllByRole('checkbox');
+    // The circles for whole steps; each move inside has its own.
+    const steps = () => within(list).getAllByRole('checkbox').filter((b) => b.classList.contains('step-tick'));
+    const boxes = steps();
     expect(boxes.length).toBeGreaterThan(0);
     await user.click(boxes[0]);
     await waitFor(() => expect(server.tables.player_armcare).toHaveLength(1));
     expect(server.tables.player_armcare[0]).toMatchObject({ player_id: 'p1', day: today, done: boxes.length === 1 ? 'all' : 'some', total: boxes.length });
-    for (const b of within(list).getAllByRole('checkbox').slice(1)) { await user.click(b); await waitFor(() => expect(b.getAttribute('aria-checked')).toBe('true')); }
+    for (const b of steps().slice(1)) { await user.click(b); await waitFor(() => expect(b.getAttribute('aria-checked')).toBe('true')); }
     await waitFor(() => expect(server.tables.player_armcare[0]).toMatchObject({ done: 'all' }));
     expect(screen.getByRole('img', { name: `${boxes.length + 1} of ${boxes.length + 1} done today` })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Long toss' }));
