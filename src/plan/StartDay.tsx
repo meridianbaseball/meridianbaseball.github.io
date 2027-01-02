@@ -20,7 +20,7 @@ export const START_ROUTINE: Array<Block & { before: number }> = [
   { before: 5, title: 'Get set', note: 'Water, a few deep breaths, walk out.', items: [] },
 ];
 /** After a game, starter or reliever: the post throw moves at their light daily dose, edited under Post game (RJ, Dec 31). */
-export const POST_GAME: Block = { title: 'Pitched today?', note: 'About 12 minutes. One light set of each, then stretch. If your arm hurts, skip it and tell your coach.', items: AFTER_DAILY.items };
+export const POST_GAME: Block = { title: 'Pitched today?', note: 'About 13 minutes. One light set of each, then stretch. If your arm hurts, skip it and tell your coach.', items: AFTER_DAILY.items };
 
 const START_BLOCK: TickBlock = { title: 'Starting today?', items: [] };
 function AllDone({ log, b, label }: { log: DayLog; b: TickBlock; label: string }) {

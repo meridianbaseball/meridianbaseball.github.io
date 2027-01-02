@@ -28,6 +28,7 @@ const CLIP_IDS: Record<string, string> = {
   wristCurls: 'shorts/rlDrkmZt7lU',
   elbowBands: 'shorts/oHNQtbozomY',
   fingertipHold: '82pfghznmmo',
+  pushUpPlus: 'shorts/vttuFrrxIh8',
   barHang: 'jfHDdwvxiKM',
   sleeperStretch: 'ZqCu5qnlc1E',
   rocker: 'mM_QjE7sp9g',

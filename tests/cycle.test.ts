@@ -114,7 +114,7 @@ describe('arm strength days', () => {
     const week = schedule('2027-01-17', '2027-01-16').map((d) => [d.date, planForRole('good', d.role)] as const);
     const on = week.filter(([, p]) => p.blocks.length);
     expect(on.map(([d]) => d)).toEqual(['2027-01-18', '2027-01-19', '2027-01-20', '2027-01-21', '2027-01-22', '2027-01-23']);
-    for (const [, p] of on) expect(p.blocks[2].items.map((x) => x.id)).toEqual(['sideLyingEr', 'proneYT', 'hammerTurns', 'elbowBands', 'fingertipHold', 'sleeperStretch']);
+    for (const [, p] of on) expect(p.blocks[2].items.map((x) => x.id)).toEqual(['sideLyingEr', 'proneYT', 'hammerTurns', 'pushUpPlus', 'turnOverCurls', 'fingertipHold', 'sleeperStretch']);
     expect(JSON.stringify(week)).not.toMatch(/squat|hex bar|bench press/i);
   });
 });
