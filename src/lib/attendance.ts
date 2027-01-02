@@ -29,7 +29,7 @@ export const sessions = (events: readonly SchedEvent[], today: string): SchedEve
 /** Roll on a day with nothing planned. One id per day and team, so two coaches tapping at once share one roll. */
 export function rollToday(today: string, level: SchedLevel = 'All'): SchedEvent {
   const kind = kindFor('team', 0, today);
-  return { id: `roll-${today}-${level}`, date: today, start: '', end: '', kind, title: kind === 'practice' ? 'Team practice' : 'Open gym', place: '', level, plan: '', coachNote: '', groupMin: 0, who: 'team', built: false, updatedAt: new Date().toISOString() };
+  return { id: `roll-${today}-${level}`, date: today, start: '', end: '', kind, title: kind === 'practice' ? 'Team practice' : 'Open workout', place: '', level, plan: '', coachNote: '', groupMin: 0, who: 'team', built: false, updatedAt: new Date().toISOString() };
 }
 
 const EARLY = 30;

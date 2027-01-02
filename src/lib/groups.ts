@@ -1,5 +1,5 @@
 // Adding games and practices to the schedule: repeats, player groups that fit the rules, and games pasted as text.
-// Plain rules, no AI. Rules checked Dec 31, 2026 in the IDHSAA 2026-27 book: 17-2-2 (two players at a time) and 17-2-3 (open gym).
+// Plain rules, no AI. Rules checked Dec 31, 2026 in the IDHSAA 2026-27 book: 17-2-2 (two players at a time) and 17-2-3 (the rule book's "open gym", shown as Open workout).
 import { squadTitle, type Squad } from './squads';
 import {
   FIRST_PRACTICE, GAMES, NO_SCHOOL, STATE_END, addMinutes, kindFor, minutesOf, plusDays, turnCount, weekday, whoOf,
@@ -11,7 +11,7 @@ export const newId = () => `x-${Date.now().toString(36)}-${Math.random().toStrin
 export function autoTitle(who: Who, kind: SchedKind, part?: 'hit'): string {
   if (who === 'picked' && part) return kind === 'open' ? 'Open hitting' : 'Hitting group';
   if (who === 'picked') return kind === 'open' ? 'Open throwing' : 'Pitching group';
-  if (kind === 'open') return who === 'team' ? 'Open gym' : 'Open throwing';
+  if (kind === 'open') return who === 'team' ? 'Open workout' : 'Open throwing';
   return who === 'team' ? 'Team practice' : 'Pitchers practice';
 }
 
@@ -20,7 +20,7 @@ export function ruleLine(who: Who, players: number, date: string, part?: 'hit'):
   if (!date || date > STATE_END) return '';
   if (date >= FIRST_PRACTICE) return NO_SCHOOL[date] ? 'No school that day, so your AD and the district both need to OK it.' : 'Full coaching, up to 3 hours a day for each player.';
   if (who === 'picked' && players <= 2) return 'One or two players: teach all you want, with nobody else there.';
-  if (who === 'picked' && part) return 'Three or more before Feb 26 is open gym. Coaches only watch, any student can come, and nobody has to.';
+  if (who === 'picked' && part) return 'Three or more before Feb 26 is an open workout. Coaches only watch, any student can come, and nobody has to.';
   if (who === 'picked') return 'Three or more before Feb 26 is open throwing. Coaches only watch, any student can come, and nobody has to.';
   return 'Before Feb 26 this is open throwing. Coaches only watch, any student can come, and nobody has to.';
 }
