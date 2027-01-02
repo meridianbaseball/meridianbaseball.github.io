@@ -131,7 +131,9 @@ describe('player app', () => {
     expect(server.tables.player_checkins[0]).toMatchObject({ player_id: 'p1', day: today, arm_scale: 4, areas: ['Elbow'], flag: '' });
     // 3 picks the light version of today's piece of the bullpen-to-bullpen plan.
     expect(await screen.findByRole('tablist', { name: 'Your week' })).toBeTruthy();
-    expect(screen.getByText(planForRole('tired', schedule(today, null)[0].role).headline)).toBeTruthy();
+    // On a bullpen day (Wednesday, Saturday) a 3 turns the bullpen into arm care.
+    const role = schedule(today, null)[0].role;
+    expect(screen.getByText(role === 'bullpen' ? 'Arm care day. Easy catch, no bullpen.' : planForRole('tired', role).headline)).toBeTruthy();
   });
 
   it('pain at check-in shows only stop and tell the trainer', async () => {

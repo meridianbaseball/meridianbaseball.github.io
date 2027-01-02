@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EX, PLAIN, armStrength, armWarmup, bandSeries, elbowSet } from '../src/plan/plans';
+import { AFTER_DAILY, EX, PLAIN, armStrength, armWarmup, bandSeries, elbowSet } from '../src/plan/plans';
 import { render } from '@testing-library/react';
 import { ExerciseItems } from '../src/plan/StepList';
 import { planForRole } from '../src/plan/cycle';
@@ -79,8 +79,10 @@ describe('arm care is two jobs', () => {
       expect(x.why, x.id).not.toMatch(/injur|prevent|mph|\u2014/i);
     }
   });
-  it('asks only for the gear the team has', () => {
-    expect(JSON.stringify(EX)).not.toMatch(/dumbbell|hammer(?!Turns)|cable (or|machine)|tube/i);
+  it('asks only for the gear the team has, and the daily arm routine needs only bands, a bat or dumbbells', () => {
+    for (const x of AFTER_DAILY.items) if (!/band|bat|dumbbell/i.test(x.name + x.how)) expect(['proneYT', 'pushUpPlus', 'sleeperStretch']).toContain(x.id);
+    expect(EX.barHang.how).toMatch(/feet on the box the whole time/);
+    expect(JSON.stringify(EX)).not.toMatch(/hammer(?!Turns)|cable (or|machine)|tube/i);
   });
   it('a weighted ball is only held, except the easy reverse throw a player may pick instead of the band', () => {
     for (const x of Object.values(EX)) if (/weighted/i.test(x.how)) {
