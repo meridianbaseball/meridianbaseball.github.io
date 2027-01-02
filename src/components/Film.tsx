@@ -1,11 +1,13 @@
 // Filming his last three pitches in slow-mo: where to stand for each, then the clips beside the pitch and its speed.
 // A web page can't record true slow-mo on an iPhone, so the filming is done in the Camera and every clip's frame rate is checked here.
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { db } from '../db';
-import { prettyDate } from '../lib/bullpen';
 import { clipInfo, verdict, type ClipInfo } from '../lib/clipInfo';
-import { SHOTS, angles, clipDb, deleteClip, saveClip, shotFor, shotPitches, type AngleId, type Clip } from '../lib/clips';
+import { CLIPS_CHANGED, clipUrl, loadClips, removeClip, retryNow, sendClips, shots, type RemoteClip, type Shot } from '../lib/clipCloud';
+import { SHOTS, angles, clipDb, deleteClip, saveClip, shotFor, shotPitches, type AngleId } from '../lib/clips';
+import { ensureCoach, playerAppOn } from '../lib/playerApp';
+import { ClipList, SlowPlayer } from './ClipView';
 import type { Hand, PitchRecord, PitchSession } from '../types';
 
 // 'skip', or the pitch number a coach started filming at. Nothing: the last three the card has room for.
@@ -69,12 +71,50 @@ export function FilmGuide({ session, throws, nextSeq, left }: { session: PitchSe
   );
 }
 
+/** What a coach's phone has of him: its own clips that haven't gone up, and everyone's on the server. */
+function useShots(athleteId: string): { list: Shot[] | null; error: string } {
+  const local = useLiveQuery(() => clipDb.clips.where('athleteId').equals(athleteId).toArray(), [athleteId]);
+  const pitches = useLiveQuery(() => db.pitches.where('athleteId').equals(athleteId).toArray(), [athleteId]);
+  const [remote, setRemote] = useState<RemoteClip[]>([]);
+  const [error, setError] = useState('');
+  const load = useCallback(() => {
+    if (!playerAppOn()) return () => undefined;
+    let live = true;
+    ensureCoach().then((sb) => loadClips(sb, { localId: athleteId })).then((r) => { if (live) { setRemote(r); setError(''); } }, () => { if (live) setError('Saved clips didn\u2019t load. Check your connection.'); });
+    return () => { live = false; };
+  }, [athleteId]);
+  useEffect(() => {
+    let stop = load();
+    const on = () => { stop(); stop = load(); };
+    window.addEventListener(CLIPS_CHANGED, on);
+    return () => { stop(); window.removeEventListener(CLIPS_CHANGED, on); };
+  }, [load]);
+  if (!local || !pitches) return { list: null, error };
+  return { list: shots(local, remote, (session, seq) => pitches.find((p) => p.sessionId === session && p.seq === seq)), error };
+}
+
+const send = async () => { if (playerAppOn() && navigator.onLine) await sendClips(await ensureCoach()).catch(() => undefined); };
+const coachUrl = async (c: Shot): Promise<string> => {
+  const file = c.local && (await clipDb.files.get(c.local.id));
+  return file ? URL.createObjectURL(file.blob) : clipUrl(await ensureCoach(), c.id);
+};
+async function dropShot(c: Shot): Promise<void> {
+  if (c.remote) await removeClip(await ensureCoach(), c.id);
+  if (c.local) await deleteClip(c.local.id);
+}
+const waitLine = (c?: Shot) => {
+  if (!c?.local || !playerAppOn()) return '';
+  const why = c.local.wait;
+  return ` \u00b7 ${why === 'login' ? 'on this phone until he has a login' : why === 'ok' ? 'on this phone until a parent OKs video' : why === 'taken' ? 'another coach already added this angle' : 'waiting to upload'}`;
+};
+
 const WRONG = (fps: number) => `That clip is ${fps} frames a second, not slow-mo, so it wasn\u2019t added. Filmed it in Slo-mo? In Photos tap Share, Save to Files, then pick it from Files.`;
 
 /** The three clips, each with its pitch and speed. Pick all three at once and they go in the order they were filmed. */
 export function FilmClips({ session, rows, left, throws }: { session: PitchSession; rows: PitchRecord[]; left: number; throws: Hand }) {
   const [film] = useFilm(session.id);
-  const clips = useLiveQuery(() => clipDb.clips.where('sessionId').equals(session.id).toArray(), [session.id]);
+  const all = useShots(session.athleteId);
+  const clips = all.list?.filter((c) => c.session === session.id);
   const [busy, setBusy] = useState(false);
   const [say, setSay] = useState<string[]>([]);
   const [open, setOpen] = useState<string | null>(null);
@@ -108,6 +148,7 @@ export function FilmClips({ session, rows, left, throws }: { session: PitchSessi
         if (verdict(g.info.fps) === 'half') notes.push('Added at 120 frames a second. For 240: Settings, Camera, Record Slo-mo.');
       }
       setSay([...new Set(notes)]);
+      if (good.length) { retryNow(); void send(); }
     } catch {
       setSay(['That didn\u2019t save. This phone may be out of space.']);
     } finally {
@@ -132,87 +173,32 @@ export function FilmClips({ session, rows, left, throws }: { session: PitchSessi
         {slots.map(({ a, clip, pitch }) => (
           <li key={a.id}>
             <div className="row">
-              <span className="grow"><strong>{a.name}</strong><br /><span className="hint">{pitchLine(pitch, clip?.seq)}</span></span>
+              <span className="grow"><strong>{a.name}</strong><br /><span className="hint">{pitchLine(pitch, clip?.seq)}{waitLine(clip)}</span></span>
               {clip ? <button className="btn small" onClick={() => setOpen(open === clip.id ? null : clip.id)}>{open === clip.id ? 'Close' : 'Watch'}</button> : picker('Add clip', 'btn small', [{ a, clip, pitch }])}
             </div>
-            {clip && open === clip.id && <Player clip={clip} onGone={() => setOpen(null)} />}
+            {clip && open === clip.id && <SlowPlayer clip={clip} getUrl={coachUrl} onDelete={async () => { await dropShot(clip); setOpen(null); }} />}
           </li>
         ))}
       </ul>
       {empty.length > 1 && left === 0 && picker(`Add all ${empty.length} at once`, 'btn primary big', empty, true)}
       {say.map((t) => <p key={t} role="status">{t}</p>)}
-      <p className="hint">Saved on this phone.</p>
+      {!playerAppOn() && <p className="hint">Saved on this phone.</p>}
+      {all.error && <p className="error" role="alert">{all.error}</p>}
     </section>
   );
 }
 
 const pitchLine = (p: PitchRecord | undefined, seq?: number) => [`Pitch ${p?.seq ?? seq}`, p?.pitchType, p?.mph ? `${p.mph} mph` : 'no speed'].filter(Boolean).join(' \u00b7 ');
 
-/** Slow playback and one frame at a time. */
-function Player({ clip, onGone }: { clip: Clip; onGone: () => void }) {
-  const ref = useRef<HTMLVideoElement>(null);
-  const [url, setUrl] = useState('');
-  const [rate, setRate] = useState(0.125);
-  const [sure, setSure] = useState(false);
-  const [bad, setBad] = useState(false);
-  useEffect(() => {
-    let made = '';
-    let gone = false;
-    clipDb.files.get(clip.id).then((f) => {
-      if (gone) return;
-      if (!f) { setBad(true); return; }
-      made = URL.createObjectURL(f.blob);
-      setUrl(made);
-    }, () => setBad(true));
-    return () => { gone = true; if (made) URL.revokeObjectURL(made); };
-  }, [clip.id, clip.at]);
-  useEffect(() => { if (ref.current) ref.current.playbackRate = rate; }, [rate, url]);
-  const step = (n: number) => {
-    const v = ref.current;
-    if (!v) return;
-    v.pause();
-    // The middle of the frame, so rounding never lands on its neighbor.
-    const frame = Math.floor(v.currentTime * clip.fps + 0.01) + n;
-    v.currentTime = Math.min(Math.max(0, (frame + 0.5) / clip.fps), v.duration || clip.seconds);
-  };
-  return (
-    <div className="film-play">
-      {bad && <p className="error">This clip can{'\u2019'}t be played here.</p>}
-      {url && <video ref={ref} src={url} controls playsInline muted preload="auto" onLoadedMetadata={(e) => { e.currentTarget.playbackRate = rate; }} onError={() => setBad(true)} />}
-      <div className="chips">
-        {([[0.125, '1/8 speed'], [0.25, '1/4 speed'], [1, 'Full speed']] as const).map(([r, l]) => <button key={r} className={`chip ${rate === r ? 'on' : ''}`} aria-pressed={rate === r} onClick={() => setRate(r)}>{l}</button>)}
-      </div>
-      <div className="row">
-        <button className="btn" onClick={() => step(-1)}>Back 1 frame</button>
-        <button className="btn" onClick={() => step(1)}>Next frame</button>
-      </div>
-      {sure
-        ? <div className="row"><span>Delete this clip?</span><button className="btn small danger" onClick={() => { void deleteClip(clip.id); onGone(); }}>Delete</button><button className="btn small" onClick={() => setSure(false)}>Keep</button></div>
-        : <button className="linklike" onClick={() => setSure(true)}>Delete clip</button>}
-    </div>
-  );
-}
-
-/** On his page: every clip this phone has of him, newest bullpen first. */
+/** On his page: every clip of him, and his first beside his latest. */
 export function FilmHistory({ athleteId, throws }: { athleteId: string; throws: Hand }) {
-  const clips = useLiveQuery(() => clipDb.clips.where('athleteId').equals(athleteId).toArray(), [athleteId]);
-  const pitches = useLiveQuery(() => db.pitches.where('athleteId').equals(athleteId).toArray(), [athleteId]);
-  const [open, setOpen] = useState<string | null>(null);
-  if (!clips || !pitches) return null;
-  if (!clips.length) return <p className="hint">No clips on this phone. Charting shows where to stand on his last 3 pitches.</p>;
-  const names = angles(throws);
-  const sorted = [...clips].sort((a, b) => b.date.localeCompare(a.date) || a.sessionId.localeCompare(b.sessionId) || a.seq - b.seq);
+  const { list, error } = useShots(athleteId);
+  if (!list) return null;
   return (
-    <ul className="film-list">
-      {sorted.map((c) => (
-        <li key={c.id}>
-          <div className="row">
-            <span className="grow"><strong>{names.find((n) => n.id === c.angle)?.name}</strong><br /><span className="hint">{prettyDate(c.date)} {'\u00b7'} {pitchLine(pitches.find((p) => p.sessionId === c.sessionId && p.seq === c.seq), c.seq)}</span></span>
-            <button className="btn small" onClick={() => setOpen(open === c.id ? null : c.id)}>{open === c.id ? 'Close' : 'Watch'}</button>
-          </div>
-          {open === c.id && <Player clip={c} onGone={() => setOpen(null)} />}
-        </li>
-      ))}
-    </ul>
+    <>
+      {error && <p className="error" role="alert">{error}</p>}
+      {!list.length && !error && <p className="hint">No clips yet. Charting shows where to stand on his last 3 pitches.</p>}
+      <ClipList list={list} throws={throws} getUrl={coachUrl} note={waitLine} onDelete={dropShot} />
+    </>
   );
 }

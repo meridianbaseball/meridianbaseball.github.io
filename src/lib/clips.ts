@@ -1,5 +1,5 @@
-// Slow-mo of his last three pitches, one from each angle. The clips live in their own store on this phone, so they never go into a
-// backup or to the server. Each one points at its charted pitch, so the speed is always the one on the card.
+// Slow-mo of his last three pitches, one from each angle. A new clip waits in its own store on this phone, outside the backup, until
+// clipCloud.ts has sent it. Each one points at its charted pitch, so the speed is always the one on the card.
 import Dexie, { type Table } from 'dexie';
 import type { Hand, PitchRecord } from '../types';
 import type { ClipInfo } from './clipInfo';
@@ -28,6 +28,10 @@ export interface Clip {
   fps: number;
   seconds: number;
   at: string;
+  /** Its number on the server, picked here so a second try never makes a second clip. */
+  rid: string;
+  /** Why it hasn't gone up: he has no login, no parent's OK for video, or another coach already added that angle. */
+  wait?: 'login' | 'ok' | 'taken';
 }
 
 class ClipDB extends Dexie {
@@ -61,7 +65,7 @@ export function shotPitches(rows: PitchRecord[], left: number, start: number | n
 export async function saveClip(p: PitchRecord, angle: AngleId, info: ClipInfo, blob: Blob): Promise<void> {
   const id = `${p.sessionId}:${angle}`;
   await clipDb.transaction('rw', clipDb.clips, clipDb.files, async () => {
-    await clipDb.clips.put({ id, athleteId: p.athleteId, sessionId: p.sessionId, date: p.date, seq: p.seq, angle, fps: info.fps, seconds: info.seconds, at: new Date().toISOString() });
+    await clipDb.clips.put({ id, athleteId: p.athleteId, sessionId: p.sessionId, date: p.date, seq: p.seq, angle, fps: info.fps, seconds: info.seconds, at: new Date().toISOString(), rid: crypto.randomUUID() });
     await clipDb.files.put({ id, blob });
   });
 }
