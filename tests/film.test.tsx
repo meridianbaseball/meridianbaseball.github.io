@@ -69,7 +69,7 @@ describe('filming while charting', () => {
 
     fireEvent.change(all, { target: { files: [file('slow240.mov', 3), file('slow240.mov', 1), file('slow240.mov', 2)] } });
     await waitFor(async () => expect(await clipDb.clips.count()).toBe(3));
-    expect((await clipDb.clips.toArray()).sort((x, y) => x.seq - y.seq).map((c) => [c.seq, c.angle, c.fps])).toEqual([[18, 'side', 240], [19, 'behind', 240], [20, 'front', 240]]);
+    expect((await clipDb.clips.toArray()).sort((x, y) => x.seq - y.seq).map((c) => [c.seq, c.angle, c.fps])).toEqual([[18, 'side', 240], [19, 'front', 240], [20, 'behind', 240]]);
     expect(await within(box).findByText('Pitch 19 \u00b7 Changeup \u00b7 79 mph')).toBeTruthy();
     expect((await within(box).findAllByRole('button', { name: 'Watch' })).length).toBe(3);
     await user.click(within(box).getAllByRole('button', { name: 'Watch' })[0]);

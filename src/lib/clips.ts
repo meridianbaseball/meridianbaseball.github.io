@@ -7,13 +7,13 @@ import type { ClipInfo } from './clipInfo';
 export type AngleId = 'side' | 'behind' | 'front';
 export interface Angle { id: AngleId; name: string; stand: string; hold: string; see: string }
 
-/** In the order they are filmed. */
+/** In the order they are filmed: the two views studies of teenage pitchers use first, so a short day still gets them. */
 export function angles(throws: Hand): Angle[] {
   const side = throws === 'R' ? 'Third-base side' : throws === 'L' ? 'First-base side' : 'The side his chest faces';
   return [
     { id: 'side', name: 'From the side', stand: `${side}, level with the mound, about 20 feet away.`, hold: 'Phone sideways, chest high.', see: 'Leave room in front for his stride.' },
-    { id: 'behind', name: 'From behind', stand: 'About 15 feet behind the mound, in line with the plate.', hold: 'Phone upright, chest high.', see: 'Keep the plate in the picture too.' },
     { id: 'front', name: 'From the front', stand: 'Behind the catcher, with the backstop or a screen in front of you.', hold: 'Phone upright, chest high.', see: 'Zoom in until he fills the picture.' },
+    { id: 'behind', name: 'From behind', stand: 'About 15 feet behind the mound, in line with the plate.', hold: 'Phone upright, chest high.', see: 'Keep the plate in the picture too.' },
   ];
 }
 export const SHOTS = 3;
