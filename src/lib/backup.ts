@@ -1,3 +1,4 @@
+import { deleteClipsOf } from './clips';
 import type { LabDB } from '../db';
 import type { Athlete } from '../types';
 import { withoutMissing } from './depth';
@@ -164,6 +165,7 @@ export async function clearAll(db: LabDB): Promise<void> {
 
 /** Removes one athlete and everything linked to them. */
 export async function deleteAthlete(db: LabDB, id: string): Promise<void> {
+  await deleteClipsOf(id);
   await db.transaction('rw', tables(db), async () => {
     await db.athletes.delete(id);
     await db.plans.delete(id);

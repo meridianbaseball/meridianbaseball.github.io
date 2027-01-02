@@ -34,6 +34,7 @@ import { programFor } from '../lib/program';
 import { catchDay, penLine, rowOn } from '../lib/ramp';
 import { WorkingLines, WorkingOn } from '../components/WorkingOn';
 import { isSet, saveWorking, withDrill } from '../lib/working';
+import { FilmHistory } from '../components/Film';
 import { RampPanel } from '../components/RampPanel';
 import { VideoContext, type Videos } from '../plan/videos';
 import { EditsContext, applyEdits, useMoves } from '../plan/moves';
@@ -227,6 +228,8 @@ export function PitcherPage({ id }: { id: string }) {
         )}
 
         <Fold title="Bullpen history"><BullpenHistory athleteId={id} /></Fold>
+
+        {coach && !a.staff && <Fold title="Slow-mo video" value="On this phone"><FilmHistory athleteId={id} throws={a.throws} /></Fold>}
 
         {coach && <Fold title="Where he stands" value="By level"><CoachStand athleteId={id} /></Fold>}
 

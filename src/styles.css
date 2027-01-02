@@ -1001,3 +1001,23 @@ label.check input { width: 22px; min-height: 22px; margin: 0; }
 .squads .roll { flex-wrap: wrap; justify-content: flex-end; }
 .chip.num { min-width: 40px; text-align: center; font-weight: 700; }
 .squad h2 { margin-top: 0; }
+
+/* Slow-mo of his last three pitches */
+.film h2 { margin: 0 0 6px; }
+.film p { margin: 6px 0; }
+.film-top { display: flex; gap: 12px; align-items: flex-start; }
+.film-n { font-size: 13px; font-weight: 700; color: var(--muted); margin: 0 0 2px !important; }
+.film-spot { width: 104px; flex: none; }
+.fs-look { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 4 4; }
+.fs-net { stroke: var(--muted); stroke-width: 3; stroke-dasharray: 3 2; }
+.fs-plate { fill: var(--fg); }
+.fs-mound { fill: none; stroke: var(--muted); stroke-width: 2; }
+.fs-you { fill: var(--accent); }
+.fs-cam { fill: var(--accent-fg); }
+.film-list { list-style: none; margin: 0 0 10px; padding: 0; }
+.film-list li { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.film-list .row { flex-wrap: nowrap; }
+.film-play { margin-top: 10px; }
+.film-play video { width: 100%; max-height: 70vh; background: #000; border-radius: 10px; display: block; margin-bottom: 10px; }
+.film-play .row { margin: 8px 0; }
+.film-play .row .btn { flex: 1; }

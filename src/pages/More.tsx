@@ -14,7 +14,6 @@ const ITEMS: Array<[string, string, string]> = [
   ['/pitches', 'Pitches', 'Every grip with a video, and cutting the ball in half; every pitcher sees it'],
   ['/signs', 'Signs', 'Add each sign with a video, pictures or words and a memory aid; players study and get tested'],
   ['/savvy', 'Baseball Savvy', 'The knowledge test: who has passed, who is practicing, and the questions'],
-  ['/slow-mo', 'Slow-mo check', 'See if a slow-mo clip from your iPhone comes through at full speed'],
   ['/tests', 'Test day', 'Jumps, med ball, chin-ups, height and weight every 6 to 8 weeks, with how to measure'],
   ['/lifts', 'Lifts', 'Squat, hex bar and bench: where each pitcher is and his goal'],
   ['/levels', 'Where they stand', 'Each pitcher\u2019s numbers beside high school, college and pro'],

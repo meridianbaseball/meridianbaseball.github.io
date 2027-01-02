@@ -18,7 +18,6 @@ import { DepthChart } from './pages/DepthChart';
 import { PlayerPage } from './pages/PlayerPage';
 import { AddList } from './pages/AddList';
 import { TeamsPage } from './pages/Teams';
-import { SlowMoCheck } from './pages/SlowMoCheck';
 import { FocusPage } from './pages/Focus';
 import { ExerciseVideos } from './pages/ExerciseVideos';
 import { SignsPage } from './pages/SignsPage';
@@ -47,7 +46,7 @@ const TABS: Array<[string, string, string]> = [
   ['/gameday', 'Gameday', 'M12 3 21 12 12 21 3 12ZM12 10.5v3M10.5 12h3'],
   ['/more', 'More', 'M5 12h.01M12 12h.01M19 12h.01'],
 ];
-const MORE_PATHS = ['/more', '/daily', '/teams', '/coaches', '/focus', '/videos', '/pitches', '/signs', '/savvy', '/slow-mo', '/program', '/tests', '/lifts', '/levels', '/arm-strength', '/schedule', '/attendance', '/groups', '/train', '/settings'];
+const MORE_PATHS = ['/more', '/daily', '/teams', '/coaches', '/focus', '/videos', '/pitches', '/signs', '/savvy', '/program', '/tests', '/lifts', '/levels', '/arm-strength', '/schedule', '/attendance', '/groups', '/train', '/settings'];
 
 export function App() {
   const route = useHashRoute();
@@ -80,7 +79,6 @@ export function App() {
   else if (path === '/pitches') page = <PitchesPage />;
   else if (path === '/signs') page = <SignsPage />;
   else if (path === '/savvy') page = <SavvyPage />;
-  else if (path === '/slow-mo') page = <SlowMoCheck />;
   else if (path === '/tests') page = <TestDayPage key={query} pick={param('p')} />;
   else if (path === '/lifts') page = <LiftsPage />;
   else if (path === '/levels') page = <LevelsPage />;
