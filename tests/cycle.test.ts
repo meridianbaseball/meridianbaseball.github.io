@@ -116,7 +116,7 @@ describe('arm strength days', () => {
     const light = week.filter(([, p]) => p.blocks.some((b) => b.items.some((x) => x.id === 'sideLyingEr' && x.dose === '1 x 10, light')));
     expect(light.map(([d]) => d)).toEqual(['2027-01-19', '2027-01-20', '2027-01-22', '2027-01-23']);
     expect(strong.map(([d]) => d)).toEqual(['2027-01-18', '2027-01-21']);
-    expect(strong[0][1].blocks[2].items.map((x) => x.id)).toEqual(['sideLyingEr', 'proneYT', 'turnOverCurls', 'hammerTurns', 'wristCurls', 'sleeperStretch']);
+    expect(strong[0][1].blocks[2].items.map((x) => x.id)).toEqual(['sideLyingEr', 'proneYT', 'turnOverCurls', 'hammerTurns', 'wristCurls', 'elbowBands', 'fingertipHold', 'sleeperStretch']);
     expect(JSON.stringify(week)).not.toMatch(/squat|hex bar|bench press/i);
   });
 });

@@ -10,7 +10,7 @@ export type Section = 'pre' | 'throw' | 'post' | 'game' | 'postgame';
 export interface Edit { section: Section | 'all'; exercise_id: string; name: string | null; dose: string; added: boolean; removed: boolean; created_at?: string }
 
 const PRE = [...armWarmup.flatMap((x) => (x.alt ? [x, EX[x.alt]] : [x])), EX.firmFrontLeg];
-const POST = [...armStrength, EX.sleeperStretch];
+const POST = [...armStrength, EX.elbowBands, EX.fingertipHold, EX.sleeperStretch];
 /** A whole routine to watch on game day, not a step of its own. */
 export const ROUTINE: Exercise = { id: 'startRoutine', name: 'Trevor Bauer\u2019s routine', why: '', how: '' };
 export const SECTIONS: Array<{ id: Section; title: string; hint: string; base: Exercise[] }> = [

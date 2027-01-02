@@ -58,6 +58,10 @@ export const EX: Record<string, Exercise> = {
   // Fingers on purpose (RJ, Dec 30). Tightening the index or middle finger muscle held the inside of the elbow closer together than the ring finger did
   // (PMC7110663: 17 healthy men, not pitchers, one test and no training), so the squeeze uses the two fingers on top of the ball.
   wristCurls: { id: 'wristCurls', dose: '3 x 10 to 15, then 5 squeezes', name: 'Fingertip curls and squeeze', why: 'Builds the finger and forearm muscles that back up your elbow.', how: 'Forearm on your leg with a 5 lb weight, palm up. Let the weight roll down to your fingertips, close your hand, then curl your wrist up. 3 seconds down. After your last set, hold a baseball with just your first two fingertips on top and your thumb under it. Squeeze hard for 5 seconds, 5 times. Move up to 10 lb when the curls get easy.' },
+  // RJ, Jan 2: Trevor Bauer's short, as one step. The video shows the moves and the order; the words here only add what keeps it light after throwing.
+  elbowBands: { id: 'elbowBands', dose: 'Follow the video, light band', name: 'J-band elbow set', why: 'Works the muscles around your elbow.', how: 'Put the band on your throwing wrist and do the band moves with the video. Skip the hang block, the next move is your swap for it. Use a light band and go slow both ways. Stop if your elbow hurts, and tell your coach.', band: true },
+  // The short's third move needs a hang block. RJ, Jan 2: an easy swap without one. Same job, fingers holding a load with a straight arm, far less weight. Dose is Claude's draft.
+  fingertipHold: { id: 'fingertipHold', dose: '3 x 15 seconds', name: 'Fingertip kettlebell hold', why: 'Works the finger muscles that back up your elbow, with no hang block.', how: 'Stand tall, throwing arm straight at your side. Hang a 20 lb kettlebell from the ends of your four fingers, no thumb. Keep your fingers bent. Stand still or walk slowly. Set it down before it slips. No kettlebell? Use the top loop of a loaded backpack.' },
   sleeperStretch: { id: 'sleeperStretch', dose: '5 x 1 minute', name: 'Sleeper stretch', why: 'Throwing tightens the back of your shoulder. This keeps it loose.', how: 'Lie on your throwing side, elbow in front of you and bent 90 degrees. Use your other hand to ease your forearm toward the floor. Gentle, never painful. If it pinches, pull your arm across your chest instead.' },
   rocker: { id: 'rocker', dose: "10 throws", name: 'Rocker throws', why: 'Teaches you to move your weight into the throw.', how: 'Feet apart facing your partner, rock your weight back and forward, then throw. Regular baseball, catch-play effort.', drill: true },
   pivotPickoff: { id: 'pivotPickoff', dose: '5 throws', name: 'Pivot pickoffs', why: 'Teaches your hips to start the throw, not your arm.', how: 'Back foot planted, chest facing away from your partner. Turn your hips and shoulders to him and throw. Feet stay put until the ball is gone. Regular baseball, catch-play effort.', drill: true },
@@ -99,12 +103,14 @@ export const WARMUP: Block = { title: 'Warm up', note: 'About 12 minutes. Light 
 export const AFTER: Block = { title: 'After you throw', note: 'About 5 minutes.', items: [EX.sleeperStretch] };
 /** Full sets twice a week, never the day of or the day before hard throwing. */
 export const armStrength = [EX.sideLyingEr, EX.proneYT, EX.turnOverCurls, EX.hammerTurns, EX.wristCurls];
-export const AFTER_STRONG: Block = { title: AFTER.title, note: 'About 18 minutes. Arm strength, then stretch. When all 3 sets reach 15 clean reps, go up a little. 2 sets once games start. Hold the ball for these, never throw it.', items: [...armStrength, EX.sleeperStretch] };
+export const AFTER_STRONG: Block = { title: AFTER.title, note: 'About 22 minutes. Arm strength, bands, then stretch. When all 3 sets reach 15 clean reps, go up a little. 2 sets once games start. Hold the ball for these, never throw it.', items: [...armStrength, EX.elbowBands, EX.fingertipHold, EX.sleeperStretch] };
 /** Every other throwing day with a normal arm: one light set of each move, then the stretch (RJ, Dec 31: arm work every day).
  * One easy set keeps it daily without a hard session around bullpens. The squeeze stays on the full days. Doses are Claude's draft. */
 export const armLight: Exercise[] = armStrength.map((x) => ({ ...x, dose: x.id === 'proneYT' ? '1 x 10 each, light' : x.id === 'hammerTurns' ? '1 x 10 each way, light' : '1 x 10, light',
   ...(x.id === 'wristCurls' ? { name: 'Fingertip curls', how: x.how.replace(/ After your last set.*$/, '') } : {}) }));
-export const AFTER_LIGHT: Block = { title: AFTER.title, note: 'About 12 minutes. One light set of each, then stretch. Go lighter than your full days and stop well before you get tired. Hold the ball for these, never throw it.', items: [...armLight, EX.sleeperStretch] };
+/** The elbow bands and the hang block swap on a light day, and after he pitches. Never on a sore arm. */
+export const elbowLight: Exercise[] = [EX.elbowBands, { ...EX.fingertipHold, dose: '1 x 15 seconds' }];
+export const AFTER_LIGHT: Block = { title: AFTER.title, note: 'About 16 minutes. One light set of each, then stretch. Go lighter than your full days and stop well before you get tired. Hold the ball for these, never throw it.', items: [...armLight, ...elbowLight, EX.sleeperStretch] };
 /** Full sets, not the light daily one. */
 export const hasArmStrength = (b: Block) => b.items.some((x) => x.id === armStrength[0].id && x.dose === armStrength[0].dose);
 
