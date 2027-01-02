@@ -7,7 +7,8 @@ import { clipInfo, verdict, type ClipInfo } from '../lib/clipInfo';
 import { CLIPS_CHANGED, clipUrl, loadClips, removeClip, retryNow, sendClips, shots, type RemoteClip, type Shot } from '../lib/clipCloud';
 import { SHOTS, angles, clipDb, deleteClip, saveClip, shotFor, shotPitches, type AngleId } from '../lib/clips';
 import { ensureCoach, playerAppOn } from '../lib/playerApp';
-import { ClipList, SlowPlayer } from './ClipView';
+import { ClipList, SlowPlayer, type Marking } from './ClipView';
+import { addMark, deleteMark } from '../lib/marks';
 import type { Hand, PitchRecord, PitchSession } from '../types';
 
 // 'skip', or the pitch number a coach started filming at. Nothing: the last three the card has room for.
@@ -102,6 +103,11 @@ async function dropShot(c: Shot): Promise<void> {
   if (c.remote) await removeClip(await ensureCoach(), c.id);
   if (c.local) await deleteClip(c.local.id);
 }
+const told = <T,>(x: T): T => { window.dispatchEvent(new Event(CLIPS_CHANGED)); return x; };
+const marking: Marking = {
+  add: async (c, m) => told(await addMark(await ensureCoach(), c.id, m)),
+  remove: async (c, id) => told(await deleteMark(await ensureCoach(), c.id, id)),
+};
 const waitLine = (c?: Shot) => {
   if (!c?.local || !playerAppOn()) return '';
   const why = c.local.wait;
@@ -176,7 +182,7 @@ export function FilmClips({ session, rows, left, throws }: { session: PitchSessi
               <span className="grow"><strong>{a.name}</strong><br /><span className="hint">{pitchLine(pitch, clip?.seq)}{waitLine(clip)}</span></span>
               {clip ? <button className="btn small" onClick={() => setOpen(open === clip.id ? null : clip.id)}>{open === clip.id ? 'Close' : 'Watch'}</button> : picker('Add clip', 'btn small', [{ a, clip, pitch }])}
             </div>
-            {clip && open === clip.id && <SlowPlayer clip={clip} getUrl={coachUrl} onDelete={async () => { await dropShot(clip); setOpen(null); }} />}
+            {clip && open === clip.id && <SlowPlayer clip={clip} getUrl={coachUrl} marking={marking} onDelete={async () => { await dropShot(clip); setOpen(null); }} />}
           </li>
         ))}
       </ul>
@@ -198,7 +204,7 @@ export function FilmHistory({ athleteId, throws }: { athleteId: string; throws: 
     <>
       {error && <p className="error" role="alert">{error}</p>}
       {!list.length && !error && <p className="hint">No clips yet. Charting shows where to stand on his last 3 pitches.</p>}
-      <ClipList list={list} throws={throws} getUrl={coachUrl} note={waitLine} onDelete={dropShot} />
+      <ClipList list={list} throws={throws} getUrl={coachUrl} note={waitLine} onDelete={dropShot} marking={marking} />
     </>
   );
 }
