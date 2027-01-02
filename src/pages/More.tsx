@@ -5,7 +5,7 @@ const ITEMS: Array<[string, string, string]> = [
   ['/daily', 'Daily work', 'Who is doing his arm care and how often, and how arms feel after'],
   ['/teams', 'Varsity, JV and freshman', 'Each team\u2019s games, practices and players'],
   ['/schedule', 'Schedule', 'Games, team practice, pitchers and groups, all in one place for coaches and players'],
-  ['/coaches', 'Coaches', 'Add a coach, send a sign-in link, rename or remove'],
+  ['/coaches', 'Coaches', 'Add a coach or send a sign-in link'],
   ['/focus', 'The plan', 'The regular plan, and what a 3, 4 or 5 does. Change it here, or give a pitcher his own'],
   ['/program', 'Throwing program', 'What each pitcher throws this week, and where a late starter begins'],
   ['/videos', 'Exercise videos', 'Add, rename or delete an exercise, or switch its video; every player sees it'],
@@ -18,7 +18,7 @@ const ITEMS: Array<[string, string, string]> = [
   ['/levels', 'Where they stand', 'Each pitcher\u2019s numbers beside high school, college and pro'],
   ['/arm-strength', 'Arm strength', 'Two rotations, grip and two-finger grip every 2 to 4 weeks, each pitcher against himself'],
   ['/train', 'Names', 'Learn faces and names'],
-  ['/settings', 'Settings', 'Saving to the server, your coach login, an extra copy'],
+  ['/settings', 'Settings', 'Saving to the server and your coach login'],
 ];
 
 export function More() {

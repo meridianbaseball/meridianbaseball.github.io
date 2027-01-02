@@ -1,7 +1,7 @@
 // Logins for the player app. Usernames and passwords, no email. Runs with the service key, which never leaves the server.
 // bootstrap_coach: the pitching coach's phone proves it holds the team key and gets the one head-coach login.
-// create_player / reset_password: any signed-in coach of that team.
-// add_coach / reset_coach_password / remove_coach / delete_player: only the owner coach (the pitching coach).
+// create_player / reset_password / add_coach / reset_coach_password: any signed-in coach of that team.
+// remove_coach / delete_player: only the owner coach (the pitching coach).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const DOMAIN = 'accounts.meridian-pitching-lab.app';
@@ -66,7 +66,6 @@ Deno.serve(async (req) => {
     const ownerOnly = () => json({ error: 'Only the pitching coach can do that.' }, 403);
 
     if (body.action === 'add_coach') {
-      if (!coach.is_owner) return ownerOnly();
       const name = String(body.name ?? '').trim().slice(0, 40);
       if (!name) return json({ error: 'Name is required.' }, 400);
       const password = kidPassword() + '-' + randomText(4);
@@ -77,7 +76,7 @@ Deno.serve(async (req) => {
     }
 
     if (body.action === 'reset_coach_password' || body.action === 'remove_coach') {
-      if (!coach.is_owner) return ownerOnly();
+      if (body.action === 'remove_coach' && !coach.is_owner) return ownerOnly();
       const { data: c } = await admin.from('coaches').select('user_id, username, is_owner').eq('user_id', String(body.user_id ?? '')).eq('team_id', coach.team_id).maybeSingle();
       if (!c) return json({ error: 'Coach not found.' }, 404);
       if (c.is_owner) return json({ error: 'The pitching coach login stays.' }, 400);

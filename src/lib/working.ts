@@ -26,11 +26,6 @@ export const isSet = (w: Working | null | undefined): w is Working => !!w && !!(
 export async function saveWorking(db: LabDB, id: string, working: Working): Promise<void> {
   await db.athletes.update(id, { working, updatedAt: new Date().toISOString() });
 }
-/** From the coach view. The pitching coach's phone picks it up on its next sync. */
-export async function setPlayerWorking(sb: SupabaseClient, playerId: string, working: Working): Promise<void> {
-  must(await sb.from('players').update({ working_on: working }).eq('id', playerId));
-}
-
 export const DRILL_STEP = 'Your drill';
 
 /** Puts his drill into the day, before he throws. Only on the regular plan: a sore arm, an easy day back and Sunday stay as they are.

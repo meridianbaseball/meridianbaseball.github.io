@@ -80,6 +80,8 @@ export async function pushRoster(db: LabDB): Promise<boolean> {
   const key = teamKey();
   if (!key) return false;
   const roster = helperList(await db.athletes.toArray());
+  // A phone still bringing the roster in must not empty the helpers' list.
+  if (!roster.length) return false;
   const json = JSON.stringify(roster);
   if (localStorage.getItem(ROSTER_SENT) === json) return false;
   await rpc('push_roster', { team_key: key, roster });

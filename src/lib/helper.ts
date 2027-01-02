@@ -1,6 +1,7 @@
 // Helper charting: another coach charts on their own phone with no roster and no health data,
 // then sends the card to the pitching coach's phone as plain text. Player codes only, never names.
 import type { LabDB } from '../db';
+import { numberFor } from './cloud';
 import type { Call, PitchRecord, PitchSession } from '../types';
 import { BLANK_SETUP, BOX_LIMIT, CALLS, PITCH_TYPES, addConcern, emptyPlan, getSettings, playerCode, validMph } from './bullpen';
 
@@ -117,10 +118,10 @@ export async function ensureSession(db: LabDB, session: PitchSession): Promise<v
     const existing = await db.sessions.get(session.id);
     if (!existing) {
       await db.sessions.add(session);
-      if (session.stopped) await addConcern(db, { athleteId: session.athleteId, date: session.date, kind: 'stop', blocking: true, note: session.note, sessionId: session.id });
+      if (session.stopped) await addConcern(db, { athleteId: session.athleteId, date: session.date, kind: 'stop', blocking: true, note: session.note, sessionId: session.id, id: numberFor(`${session.id}:stop`) });
     } else if (session.stopped && !existing.stopped) {
       await db.sessions.update(session.id, { stopped: true });
-      await addConcern(db, { athleteId: session.athleteId, date: session.date, kind: 'stop', blocking: true, note: session.note, sessionId: session.id });
+      await addConcern(db, { athleteId: session.athleteId, date: session.date, kind: 'stop', blocking: true, note: session.note, sessionId: session.id, id: numberFor(`${session.id}:stop`) });
     }
   });
 }

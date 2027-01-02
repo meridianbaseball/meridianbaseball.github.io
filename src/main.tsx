@@ -1,11 +1,12 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { CoachGate } from './components/CoachGate';
 import './styles.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <CoachGate coachPage={window.location.pathname.endsWith('/staff.html')}><App /></CoachGate>
   </StrictMode>,
 );
 

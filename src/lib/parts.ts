@@ -41,8 +41,3 @@ export async function savePart(db: LabDB, athleteId: string, part: PartId, w: Wo
     if (a) await db.athletes.update(athleteId, { parts: { ...a.parts, [part]: w }, updatedAt: new Date().toISOString() });
   });
 }
-/** From the coach view. Reads his row first, so another coach's change to a different part stays. */
-export async function setPlayerPart(sb: SupabaseClient, playerId: string, part: PartId, w: Working): Promise<void> {
-  const row = must(await sb.from('players').select('parts').eq('id', playerId).maybeSingle()) as { parts: Parts | null } | null;
-  must(await sb.from('players').update({ parts: { ...row?.parts, [part]: w } }).eq('id', playerId));
-}

@@ -1,5 +1,6 @@
 import { syncGames } from '../lib/gamedayStore';
-import { cloudOn, syncCloud } from '../lib/cloud';
+import { NotACoach, cloudOn, syncCloud } from '../lib/cloud';
+import { SIGNED_OUT, isOwner } from '../lib/me';
 import { useEffect, useState } from 'react';
 import { db, displayName } from '../db';
 import {
@@ -27,7 +28,13 @@ export function PlayerSync() {
       if (busy || document.visibilityState === 'hidden' || !navigator.onLine) return;
       busy = true;
       void (async () => {
-        if (cloudOn()) await ensureCoach().then((sb) => syncCloud(db, sb)).catch(() => undefined);
+        // The team's records first. Without them this phone could send players something another coach already changed.
+        if (cloudOn()) {
+          try { await syncCloud(db, await ensureCoach()); } catch (e) {
+            if (e instanceof NotACoach && !isOwner()) window.dispatchEvent(new Event(SIGNED_OUT));
+            return;
+          }
+        }
         await ensureCoach().then((sb) => syncGames(db, sb)).catch(() => undefined);
         await syncPlayers(db).catch(() => undefined);
       })().finally(() => { busy = false; });
@@ -140,7 +147,7 @@ export function PlayerAppPanel({ athlete }: { athlete: Athlete }) {
               <button className="btn danger" disabled={busy} onClick={() => act(() => removeLogin(remote.id))}>Remove</button>
               <button className="btn ghost" onClick={() => setConfirm(null)}>Keep</button>
             </div>
-          ) : (
+          ) : isOwner() && (
             <button className="btn ghost danger-text" onClick={() => setConfirm('remove')}>Remove login</button>
           )}
         </>

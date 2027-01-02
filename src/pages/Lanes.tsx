@@ -119,6 +119,7 @@ export function LaneView({ lane }: { lane: Lane }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [last, setLast] = useState<PitchRecord | null>(null);
+  const openId = openSeq === null ? null : last?.seq === openSeq ? last.id : rows.find((r) => r.seq === openSeq)?.id ?? null;
   const [panel, setPanel] = useState<'' | 'end' | 'after-done' | 'after-short' | 'stop' | 'checkin'>('');
   const [editSeq, setEditSeq] = useState<number | null>(null);
 
@@ -138,7 +139,7 @@ export function LaneView({ lane }: { lane: Lane }) {
     try {
       const m = mph.trim() === '' ? null : Number(mph);
       // mph typed after the last call belongs to that pitch, not this one.
-      if (openSeq !== null && m !== null) await editPitch(db, `${s.id}:${openSeq}`, { mph: m });
+      if (openId && m !== null) await editPitch(db, openId, { mph: m });
       const rec = await recordPitch(db, s.id, { pitchType: type, call, mph: openSeq !== null ? null : m, start: motion });
       setLast(rec);
       setOpenSeq(rec.mph === null && s.radar ? rec.seq : null);
@@ -151,10 +152,10 @@ export function LaneView({ lane }: { lane: Lane }) {
   }
 
   async function saveMph() {
-    if (openSeq === null || !mph.trim()) return;
+    if (!openId || !mph.trim()) return;
     try {
       const m = Number(mph);
-      await editPitch(db, `${s.id}:${openSeq}`, { mph: m });
+      await editPitch(db, openId!, { mph: m });
       if (last && last.seq === openSeq) setLast({ ...last, mph: m });
       setOpenSeq(null);
       setMph('');

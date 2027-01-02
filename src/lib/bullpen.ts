@@ -2,6 +2,8 @@
 // Plain deterministic rules. Nothing here is medical clearance or an injury prediction.
 import type { LabDB } from '../db';
 import { newId } from '../db';
+import { numberFor } from './cloud';
+import { coachMe, isOwner } from './me';
 import type {
   Call,
   CheckIn,
@@ -331,7 +333,8 @@ export async function recordPitch(db: LabDB, sessionId: string, input: { pitchTy
     const seq = rows.reduce((m, r) => Math.max(m, r.seq), 0) + 1;
     if (seq > BOX_LIMIT) throw new Error('This card is full.');
     const rec: PitchRecord = {
-      id: `${sessionId}:${seq}`, sessionId, athleteId: s.athleteId, date: s.date, seq, pitchType: input.pitchType, call: input.call,
+      // Two coaches charting one card at once would both write pitch 5; the coach's own ending keeps both.
+      id: isOwner() ? `${sessionId}:${seq}` : `${sessionId}:${seq}:${coachMe()!.user_id.slice(0, 8)}`, sessionId, athleteId: s.athleteId, date: s.date, seq, pitchType: input.pitchType, call: input.call,
       mph: input.mph, ...(input.start ? { start: input.start } : {}), source: 'live', at: now(),
     };
     await db.pitches.add(rec);
@@ -371,7 +374,9 @@ export const CONCERN_LABEL: Record<ConcernKind, string> = {
   pain: 'Pain', restriction: 'Restriction', stop: 'Stopped during a session', sore: 'Sore', tired: 'Tired or tight', other: 'Other concern',
 };
 
-export async function addConcern(db: LabDB, c: Omit<Concern, 'id' | 'at' | 'followUpDate' | 'followUpDoneAt' | 'followUpNote' | 'resolvedAt' | 'resolvedNote'>): Promise<number> {
+export async function addConcern(db: LabDB, c: Omit<Concern, 'at' | 'followUpDate' | 'followUpDoneAt' | 'followUpNote' | 'resolvedAt' | 'resolvedNote'>): Promise<number> {
+  // With an id, the same report brought in by two phones is one hold, and a hold already cleared stays cleared.
+  if (c.id !== undefined && (await db.concerns.get(c.id))) return c.id;
   return db.concerns.add({ ...c, at: now(), followUpDate: nextDay(c.date), followUpDoneAt: null, followUpNote: '', resolvedAt: null, resolvedNote: '' });
 }
 
@@ -386,11 +391,11 @@ export async function stopAndReport(db: LabDB, sessionId: string, kind: ConcernK
 }
 
 /** Saves a check-in. Concerning answers add a concern; nothing here can clear one. */
-export async function saveCheckIn(db: LabDB, c: Omit<CheckIn, 'id' | 'at'>): Promise<void> {
+export async function saveCheckIn(db: LabDB, c: Omit<CheckIn, 'id' | 'at'>, made?: string): Promise<void> {
   await db.transaction('rw', [db.checkins, db.concerns], async () => {
-    await db.checkins.add({ ...c, at: now() });
+    await db.checkins.put({ ...c, ...(c.remoteId ? { id: numberFor(c.remoteId, made) } : {}), at: now() });
     const where = c.areas?.length ? ` (${c.areas.join(', ')})` : '';
-    const base = { athleteId: c.athleteId, date: c.date, sessionId: null, note: `${c.note}${where}`.trim() };
+    const base = { athleteId: c.athleteId, date: c.date, sessionId: null, note: `${c.note}${where}`.trim(), ...(c.remoteId ? { id: numberFor(`${c.remoteId}:hold`, made) } : {}) };
     if (c.flag === 'pain') await addConcern(db, { ...base, kind: 'pain', blocking: true });
     if (c.flag === 'restriction') await addConcern(db, { ...base, kind: 'restriction', blocking: true });
   });
@@ -467,6 +472,7 @@ export async function applyMerge(db: LabDB, sessionId: string, lines: MergeLine[
         await db.pitches.put(l.paper);
         added++;
       } else if (l.kind === 'conflict' && l.paper && replace.has(l.seq)) {
+        if (l.saved && l.saved.id !== l.paper.id) await db.pitches.delete(l.saved.id);
         await db.pitches.put(l.paper);
         replaced++;
       }

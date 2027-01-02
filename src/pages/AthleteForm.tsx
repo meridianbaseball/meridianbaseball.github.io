@@ -6,6 +6,7 @@ import { PhotoPicker } from '../components/PhotoPicker';
 import { findDuplicate } from '../lib/names';
 import { GRADES, gradeFromGradYear, gradYearFromGrade } from '../lib/grade';
 import { deleteAthlete } from '../lib/backup';
+import { isOwner } from '../lib/me';
 import { STAGES } from '../lib/intake';
 import { PITCH_TYPES, prettyDate } from '../lib/bullpen';
 import { POSITIONS, isPitcher, playsField, togglePosition } from '../lib/positions';
@@ -180,9 +181,9 @@ export function AthleteForm({ id, staff = false, field = false }: { id: string; 
           <button className="btn" onClick={async () => { await db.athletes.update(a.id, { archived: !a.archived }); navigate('/roster'); }}>
             {a.archived ? 'Return to active roster' : 'Archive (graduated or left the program)'}
           </button>
-          {confirmDelete ? (
+          {!isOwner() ? null : confirmDelete ? (
             <div className="row">
-              <span>Delete {displayName(a)} and all of his records from this device?</span>
+              <span>Delete {displayName(a)} and all of his records, for every coach?</span>
               <button className="btn danger" onClick={async () => { await deleteAthlete(db, a.id); navigate('/roster'); }}>Delete</button>
               <button className="btn ghost" onClick={() => setConfirmDelete(false)}>Keep</button>
             </div>

@@ -1,7 +1,9 @@
 import 'fake-indexeddb/auto';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { LabDB } from '../src/db';
-import { cloudOn, pendingCount, startRestore, syncCloud, turnOn, watch } from '../src/lib/cloud';
+import { NotACoach, cloudOn, pendingCount, startRestore, syncCloud, turnOn, watch, wipePhone } from '../src/lib/cloud';
+import { addConcern, resolveConcern, saveCheckIn } from '../src/lib/bullpen';
+import { setCoachMe } from '../src/lib/me';
 import type { Athlete } from '../src/types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -22,7 +24,7 @@ function fakeServer(team = 'team-1') {
           for (const r of Array.isArray(input) ? input : [input]) {
             expect(r.team_id).toBe(team);
             const i = rows.findIndex((x) => x.team_id === r.team_id && x.kind === r.kind && x.rid === r.rid);
-            const next = { ...r, data: JSON.parse(JSON.stringify(r.data)), updated_at: stamp() };
+            const next = { ...r, kind: r.kind, data: JSON.parse(JSON.stringify(r.data)), updated_at: stamp() };
             if (i >= 0) rows[i] = next; else rows.push(next);
           }
           return { error: null };
@@ -122,5 +124,103 @@ describe('automatic saving to the server', () => {
     const a = phone();
     await a.athletes.add(athlete('x1', 'Testy'));
     expect(pendingCount()).toBe(0);
+  });
+});
+
+describe('two coaches on the same records', () => {
+  const sam = { user_id: 'sam-user-id', name: 'Sam', is_owner: false };
+  let phoneA: Record<string, string>;
+  let phoneB: Record<string, string>;
+  let a: LabDB, b: LabDB;
+  let server: ReturnType<typeof fakeServer>;
+  const onA = async <T,>(fn: () => Promise<T>) => { swap(phoneA); const r = await fn(); phoneA = snapshot(); return r; };
+  const onB = async <T,>(fn: () => Promise<T>) => { swap(phoneB); const r = await fn(); phoneB = snapshot(); return r; };
+  const syncA = () => onA(() => syncCloud(a, server.sb));
+  const syncB = () => onB(() => syncCloud(b, server.sb));
+
+  beforeEach(async () => {
+    localStorage.clear();
+    server = fakeServer();
+    [a, b] = [phone(), phone()];
+    await turnOn(a);
+    await a.athletes.add(athlete('x1', 'Testy'));
+    localStorage.setItem('velo-standards', '{"start":80}');
+    localStorage.setItem('roster-order', 'name');
+    await syncCloud(a, server.sb);
+    phoneA = snapshot();
+    localStorage.clear();
+    setCoachMe(sam);
+    startRestore();
+    await syncCloud(b, server.sb);
+    phoneB = snapshot();
+  });
+
+  it('check-ins and holds made on both phones at once all survive, in the order they happened', async () => {
+    const c = { athleteId: 'x1', date: '2027-01-02', note: '', areas: [] };
+    await onA(() => saveCheckIn(a, { ...c, armScale: 2 }));
+    await onB(() => saveCheckIn(b, { ...c, armScale: 6 }));
+    await onA(() => addConcern(a, { athleteId: 'x1', date: '2027-01-02', kind: 'pain', blocking: true, note: '', sessionId: null }));
+    await onB(() => addConcern(b, { athleteId: 'x1', date: '2027-01-02', kind: 'sore', blocking: true, note: '', sessionId: null }));
+    await syncA(); await syncB(); await syncA();
+    for (const d of [a, b]) {
+      expect((await d.checkins.toArray()).map((x) => x.armScale)).toEqual([2, 6]);
+      expect((await d.concerns.toArray()).map((x) => x.kind).sort()).toEqual(['pain', 'sore']);
+    }
+  });
+
+  it('one pain report from a player brought in by both phones is one check-in and one hold, and clearing it sticks', async () => {
+    const c = { athleteId: 'x1', date: '2027-01-02', note: 'From his phone', flag: 'pain' as const, armScale: null, remoteId: 'k1' };
+    await onA(() => saveCheckIn(a, c, '2027-01-02T17:00:00Z'));
+    await onB(() => saveCheckIn(b, c, '2027-01-02T17:00:00Z'));
+    await syncA(); await syncB(); await syncA();
+    expect([await a.checkins.count(), await b.checkins.count(), await a.concerns.count(), await b.concerns.count()]).toEqual([1, 1, 1, 1]);
+    await onA(async () => resolveConcern(a, (await a.concerns.toArray())[0].id!, 'Trainer'));
+    await syncA(); await syncB();
+    await onB(() => saveCheckIn(b, c, '2027-01-02T17:00:00Z'));
+    await syncB(); await syncA();
+    expect((await a.concerns.toArray())[0].resolvedNote).toBe('Trainer');
+  });
+
+  it('a newer check-in from his phone reads as the latest one', async () => {
+    const c = { athleteId: 'x1', date: '2027-01-02', note: '', flag: '' as const };
+    for (const [id, n, at] of [['zz', 1, '2027-01-02T15:00:00Z'], ['aa', 5, '2027-01-02T16:00:00Z'], ['mm', 3, '2027-01-02T17:00:00Z']] as const) await onB(() => saveCheckIn(b, { ...c, armScale: n, remoteId: id }, at));
+    expect((await b.checkins.where('athleteId').equals('x1').toArray()).map((x) => x.armScale)).toEqual([1, 5, 3]);
+  });
+
+  it('saving a record exactly as it was sends nothing, so it cannot undo another coach', async () => {
+    await onB(() => b.athletes.update('x1', { firstName: 'Testy' }));
+    swap(phoneB);
+    expect(pendingCount()).toBe(0);
+  });
+
+  it('team settings are shared both ways; how each coach sorts his lists is his own, and so is his name practice', async () => {
+    expect([phoneB['velo-standards'], phoneB['roster-order']]).toEqual(['{"start":80}', undefined]);
+    await onB(async () => { localStorage.setItem('velo-standards', '{"start":76}'); localStorage.setItem('roster-order', 'best'); await b.reviews.add({ cardId: 'x1:f', athleteId: 'x1' } as never); });
+    await syncB(); await syncA();
+    expect([phoneA['velo-standards'], phoneA['roster-order']]).toEqual(['{"start":76}', 'name']);
+    expect(await a.reviews.count()).toBe(0);
+    await onA(async () => localStorage.setItem('velo-standards', '{"start":78}'));
+    await syncA(); await syncB();
+    expect(phoneB['velo-standards']).toBe('{"start":78}');
+  });
+
+  it('picks up a change that landed behind the last one seen', async () => {
+    const last = server.rows.reduce((m, r) => (r.updated_at > m ? r.updated_at : m), '');
+    server.rows.push({ team_id: 'team-1', kind: 'athletes', rid: 's:x9', data: { ...athlete('x9', 'Late') }, deleted: false, updated_at: new Date(Date.parse(last) - 1).toISOString() });
+    await syncB();
+    expect((await b.athletes.get('x9'))?.firstName).toBe('Late');
+  });
+
+  it('a removed coach is told apart from a bad connection, and wiping his phone deletes nothing on the server', async () => {
+    const before = server.rows.filter((r) => !r.deleted).length;
+    const rpc = (data: unknown, error: unknown) => ({ ...server.sb, rpc: async () => ({ data, error }) }) as unknown as SupabaseClient;
+    await expect(onB(() => syncCloud(b, rpc(null, { message: 'Failed to fetch' })))).rejects.not.toBeInstanceOf(NotACoach);
+    await expect(onB(() => syncCloud(b, rpc(null, null)))).rejects.toBeInstanceOf(NotACoach);
+    await onB(() => wipePhone(b));
+    expect(await b.athletes.count()).toBe(0);
+    expect(Object.keys(phoneB)).toEqual([]);
+    await syncA();
+    expect(await a.athletes.count()).toBe(1);
+    expect(server.rows.filter((r) => !r.deleted).length).toBe(before);
   });
 });

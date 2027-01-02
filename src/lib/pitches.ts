@@ -172,10 +172,6 @@ export async function saveArsenal(db: LabDB, id: string, arsenal: Arsenal): Prom
   const names = chartNames(arsenal);
   await db.athletes.update(id, { arsenal, ...(names.length ? { pitches: names } : {}), updatedAt: new Date().toISOString() });
 }
-/** From the coach view. The pitching coach's phone picks it up on its next sync. */
-export async function setPlayerArsenal(sb: SupabaseClient, playerId: string, arsenal: Arsenal): Promise<void> {
-  must(await sb.from('players').update({ arsenal }).eq('id', playerId));
-}
 /** From his own phone. The server keeps the coach's OK out of his hands. */
 export async function setMyArsenal(sb: SupabaseClient, a: Arsenal): Promise<Arsenal> {
   const { data, error } = await sb.rpc('set_my_arsenal', { a: { throws: a.throws, learn: a.learn, hand: a.hand, slot: a.slot, fb: a.fb, bb: a.bb, ch: a.ch } });
