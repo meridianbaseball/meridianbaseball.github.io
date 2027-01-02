@@ -98,6 +98,7 @@ export function AthleteForm({ id, staff = false, field = false }: { id: string; 
         <h2>Name</h2>
         <label>First name<input value={a.firstName} onChange={(e) => set('firstName', e.target.value)} autoComplete="off" /></label>
         <label>Last name<input value={a.lastName} onChange={(e) => set('lastName', e.target.value)} autoComplete="off" /></label>
+        <label className="check"><input type="checkbox" checked={!!a.staff} onChange={(e) => set('staff', e.target.checked)} /> He&rsquo;s a coach, so leave him off attendance and every player list</label>
       </section>
 
       <section className="panel">
