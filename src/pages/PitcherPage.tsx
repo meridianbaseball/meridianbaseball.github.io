@@ -229,7 +229,7 @@ export function PitcherPage({ id }: { id: string }) {
 
         <Fold title="Bullpen history"><BullpenHistory athleteId={id} /></Fold>
 
-        {coach && !a.staff && <Fold title="Slow-mo video" value="First to latest"><FilmHistory athleteId={id} throws={a.throws} /></Fold>}
+        {coach && <Fold title="Slow-mo video" value="First to latest"><FilmHistory athleteId={id} throws={a.throws} /></Fold>}
 
         {coach && <Fold title="Where he stands" value="By level"><CoachStand athleteId={id} /></Fold>}
 
