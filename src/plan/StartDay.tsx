@@ -3,7 +3,7 @@
 // mound), without the max-distance long toss and with a shorter bullpen. Claude's draft for RJ, the trainer and the strength coach.
 import { useContext, useState } from 'react';
 import { addMinutes, clock, type SchedEvent } from '../lib/schedule';
-import { EX, armLight, armWarmup, moveWarmup, type Block } from './plans';
+import { EX, AFTER_DAILY, armWarmup, moveWarmup, type Block } from './plans';
 import { EditsContext, ROUTINE, editBlock, isRemoved, nameOf, type Section } from './moves';
 import { ExerciseItems } from './StepList';
 import { DEFAULT_VIDEOS, VideoContext, WatchVideo } from './videos';
@@ -19,7 +19,7 @@ export const START_ROUTINE: Array<Block & { before: number }> = [
   { before: 5, title: 'Get set', note: 'Water, a few deep breaths, walk out.', items: [] },
 ];
 /** After a game, starter or reliever: the post throw moves at their light daily dose, edited under Post game (RJ, Dec 31). */
-export const POST_GAME: Block = { title: 'Pitched today?', note: 'About 12 minutes. One light set of each, then stretch. If your arm hurts, skip it and tell your coach.', items: [...armLight, EX.sleeperStretch] };
+export const POST_GAME: Block = { title: 'Pitched today?', note: 'About 12 minutes. One light set of each, then stretch. If your arm hurts, skip it and tell your coach.', items: AFTER_DAILY.items };
 
 /** Shown on game days only. Nobody warms up to start on an arm that is not at its normal. */
 export function StartDay({ events, day, armOk }: { events: Array<Pick<SchedEvent, 'id' | 'kind' | 'date' | 'start' | 'level' | 'title'>>; day: string; armOk: boolean }) {

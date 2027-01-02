@@ -50,7 +50,7 @@ describe('what a day looks like', () => {
     }
   });
   it('everyone has the same week: six throwing days, full arm strength twice', () => {
-    expect(weekCounts()).toEqual({ throwing: 6, armCare: 6, strength: 2 });
+    expect(weekCounts()).toEqual({ throwing: 6, armCare: 6 });
   });
   it('a pitcher saved with the old velocity extras gets the same plan as everyone, with no pulldowns or pickoffs', () => {
     expect(JSON.stringify(WEEK.map(([d, r]) => regularDay(planForRole('good', r), r, 'good', { pct: 95, week: 7 }, d).plan))).not.toMatch(/pulldown|pickoff/i);

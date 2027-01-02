@@ -10,7 +10,7 @@
 import { SCALE_WORDS, shown } from './armScale';
 import type { CheckIn, Concern } from '../types';
 import { sayLines, toBlocks, toSaved, type LevelKey, type Levels, type SavedLevel } from './planLevels';
-import { CATCH, EX, LIGHT_WARMUP, PAIN_PLAN, armLight, lightWarmup, feelFromCheckIn, mobility, AFTER, type Block, type Exercise, type Feel, type Plan } from '../plan/plans';
+import { CATCH, EX, LIGHT_WARMUP, PAIN_PLAN, armStrength, lightWarmup, feelFromCheckIn, mobility, AFTER, type Block, type Exercise, type Feel, type Plan } from '../plan/plans';
 import { addDays, planForRole, type Role } from '../plan/cycle';
 
 export const BANDS: Array<{ range: string; name: string; feels: string; today: string }> = [
@@ -124,7 +124,7 @@ const armCareDay = (spot: string | undefined): Plan => ({
   blocks: [LIGHT_WARMUP, CATCH, {
     title: 'Arm care',
     note: `About ${spot ? 12 : 20} minutes. Easy the whole way. Skip anything that makes your arm sorer.`,
-    items: [...(spot ? [] : at('One light set', armLight)), ...at('Loosen up', [EX.sleeperStretch, EX.openBooks]), ...at('Legs and hips', [EX.bodySplitSquat, EX.singleLegBridge])],
+    items: [...(spot ? [] : at('One light set', armStrength)), ...at('Loosen up', [EX.sleeperStretch, EX.openBooks]), ...at('Legs and hips', [EX.bodySplitSquat, EX.singleLegBridge])],
   }],
 });
 const seeTrainer = (spot: string) => `${spot === 'Other' ? 'Sore in the same spot' : `Same spot (${spot.toLowerCase()})`} two check-ins in a row. See the athletic trainer before you throw today.`;

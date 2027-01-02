@@ -135,7 +135,7 @@ describe('the regular plan', () => {
       expect(ids(p).some((y) => /^(pen|maxLongToss|pulldowns)/.test(y))).toBe(r === 'bullpen');
     }
   });
-  it('arm strength twice a week, always after throwing', () => { expect(weekCounts().strength).toBe(2); });
+  it('arm work six days a week', () => { expect(weekCounts().armCare).toBe(6); });
   it('full speed on the mound starts at 90% with 5 fastballs, Wednesdays only, and breaking balls start at step 3', () => {
     expect(fullEffort({ pct: 85, week: 5 }, '2027-02-03')).toBeNull();
     expect(fullEffort({ pct: 90, week: 6 }, '2027-02-10')).toBe('last5');

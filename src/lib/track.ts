@@ -5,7 +5,7 @@
 import { isPitcher } from './positions';
 import type { LabDB } from '../db';
 import type { CheckIn, Start, Track } from '../types';
-import { AFTER_LIGHT, AFTER_STRONG, CHANGEUP_FINISH, EASY_DAY, EX, hasArmStrength, type Block, type Exercise, type Feel, type Plan } from '../plan/plans';
+import { AFTER_DAILY, CHANGEUP_FINISH, EASY_DAY, EX, type Block, type Exercise, type Feel, type Plan } from '../plan/plans';
 import { FIRST_PRACTICE, ROLE_SHORT, planForRole, type Role } from '../plan/cycle';
 import type { CatchDay } from './ramp';
 import { shown } from './armScale';
@@ -106,8 +106,7 @@ export function regularDay(plan: Plan, role: Role, feel: Feel, step: Step | null
 /** A day before he is on the mound: catch only, building distance, with days off from throwing in between. Arm work stays. */
 export function catchPlan(role: Role, c: CatchDay): Plan {
   if (!c.on) {
-    const b = role === 'strength' || role === 'recover' ? AFTER_STRONG : AFTER_LIGHT;
-    return { headline: 'No throwing today. Arm work only.', say: [], blocks: [{ ...b, title: 'Arm work' }] };
+    return { headline: 'No throwing today. Arm work only.', say: [], blocks: [{ ...AFTER_DAILY, title: 'Arm work' }] };
   }
   const base = planForRole('good', role === 'bullpen' ? 'prep' : role);
   const item = { ...EX.easyCatch, dose: `${c.throws} throws, out to ${c.feet} feet`, how: `Easy effort. Start close and move back as you get loose. ${CHANGEUP_FINISH}` };
@@ -115,16 +114,15 @@ export function catchPlan(role: Role, c: CatchDay): Plan {
 }
 
 /** A full week, counted from the plans themselves: Wednesday and Saturday bullpens, Sunday off. */
-export interface WeekCounts { throwing: number; armCare: number; strength: number }
+export interface WeekCounts { throwing: number; armCare: number }
 export const WEEK: Array<[string, Role]> = [['2027-02-08', 'strength'], ['2027-02-09', 'prep'], ['2027-02-10', 'bullpen'], ['2027-02-11', 'recover'], ['2027-02-12', 'prep'], ['2027-02-13', 'bullpen'], ['2027-02-14', 'off']];
 export function weekCounts(step: Step = { pct: 100, week: 8 }): WeekCounts {
-  const out: WeekCounts = { throwing: 0, armCare: 0, strength: 0 };
+  const out: WeekCounts = { throwing: 0, armCare: 0 };
   for (const [d, role] of WEEK) {
     if (role === 'off') continue;
     const { blocks } = regularDay(planForRole('good', role), role, 'good', step, d).plan;
     if (blocks.some((b) => b.title === 'Throw')) out.throwing++;
     if (blocks.some((b) => b.items.some((x) => x.band))) out.armCare++;
-    if (blocks.some(hasArmStrength)) out.strength++;
   }
   return out;
 }
@@ -188,7 +186,7 @@ export async function gaugesFor(db: LabDB, id: string, today: string): Promise<G
 export const WEEK_LINE: Array<[string, string]> = [
   ['Monday to Saturday', 'Warm up, throw, then arm work.'],
   ['Wednesday and Saturday', 'Hard throwing. The other four days are easy catch.'],
-  ['After he throws', 'One light set of each arm move, then the stretch. Full sets on Monday and Thursday.'],
+  ['After he throws', 'One light set of each arm move, then the stretch. The same every day.'],
   ['Sunday', 'Off.'],
 ];
 
