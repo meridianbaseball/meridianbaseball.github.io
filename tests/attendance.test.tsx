@@ -145,6 +145,7 @@ describe('attendance', () => {
     await waitFor(() => expect(s.t.attendance_no_login.map((r) => [r.local_id, r.event_id, r.kind])).toEqual([['L1', 'roll-2027-01-09-All', 'open'], ['L2', 'roll-2027-01-09-All', 'open']]));
     expect(screen.queryByRole('button', { name: 'Take roll for today' })).toBeNull();
     expect(rollToday('2027-03-01', 'JV')).toMatchObject({ kind: 'practice', title: 'Team practice', level: 'JV' });
+    expect(rollToday('2027-01-09').title).toBe('Open workout');
   });
   it('check-in opens half an hour before and closes half an hour after', () => {
     const e = { start: '15:30', end: '17:00' };
