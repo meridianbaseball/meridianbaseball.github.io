@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { daysFromGamePlan, nextBullpen, planForRole, schedule, type Role } from '../src/plan/cycle';
-import { bandSeries, hasArmStrength } from '../src/plan/plans';
+import { bandSeries } from '../src/plan/plans';
 
 // 2026-12-19 is a Saturday, 2026-12-23 a Wednesday.
 describe('bullpen to bullpen', () => {
@@ -110,13 +110,11 @@ describe('winter break', () => {
 });
 
 describe('arm strength days', () => {
-  it('full sets on Monday and Thursday, one light set on every other throwing day, and no weight room lifts in the day', () => {
+  it('the same short list every throwing day, and no weight room lifts in the day', () => {
     const week = schedule('2027-01-17', '2027-01-16').map((d) => [d.date, planForRole('good', d.role)] as const);
-    const strong = week.filter(([, p]) => p.blocks.some(hasArmStrength));
-    const light = week.filter(([, p]) => p.blocks.some((b) => b.items.some((x) => x.id === 'sideLyingEr' && x.dose === '1 x 10, light')));
-    expect(light.map(([d]) => d)).toEqual(['2027-01-19', '2027-01-20', '2027-01-22', '2027-01-23']);
-    expect(strong.map(([d]) => d)).toEqual(['2027-01-18', '2027-01-21']);
-    expect(strong[0][1].blocks[2].items.map((x) => x.id)).toEqual(['sideLyingEr', 'proneYT', 'turnOverCurls', 'hammerTurns', 'wristCurls', 'elbowBands', 'fingertipHold', 'sleeperStretch']);
+    const on = week.filter(([, p]) => p.blocks.length);
+    expect(on.map(([d]) => d)).toEqual(['2027-01-18', '2027-01-19', '2027-01-20', '2027-01-21', '2027-01-22', '2027-01-23']);
+    for (const [, p] of on) expect(p.blocks[2].items.map((x) => x.id)).toEqual(['sideLyingEr', 'proneYT', 'hammerTurns', 'elbowBands', 'fingertipHold', 'sleeperStretch']);
     expect(JSON.stringify(week)).not.toMatch(/squat|hex bar|bench press/i);
   });
 });

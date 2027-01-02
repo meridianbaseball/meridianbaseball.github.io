@@ -16,7 +16,7 @@ export const FEELS: Array<{ id: Feel; label: string; hint: string }> = [
 
 export const DAYS: Array<{ id: DayKind; label: string; hint: string }> = [
   { id: 'throw', label: 'Hard throwing day', hint: 'Bullpen or long toss' },
-  { id: 'lift', label: 'Catch day', hint: 'Easy catch, then arm strength' },
+  { id: 'lift', label: 'Catch day', hint: 'Easy catch, then arm work' },
   { id: 'off', label: 'Off day', hint: 'No throwing' },
 ];
 
@@ -49,19 +49,19 @@ export const EX: Record<string, Exercise> = {
   // RJ, Dec 30: a player may swap the band for a ball if it feels better. Instead of the band, never on top of it, and only on a normal arm.
   reverseThrowBall: { id: 'reverseThrowBall', dose: '8 to 10 easy throws', name: 'Reverse throws with a ball', why: 'Same job as the band, slowing your arm down. Pick whichever feels better.', how: 'Do these instead of the band, not both. Lightest weighted ball, 2 lb or less. Kneel with your back to a wall or net, throwing-side knee down. Turn your chest and toss the ball behind you, thumb up, letting it go above your throwing shoulder. Easy effort, never hard.' },
   forwardThrow: { id: 'forwardThrow', dose: '10 easy, warm-up only', name: 'J-band forward throws', why: 'Takes your arm through your throwing path with no stress on it.', how: 'Back to the band. Loose, easy arm circle in your own arm slot, all the way to your follow-through. This is only to get loose, so never pull hard or snap it.', band: true },
-  // The five arm strength moves. Mostly the muscles that slow the arm down, plus the elbow. Elbow map (Werner 1993, 7 adult pitchers): biceps works
+  // The arm moves. Turn-over curls and fingertip curls left the daily list Jan 1 and stay here for a coach's own sore plan. Mostly the muscles that slow the arm down, plus the elbow. Elbow map (Werner 1993, 7 adult pitchers): biceps works
   // while lengthening to stop the elbow after release, wrist extensors slow the wrist, forearm flexors and pronator hold the inside. Triceps gets its work from bench.
-  sideLyingEr: { id: 'sideLyingEr', dose: '3 x 10 to 15', name: 'Side-lying rotate out', why: 'Strengthens the small muscles that slow your arm after you let go.', how: 'Lie on your other side, elbow tucked at your side, lightest weighted ball in your hand. Turn your hand up to the ceiling, then take 3 seconds down. Work up to 5 lb. After that, go slower, not heavier.' },
-  proneYT: { id: 'proneYT', dose: '3 x 10 to 15 each', name: 'Face-down Y and T raises', why: 'Strengthens the muscles that hold your shoulder blade steady when you throw.', how: 'Face down on a bench or the floor. Raise your arms into a Y, thumbs up, 3 seconds down. Then into a T. Start with empty hands, then the lightest weighted ball. 5 lb is the most. After that, pause 2 seconds at the top.' },
+  sideLyingEr: { id: 'sideLyingEr', dose: '1 x 10 to 15, light', name: 'Side-lying rotate out', why: 'Strengthens the small muscles that slow your arm after you let go.', how: 'Lie on your other side, elbow tucked at your side, lightest weighted ball in your hand. Turn your hand up to the ceiling, then take 3 seconds down. Work up to 5 lb. After that, go slower, not heavier.' },
+  proneYT: { id: 'proneYT', dose: '1 x 10 to 15 each, light', name: 'Face-down Y and T raises', why: 'Strengthens the muscles that hold your shoulder blade steady when you throw.', how: 'Face down on a bench or the floor. Raise your arms into a Y, thumbs up, 3 seconds down. Then into a T. Start with empty hands, then the lightest weighted ball. 5 lb is the most. After that, pause 2 seconds at the top.' },
   turnOverCurls: { id: 'turnOverCurls', dose: '3 x 10 to 15', name: 'Turn-over curls', why: 'Trains the muscles that stop your elbow from snapping straight after you let go.', how: 'Stand with a 5 lb weight in each hand, palms up. Curl up, turn your palms down at the top, then take 4 seconds to lower. The slow way down is the part that counts. Keep your wrists straight. Move up to 10 lb when it gets easy.' },
-  hammerTurns: { id: 'hammerTurns', dose: '3 x 10 to 15 each way', name: 'Bat turns', why: 'Strengthens the forearm muscles that help support your elbow.', how: 'Sit with your forearm on your leg and hold a bat near the middle. Turn it slowly palm down, then palm up. Palm down is the one that helps your elbow most. Hold closer to the handle to make it harder.' },
+  hammerTurns: { id: 'hammerTurns', dose: '1 x 10 to 15 each way, light', name: 'Bat turns', why: 'Strengthens the forearm muscles that help support your elbow.', how: 'Sit with your forearm on your leg and hold a bat near the middle. Turn it slowly palm down, then palm up. Palm down is the one that helps your elbow most. Hold closer to the handle to make it harder.' },
   // Fingers on purpose (RJ, Dec 30). Tightening the index or middle finger muscle held the inside of the elbow closer together than the ring finger did
   // (PMC7110663: 17 healthy men, not pitchers, one test and no training), so the squeeze uses the two fingers on top of the ball.
   wristCurls: { id: 'wristCurls', dose: '3 x 10 to 15, then 5 squeezes', name: 'Fingertip curls and squeeze', why: 'Builds the finger and forearm muscles that back up your elbow.', how: 'Forearm on your leg with a 5 lb weight, palm up. Let the weight roll down to your fingertips, close your hand, then curl your wrist up. 3 seconds down. After your last set, hold a baseball with just your first two fingertips on top and your thumb under it. Squeeze hard for 5 seconds, 5 times. Move up to 10 lb when the curls get easy.' },
   // RJ, Jan 2: Trevor Bauer's short, as one step. The video shows the moves and the order; the words here only add what keeps it light after throwing.
   elbowBands: { id: 'elbowBands', dose: 'Follow the video, light band', name: 'J-band elbow set', why: 'Works the muscles around your elbow.', how: 'Put the band on your throwing wrist and do the band moves with the video. Skip the hang block, the next move is your swap for it. Use a light band and go slow both ways. Stop if your elbow hurts, and tell your coach.', band: true },
   // The short's third move needs a hang block. RJ, Jan 2: an easy swap without one. Same job, fingers holding a load with a straight arm, far less weight. Dose is Claude's draft.
-  fingertipHold: { id: 'fingertipHold', dose: '3 x 15 seconds', name: 'Fingertip kettlebell hold', why: 'Works the finger muscles that back up your elbow, with no hang block.', how: 'Stand tall, throwing arm straight at your side. Hang a 20 lb kettlebell from the ends of your four fingers, no thumb. Keep your fingers bent. Stand still or walk slowly. Set it down before it slips. No kettlebell? Use the top loop of a loaded backpack.' },
+  fingertipHold: { id: 'fingertipHold', dose: '1 x 15 seconds', name: 'Fingertip kettlebell hold', why: 'Works the finger muscles that back up your elbow, with no hang block.', how: 'Stand tall, throwing arm straight at your side. Hang a 20 lb kettlebell from the ends of your four fingers, no thumb. Keep your fingers bent. Stand still or walk slowly. Set it down before it slips. No kettlebell? Use the top loop of a loaded backpack.' },
   sleeperStretch: { id: 'sleeperStretch', dose: '5 x 1 minute', name: 'Sleeper stretch', why: 'Throwing tightens the back of your shoulder. This keeps it loose.', how: 'Lie on your throwing side, elbow in front of you and bent 90 degrees. Use your other hand to ease your forearm toward the floor. Gentle, never painful. If it pinches, pull your arm across your chest instead.' },
   rocker: { id: 'rocker', dose: "10 throws", name: 'Rocker throws', why: 'Teaches you to move your weight into the throw.', how: 'Feet apart facing your partner, rock your weight back and forward, then throw. Regular baseball, catch-play effort.', drill: true },
   pivotPickoff: { id: 'pivotPickoff', dose: '5 throws', name: 'Pivot pickoffs', why: 'Teaches your hips to start the throw, not your arm.', how: 'Back foot planted, chest facing away from your partner. Turn your hips and shoulders to him and throw. Feet stay put until the ball is gone. Regular baseball, catch-play effort.', drill: true },
@@ -101,18 +101,13 @@ export const armWarmup = [...lightWarmup.map((x) => (x.id === 'reverseThrow' ? {
 export const WARMUP: Block = { title: 'Warm up', note: 'About 12 minutes. Light bands, one set. You should feel warm, not tired.', items: armWarmup };
 /** The stretch alone: a tired arm, one just back from being sore, and after a start. */
 export const AFTER: Block = { title: 'After you throw', note: 'About 5 minutes.', items: [EX.sleeperStretch] };
-/** Full sets twice a week, never the day of or the day before hard throwing. */
-export const armStrength = [EX.sideLyingEr, EX.proneYT, EX.turnOverCurls, EX.hammerTurns, EX.wristCurls];
-export const AFTER_STRONG: Block = { title: AFTER.title, note: 'About 22 minutes. Arm strength, bands, then stretch. When all 3 sets reach 15 clean reps, go up a little. 2 sets once games start. Hold the ball for these, never throw it.', items: [...armStrength, EX.elbowBands, EX.fingertipHold, EX.sleeperStretch] };
-/** Every other throwing day with a normal arm: one light set of each move, then the stretch (RJ, Dec 31: arm work every day).
- * One easy set keeps it daily without a hard session around bullpens. The squeeze stays on the full days. Doses are Claude's draft. */
-export const armLight: Exercise[] = armStrength.map((x) => ({ ...x, dose: x.id === 'proneYT' ? '1 x 10 each, light' : x.id === 'hammerTurns' ? '1 x 10 each way, light' : '1 x 10, light',
-  ...(x.id === 'wristCurls' ? { name: 'Fingertip curls', how: x.how.replace(/ After your last set.*$/, '') } : {}) }));
-/** The elbow bands and the hang block swap on a light day, and after he pitches. Never on a sore arm. */
-export const elbowLight: Exercise[] = [EX.elbowBands, { ...EX.fingertipHold, dose: '1 x 15 seconds' }];
-export const AFTER_LIGHT: Block = { title: AFTER.title, note: 'About 16 minutes. One light set of each, then stretch. Go lighter than your full days and stop well before you get tired. Hold the ball for these, never throw it.', items: [...armLight, ...elbowLight, EX.sleeperStretch] };
-/** Full sets, not the light daily one. */
-export const hasArmStrength = (b: Block) => b.items.some((x) => x.id === armStrength[0].id && x.dose === armStrength[0].dose);
+/** The arm moves. One light set of each on every throwing day (RJ, Jan 1: easy to do every day), so the week adds up to the same six sets a move
+ * the old Monday and Thursday sets gave, without a hard session around a bullpen. Doses are Claude's draft. */
+export const armStrength: Exercise[] = [EX.sideLyingEr, EX.proneYT, EX.hammerTurns];
+/** From Trevor Bauer's short. Not on a sore arm. */
+export const elbowSet: Exercise[] = [EX.elbowBands, EX.fingertipHold];
+/** The whole routine, the same every day he throws and after he pitches. */
+export const AFTER_DAILY: Block = { title: AFTER.title, note: 'About 12 minutes, the same every day. One light set of each, then stretch. Stop well before you get tired. When 15 feels easy, go up a little. Hold the ball for these, never throw it.', items: [...armStrength, ...elbowSet, EX.sleeperStretch] };
 
 export interface Block { title: string; note?: string; items: Exercise[] }
 export interface Plan {
@@ -157,15 +152,15 @@ const OFF: Plan = { headline: 'Day off. No throwing.', say: [], blocks: [] };
 /** The whole program: warm up, throw, after you throw. Six days a week, nothing on Sunday. */
 export const PLANS_BY_FEEL: Record<Exclude<Feel, 'pain'>, Record<DayKind, Plan>> = {
   good: {
-    throw: { headline: 'Hard throwing day.', say: [], blocks: [HARD_WARMUP, { title: 'Throw', note: 'Throw what your coach planned for today.', items: [EX.catchPlay, EX.pen] }, AFTER_LIGHT] },
-    lift: { headline: 'Catch day, plus full arm strength.', say: [], blocks: [WARMUP, CATCH, AFTER_STRONG] },
+    throw: { headline: 'Hard throwing day.', say: [], blocks: [HARD_WARMUP, { title: 'Throw', note: 'Throw what your coach planned for today.', items: [EX.catchPlay, EX.pen] }, AFTER_DAILY] },
+    lift: { headline: 'Catch day.', say: [], blocks: [WARMUP, CATCH, AFTER_DAILY] },
     off: OFF,
   },
   tired: { throw: TIRED, lift: TIRED, off: OFF },
   sore: { throw: SORE, lift: SORE, off: { ...OFF, headline: 'Day off. Rest the arm.', say: [soreTwice] } },
 };
 /** The day before hard throwing, and any other easy day. */
-export const EASY_DAY: Plan = { headline: 'Catch day.', say: [], blocks: [WARMUP, CATCH, AFTER_LIGHT] };
+export const EASY_DAY: Plan = { headline: 'Catch day.', say: [], blocks: [WARMUP, CATCH, AFTER_DAILY] };
 
 /** Pain overrides the day: there is no workout to pick. */
 export function planFor(feel: Feel, day: DayKind | null): Plan | null {

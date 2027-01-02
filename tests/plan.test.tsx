@@ -43,11 +43,11 @@ describe('arm plan content', () => {
     expect(planFor('tired', 'throw')!.headline).toMatch(/Easy catch/);
   });
 
-  it('every exercise has a dose, arm strength is 3 x 10 to 15 or one light set, and no em dashes', () => {
+  it('every exercise has a dose, arm work is one light set, and no em dashes', () => {
     for (const f of FEELS) for (const d of DAYS) {
       const p = planFor(f.id, d.id)!;
       expect(p.blocks.flatMap((b) => b.items).every((x) => !!x.dose)).toBe(true);
-      for (const x of p.blocks.flatMap((b) => b.items)) if (['sideLyingEr', 'proneYT', 'turnOverCurls', 'hammerTurns', 'wristCurls'].includes(x.id)) expect(x.dose).toMatch(d.id === 'lift' ? /^3 x 10 to 15/ : /^1 x 10.*light$/);
+      for (const x of p.blocks.flatMap((b) => b.items)) if (['sideLyingEr', 'proneYT', 'turnOverCurls', 'hammerTurns', 'wristCurls'].includes(x.id)) expect(x.dose).toMatch(/^1 x 10.*light$/);
       expect(allText(p)).not.toContain('\u2014');
     }
   });

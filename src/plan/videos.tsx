@@ -83,6 +83,16 @@ export function youtubeId(url: string): string | null {
   } catch { return null; }
 }
 
+const secs = (t: string | null): number => { const m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(t ?? ''); return m ? +(m[1] ?? 0) * 3600 + +(m[2] ?? 0) * 60 + +(m[3] ?? 0) : 0; };
+/** The part of a longer video that shows this move: ?t=95&end=120 plays 1:35 to 2:00. */
+export function clipOf(url: string): string {
+  try {
+    const q = new URL(url.trim()).searchParams;
+    const [from, to] = [secs(q.get('t') ?? q.get('start')), secs(q.get('end'))];
+    return `${from ? `&start=${from}` : ''}${to > from ? `&end=${to}` : ''}`;
+  } catch { return ''; }
+}
+
 export function searchUrl(name: string): string {
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(`${name.replace(/\(.*\)/, '').trim()} exercise baseball pitchers`)}`;
 }
@@ -122,7 +132,7 @@ export function WatchVideo({ id, label = 'Watch video' }: { id: string; label?: 
   return (
     <div className={`ex-video ${/\/shorts\//.test(url!) ? 'tall' : ''}`}>
       {open
-        ? <iframe src={`https://www.youtube-nocookie.com/embed/${vid}?rel=0&playsinline=1`} title="Exercise video" allow="encrypted-media; picture-in-picture" allowFullScreen loading="lazy" />
+        ? <iframe src={`https://www.youtube-nocookie.com/embed/${vid}?rel=0&playsinline=1${clipOf(url!)}`} title="Exercise video" allow="encrypted-media; picture-in-picture" allowFullScreen loading="lazy" />
         : <button type="button" className="btn watch" onClick={() => setOpen(true)}>&#9654; {label}</button>}
     </div>
   );
