@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { CallButtons, EFFORT, EffortSwitch, EndPanel, MotionSwitch, RubberPicker, MphField, PitchGrid, CallHelp, firstMotion } from '../components/practice';
 import { BOX_LIMIT, CALL_LABEL, PITCH_TYPES, boiseDate, validMph } from '../lib/bullpen';
-import { encodeCard, loadCards, saveCards, type HelperCard } from '../lib/helper';
-import { helperRoster, helperTeam, pullRoster, pushPending, readHelperLink, type HelperName } from '../lib/sync';
+import { combined, encodeCard, loadCards, saveCards, type HelperCard, type LiveCard } from '../lib/helper';
+import { helperLive, helperRoster, helperTeam, pullLive, pullRoster, pushPending, readHelperLink, type HelperName } from '../lib/sync';
 import { WorkingLines } from '../components/WorkingOn';
 import { newId } from '../db';
 import type { Call, PitchRecord } from '../types';
@@ -16,6 +16,8 @@ export function Helper({ query = '' }: { query?: string }) {
   const [cards, setCardsState] = useState<HelperCard[]>(loadCards);
   const [online, setOnline] = useState(() => navigator.onLine);
   const [rosterTick, setRosterTick] = useState(0);
+  // The coaches' pitches on the same pitchers today, so a hand-off picks up at the next pitch.
+  const [live, setLive] = useState<Record<string, LiveCard>>(helperLive);
 
   // Send changed cards now, every few seconds, and whenever the signal comes back.
   useEffect(() => {
@@ -23,10 +25,11 @@ export function Helper({ query = '' }: { query?: string }) {
     const go = () => {
       void pushPending().then(() => setCardsState(loadCards()));
       void pullRoster().then((changed) => changed && setRosterTick((n) => n + 1)).catch(() => undefined);
+      void pullLive().then((changed) => changed && setLive(helperLive())).catch(() => undefined);
     };
     const on = () => { setOnline(navigator.onLine); go(); };
     go();
-    const t = setInterval(go, 8000);
+    const t = setInterval(go, 4000);
     window.addEventListener('online', on);
     window.addEventListener('offline', on);
     return () => { clearInterval(t); window.removeEventListener('online', on); window.removeEventListener('offline', on); };
@@ -86,7 +89,7 @@ export function Helper({ query = '' }: { query?: string }) {
         {todays.map((c) => (
           <button key={c.id} role="tab" aria-selected={c.id === active && !adding} className={`pchip ${c.id === active && !adding ? 'on' : ''} ${isDone(c) ? 'done' : ''}`} onClick={() => resume(c)}>
             <span className="pc-name">{nameFor(c.code)}</span>
-            <span className="pc-count">{c.pitches.length} pitch{c.pitches.length === 1 ? '' : 'es'}</span>
+            <span className="pc-count">{count(c, live)} pitch{count(c, live) === 1 ? '' : 'es'}</span>
           </button>
         ))}
         <button className={`pchip add ${adding || !card ? 'on' : ''}`} onClick={() => setAdding(!adding)} aria-expanded={adding}>+ Pitcher</button>
@@ -101,10 +104,10 @@ export function Helper({ query = '' }: { query?: string }) {
         />
       )}
 
-      {!adding && card && !isDone(card) && <Charting key={card.id} card={card} name={nameFor(card.code)} working={roster.find(([c]) => c === card.code)} onChange={update} />}
+      {!adding && card && !isDone(card) && <Charting key={card.id} card={card} live={live[card.code]} name={nameFor(card.code)} working={roster.find(([c]) => c === card.code)} onChange={update} />}
       {!adding && card && isDone(card) && !card.stopped && (
         <section className="panel">
-          <p>{nameFor(card.code)} is finished at {card.pitches.length}.</p>
+          <p>{nameFor(card.code)} is finished at {count(card, live)}.</p>
           <button className="btn" onClick={() => update({ ...card, done: false })}>Keep charting him</button>
         </section>
       )}
@@ -120,6 +123,8 @@ export function Helper({ query = '' }: { query?: string }) {
     </div>
   );
 }
+
+const count = (c: HelperCard, live: Record<string, LiveCard>) => combined(c, live[c.code]).length;
 
 function isDone(c: HelperCard): boolean {
   return c.done === true || c.stopped;
@@ -156,7 +161,7 @@ function NewCard({ onPick, onCancel, last }: { onPick: (code: string, effort: st
   );
 }
 
-function Charting({ card, name, working, onChange }: { card: HelperCard; name: string; working?: HelperName; onChange: (c: HelperCard) => void }) {
+function Charting({ card, live, name, working, onChange }: { card: HelperCard; live?: LiveCard; name: string; working?: HelperName; onChange: (c: HelperCard) => void }) {
   const lastType = card.pitches[card.pitches.length - 1]?.type;
   const [type, setType] = useState(lastType ?? 'Fastball');
   const [motion, setMotion] = useState(() => firstMotion(card.start, card.pitches[card.pitches.length - 1]?.start));
@@ -166,9 +171,13 @@ function Charting({ card, name, working, onChange }: { card: HelperCard; name: s
   const [stopping, setStopping] = useState(false);
   const [ending, setEnding] = useState(false);
   const [note, setNote] = useState('');
-  const n = card.pitches.length;
-  const full = n >= card.limit;
-  const last = card.pitches[n - 1];
+  // Every pitch on his card today, from the coaches' phones too, in throwing order.
+  const all = combined(card, live);
+  const n = all.length;
+  const coachStopped = !!live?.stopped;
+  const full = n >= card.limit || coachStopped;
+  const mineAll = all.filter((p) => p.mine);
+  const last = mineAll[mineAll.length - 1]; // undo takes back only a pitch saved on this phone
 
   function tap(call: Call) {
     if (full) return;
@@ -179,12 +188,12 @@ function Charting({ card, name, working, onChange }: { card: HelperCard; name: s
     }
     // Read the newest saved card so a fast second tap cannot reuse a pitch number.
     const fresh = loadCards().find((c) => c.id === card.id) ?? card;
-    if (fresh.pitches.length >= fresh.limit) return;
+    if (combined(fresh, live).length >= fresh.limit) return;
     const seq = fresh.pitches.reduce((x, p) => Math.max(x, p.seq), 0) + 1;
     // mph typed after the last call belongs to that pitch, not this one.
     const before = openSeq !== null && m !== null ? fresh.pitches.map((p) => (p.seq === openSeq ? { ...p, mph: m } : p)) : fresh.pitches;
     const mine = openSeq !== null ? null : m;
-    onChange({ ...fresh, pitches: [...before, { seq, type, call, mph: mine, start: motion }] });
+    onChange({ ...fresh, pitches: [...before, { seq, type, call, mph: mine, start: motion, at: new Date().toISOString() }] });
     setOpenSeq(mine === null ? seq : null);
     setMph('');
     setMsg('');
@@ -204,7 +213,7 @@ function Charting({ card, name, working, onChange }: { card: HelperCard; name: s
     setMsg('');
   }
 
-  const rows: PitchRecord[] = card.pitches.map((p) => ({ id: String(p.seq), sessionId: card.id, athleteId: '', date: card.date, seq: p.seq, pitchType: p.type, call: p.call, mph: p.mph, start: p.start, source: 'live', at: '' }));
+  const rows: PitchRecord[] = all.map((p) => ({ id: String(p.seq), sessionId: card.id, athleteId: '', date: card.date, seq: p.seq, pitchType: p.type, call: p.call, mph: p.mph, start: p.start, source: 'live', at: '' }));
 
   return (
     <section className="lane">
@@ -224,8 +233,9 @@ function Charting({ card, name, working, onChange }: { card: HelperCard; name: s
           </div>
         </div>
       )}
+      {coachStopped && <div className="panel stop" role="alert"><p><strong>The pitching coach stopped him.</strong> Don't chart any more pitches for him today.</p></div>}
       <div className="next-line">
-        <span className="next-n">{full ? 'Card complete' : `Pitch ${n + 1}`}</span>
+        <span className="next-n">{coachStopped ? 'Stopped' : full ? 'Card complete' : `Pitch ${n + 1}`}</span>
         {card.limit - n <= 5 && <span className="hint grow right">{card.limit - n} left</span>}
       </div>
       <EffortSwitch value={card.effort} onChange={(effort) => onChange({ ...(loadCards().find((c) => c.id === card.id) ?? card), effort })} />
@@ -237,7 +247,7 @@ function Charting({ card, name, working, onChange }: { card: HelperCard; name: s
       </div>
       <CallHelp />
       <CallButtons onCall={tap} disabled={full} />
-      <MphField value={mph} onChange={setMph} forSeq={openSeq ?? n + 1} afterCall={openSeq !== null} onSave={saveMph} />
+      <MphField value={mph} onChange={setMph} forSeq={openSeq === null ? n + 1 : all.find((p) => p.mine && p.own === openSeq)?.seq ?? n} afterCall={openSeq !== null} onSave={saveMph} />
       {(last || msg) && (
         <div className="saved" role="status">
           <span>{msg || `Saved #${last.seq} · ${last.start ? `${last.start} · ` : ''}${last.type || 'Unknown type'} · ${CALL_LABEL[last.call]}${last.mph ? ` · ${last.mph} mph` : ''}`}</span>
