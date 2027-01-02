@@ -46,20 +46,3 @@ export async function programFor(db: LabDB, a: Athlete, today: string): Promise<
   const road = rampFromRecords(today, { sessions, other, checkins, concerns, start: a.track?.start });
   return { athlete: a, ...placeOf(a.track, pens, other.map((o) => o.date), road, today) };
 }
-
-/** The same, for the other coaches' view, from what is on the server. */
-export function programFromServer(p: { track?: Athlete['track']; arm_hold?: { open: boolean } | null }, r: {
-  pens: ReadonlyArray<{ day: string; summary: { thrown: number } }>;
-  throws: ReadonlyArray<{ day: string; kind: string; throws: number | null }>;
-  checkins: ReadonlyArray<{ day: string; flag: string; arm_scale: number | null }>;
-}, today: string): Place {
-  const pens = new Map(r.pens.filter((x) => x.summary.thrown > 0).map((x) => [x.day, x.summary.thrown]));
-  // A bullpen he logs himself counts unless that day was charted.
-  for (const t of r.throws) if ((t.kind === 'bullpen' || t.kind === 'game') && t.throws && !pens.has(t.day)) pens.set(t.day, t.throws);
-  const road = rampFromRecords(today, {
-    sessions: [], other: [...pens.keys()].map((date) => ({ date, kind: 'outing' })),
-    checkins: r.checkins.map((c) => ({ date: c.day, flag: c.flag, armScale: c.arm_scale })),
-    concerns: p.arm_hold?.open ? [{ blocking: true, resolvedAt: null }] : [], start: p.track?.start,
-  });
-  return placeOf(p.track, pens, r.throws.map((t) => t.day), road, today);
-}

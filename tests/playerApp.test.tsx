@@ -101,7 +101,7 @@ import { BLANK_SETUP, emptyPlan, loadDay } from '../src/lib/bullpen';
 import { summarizeDay, syncPlayers } from '../src/lib/playerApp';
 import { PlanPage } from '../src/plan/PlanPage';
 import { addDays, planForRole, schedule } from '../src/plan/cycle';
-import { CoachPage, flagsFor } from '../src/coach/CoachPage';
+import { CoachesPage } from '../src/pages/Coaches';
 import { nextWorking, saveWorking } from '../src/lib/working';
 
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Boise' }).format(new Date());
@@ -490,42 +490,10 @@ describe('player logs and drills', () => {
   });
 });
 
-describe('coach view', () => {
+describe('coaching staff', () => {
   beforeEach(() => {
     server.tables.users.push({ id: 'c2', email: 'coachsam@accounts.meridian-pitching-lab.app', password: 'pw' });
     server.tables.coaches = [{ user_id: 'c2', name: 'Sam', username: 'coachsam', is_owner: false }];
-  });
-
-  it('a coach signs in with his own login, sees pain first, opens a pitcher and gives him a drill', async () => {
-    const user = userEvent.setup();
-    server.tables.players.push({ ...P1, id: 'p2', user_id: 'u2', local_id: 'L2', first_name: 'Blake', last_name: 'Rivers', username: 'blaker' });
-    server.tables.player_checkins.push({ id: 'k9', player_id: 'p2', day: today, arm_scale: null, areas: ['Elbow'], flag: 'pain', created_at: new Date().toISOString() });
-    server.tables.player_throws.push({ id: 't9', player_id: 'p1', day: today, kind: 'catch', throws: 30, minutes: 15, effort: null, note: '', created_at: '1' });
-    render(<CoachPage />);
-    await user.type(await screen.findByLabelText('Username'), 'coachsam');
-    await user.type(screen.getByLabelText('Password'), 'pw');
-    await user.click(screen.getByRole('button', { name: 'Sign in' }));
-    await user.click(await screen.findByRole('link', { name: 'Players' }));
-    const rows = await screen.findAllByRole('row');
-    expect(rows[1].textContent).toMatch(/Blake Rivers.*Pain reported/);
-    await user.click(screen.getByRole('link', { name: 'Avery Stone' }));
-    expect(await screen.findByText('Throwing log')).toBeTruthy();
-    expect(screen.getByText('Catch play')).toBeTruthy();
-    // Any coach sets the one thing, the cue and one drill from the approved list.
-    await user.click(screen.getByRole('button', { name: 'Add one thing and a cue' }));
-    await user.type(screen.getByLabelText('Working on, one thing'), 'Finish over the front leg');
-    await user.type(screen.getByLabelText('Cue to give him'), 'Chest to the glove');
-    await user.selectOptions(screen.getByLabelText('Drill in his day'), 'rocker');
-    expect(screen.getByText(/comes out of that day\u2019s throws/)).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(server.tables.players[0].working_on).toMatchObject({ what: 'Finish over the front leg', cue: 'Chest to the glove', drill: { id: 'rocker', name: 'Rocker throws', throws: true }, log: [] }));
-    expect(await screen.findByText('Daily drill: Rocker throws')).toBeTruthy();
-    // An assistant sees the staff list but can't hand out coach logins.
-    await user.click(screen.getByRole('button', { name: 'All players' }));
-    await user.click(screen.getByRole('link', { name: 'Coaches' }));
-    expect(await screen.findByText('The pitching coach adds and removes coaches.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Add coach' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
   });
 
   it('the pitching coach manages the staff in one place: add, send a fresh link, rename, remove', async () => {
@@ -544,8 +512,8 @@ describe('coach view', () => {
     const shared: string[] = [];
     Object.defineProperty(navigator, 'share', { value: async ({ text }: { text: string }) => { shared.push(text); }, configurable: true });
     server.session = { user: { id: 'c1' }, access_token: 't' };
-    render(<CoachPage />);
-    await user.click(await screen.findByRole('link', { name: 'Coaches' }));
+    localStorage.setItem('playerApp.coachLogin', JSON.stringify({ username: 'coach', password: 'x' }));
+    render(<CoachesPage />);
     expect(await screen.findByText('Pitching coach (you)')).toBeTruthy();
     // Add: the link is ready to text.
     await user.type(screen.getByLabelText(/New coach/), 'Jo Park');
@@ -573,67 +541,6 @@ describe('coach view', () => {
     expect(calls.map((c) => c.action)).toEqual(['add_coach', 'reset_coach_password', 'remove_coach']);
     vi.unstubAllGlobals();
   });
-
-  it('any coach can answer where he starts, and it is saved for the player', async () => {
-    const user = userEvent.setup();
-    server.session = { user: { id: 'c2' }, access_token: 't' };
-    render(<CoachPage />);
-    await user.click(await screen.findByRole('link', { name: 'Players' }));
-    expect(await screen.findByText('Where does he start?')).toBeTruthy();
-    await user.click(await screen.findByText(/Avery/));
-    await user.click(await screen.findByRole('button', { name: /thrown a little, once or twice a week/ }));
-    await waitFor(() => expect(server.tables.players[0].track).toMatchObject({ start: { level: 'some', from: today }, okOn: today }));
-    expect(await screen.findByText('Picked the wrong answer? Change it')).toBeTruthy();
-    expect(screen.getByText(/catch 4 days, 35 throws out to 90 feet/)).toBeTruthy();
-  });
-
-  it('a coach writes a one-way note on his page and it shows at the top of his app', async () => {
-    const user = userEvent.setup();
-    server.session = { user: { id: 'c2' }, access_token: 't' };
-    const { unmount } = render(<CoachPage />);
-    await user.click(await screen.findByRole('link', { name: 'Players' }));
-    await user.click(await screen.findByText(/Avery/));
-    await user.type(await screen.findByLabelText('Note to him'), 'Great pen Saturday. Keep the front side closed.');
-    await user.click(screen.getByRole('button', { name: 'Send note' }));
-    await waitFor(() => expect(server.tables.players[0].coach_note).toBe('Great pen Saturday. Keep the front side closed.'));
-    expect(typeof server.tables.players[0].coach_note_at).toBe('string');
-    unmount();
-    server.session = { user: { id: 'u1' }, access_token: 't' };
-    render(<PlanPage />);
-    expect(await screen.findByRole('heading', { name: 'From your coach' })).toBeTruthy();
-    expect(screen.getByText('Great pen Saturday. Keep the front side closed.')).toBeTruthy();
-    expect(screen.queryByRole('textbox', { name: /reply/i })).toBeNull();
-  });
-
-  it('coach profiles show under Coaches, not in the pitcher list', async () => {
-    const user = userEvent.setup();
-    server.tables.players.push({ ...P1, id: 'p3', user_id: 'u3', local_id: 'L3', first_name: 'Rob', last_name: 'Coachman', username: 'robc', staff: true });
-    server.session = { user: { id: 'c2' }, access_token: 't' };
-    render(<CoachPage />);
-    await user.click(await screen.findByRole('link', { name: 'Players' }));
-    const rows = await screen.findAllByRole('row');
-    expect(rows.map((r) => r.textContent).join(' ')).not.toMatch(/Coachman/);
-    const sec = screen.getByRole('heading', { name: 'Coaches' }).closest('section')!;
-    expect(sec.textContent).toMatch(/Rob Coachman/);
-  });
-
-  it('a player login is not a coach login', async () => {
-    const user = userEvent.setup();
-    render(<CoachPage />);
-    await user.type(await screen.findByLabelText('Username'), 'averys');
-    await user.type(screen.getByLabelText('Password'), 'abcd-efgh');
-    await user.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByText('That login is not a coach login.')).toBeTruthy();
-  });
-
-  it('flags: pain stops, a number 2 above his usual and a missing check-in are to watch', () => {
-    const p = { ...P1, focus: [], trainer_program: [], trainer_note: '' } as never;
-    const c = (day: string, n: number | null, flag = '') => ({ id: day + n, player_id: 'p1', day, arm_scale: n, areas: [], flag, created_at: day });
-    expect(flagsFor(p, { checkins: [c(today, null, 'pain')] as never }, today)[0]).toMatchObject({ kind: 'stop' });
-    const up = flagsFor(p, { checkins: [c(addDays(today, -9), 1), c(addDays(today, -7), 1), c(addDays(today, -5), 2), c(today, 4)] as never }, today);
-    expect(up.map((f) => f.text)).toContain('Arm 3, usual 2');
-    expect(flagsFor(p, { checkins: [c(addDays(today, -5), 1)] as never }, today).map((f) => f.text)).toContain('No check-in in 3 days');
-  });
 });
 
 describe('position players', () => {
@@ -651,23 +558,11 @@ describe('position players', () => {
     expect(screen.queryByText(/arm/i)).toBeNull();
     expect(within(screen.getByRole('navigation')).getAllByRole('link').map((a) => a.textContent)).toEqual(['Today', 'Schedule']);
   });
-  it('another coach sets a part from the coach view, and the phone and server settle on the newest of each', async () => {
+  it('a part another coach set and one set here settle on the newest of each', async () => {
     server.tables.users.push({ id: 'c1', email: 'coach@accounts.meridian-pitching-lab.app', password: 'x' });
-    server.tables.coaches = [{ user_id: 'c1', name: 'Coach', username: 'coach', is_owner: false }];
     server.session = { user: { id: 'c1' }, access_token: 't' };
-    const user = userEvent.setup();
-    render(<CoachPage />);
-    await user.click(await screen.findByRole('link', { name: 'Players' }));
-    expect(await screen.findByText(/No pitchers have logins/)).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Position players' }));
-    await user.click(await screen.findByRole('link', { name: 'Avery Stone' }));
-    await user.click(await screen.findByRole('tab', { name: 'Fielding' }));
-    await user.click(screen.getByRole('button', { name: 'Add one thing and a cue' }));
-    await user.type(screen.getByLabelText('Working on, one thing'), 'Field thing');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Field thing')).toBeTruthy();
     const row = () => server.tables.players[0] as { parts: Record<string, { what: string }>; positions: string[] };
-    expect([row().parts.hit.what, row().parts.field.what]).toEqual(['Hit thing', 'Field thing']);
+    row().parts.field = part('Field thing', '2');
 
     localStorage.setItem('playerApp.coachLogin', JSON.stringify({ username: 'coach', password: 'x' }));
     const now = new Date().toISOString();

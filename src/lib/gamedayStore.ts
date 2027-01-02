@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { LabDB } from '../db';
-import { fetchTeamArms, type TeamArms } from './gamedayServer';
 import { GAME_REMOTE, type Count, type Lineup } from './gameday';
 import { must } from './playerApp';
+import { numberFor } from './cloud';
 
 export type GdItem = { id: string; kind: 'count'; data: Count } | { id: string; kind: 'lineup'; data: Lineup };
 const COPY = 'gameday.items';
@@ -114,7 +114,7 @@ export async function gamesIntoRecords(db: LabDB, counts: readonly Count[]): Pro
       const remoteId = GAME_REMOTE + countId(c);
       const row = have.get(remoteId);
       if (!c.n) { if (row) await db.otherThrows.delete(row.id!); continue; }
-      if (!row) await db.otherThrows.add({ athleteId: c.who, date: c.date, kind: 'outing', count: c.n, note: 'Game', at: new Date().toISOString(), remoteId });
+      if (!row) await db.otherThrows.put({ id: numberFor(remoteId), athleteId: c.who, date: c.date, kind: 'outing', count: c.n, note: 'Game', at: new Date().toISOString(), remoteId });
       else if (row.count !== c.n) await db.otherThrows.update(row.id!, { count: c.n });
       // The same game from his own phone stays as a throwing day, so its pitches are not counted twice.
       const his = await db.otherThrows.where('athleteId').equals(c.who).filter((o) => o.date === c.date && o.kind === 'outing' && !!o.remoteId && /^from his phone: game/i.test(o.note)).toArray();
@@ -127,20 +127,4 @@ export async function gamesIntoRecords(db: LabDB, counts: readonly Count[]): Pro
 export async function syncGames(db: LabDB, sb: SupabaseClient): Promise<void> {
   const all = await exchange(sb);
   await gamesIntoRecords(db, all.flatMap((x) => (x.kind === 'count' ? [x.data] : [])));
-}
-
-/** The other coaches' view: every pitcher's records from the server, again every 30 seconds. */
-export function useTeamArms(getClient: () => Promise<SupabaseClient>, today: string): { team: TeamArms | null; error: string } {
-  const [team, setTeam] = useState<TeamArms | null>(null);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    let live = true;
-    const load = async () => {
-      try { const t = await fetchTeamArms(await getClient(), today); if (live) { setTeam(t); setError(''); } } catch (e) { if (live) setError((e as Error).message); }
-    };
-    void load();
-    const t = setInterval(() => { if (document.visibilityState !== 'hidden') void load(); }, 30000);
-    return () => { live = false; clearInterval(t); };
-  }, [getClient, today]);
-  return { team, error };
 }

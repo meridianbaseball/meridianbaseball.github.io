@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { callAccounts, must } from '../lib/playerApp';
 import { coachInvite } from '../lib/coachInvite';
+import { coachMe } from '../lib/me';
 
-// One place for the coaching staff, on the coach phone and in the coach view:
-// every coach, a fresh sign-in link to text, rename, and remove (which ends their access at once).
+// One place for the coaching staff: every coach can add a coach, text a fresh sign-in link and fix a name.
+// Removing one (which ends their access at once) stays with the pitching coach.
 interface CoachRow { user_id: string; name: string | null; username: string | null; is_owner: boolean }
 
 async function share(text: string): Promise<boolean> {
@@ -35,7 +36,7 @@ export function CoachStaff({ client, isOwner }: { client: () => Promise<Supabase
     setBusy(key); setError(''); setCopied(false);
     try { await fn(await client()); await load(); } catch (e) { setError((e as Error).message); } finally { setBusy(''); }
   }
-  const label = (c: CoachRow) => (c.is_owner ? 'Pitching coach (you)' : c.name || c.username || 'Coach');
+  const label = (c: CoachRow) => `${c.is_owner ? 'Pitching coach' : c.name || c.username || 'Coach'}${(coachMe() ? c.user_id === coachMe()!.user_id : c.is_owner) ? ' (you)' : ''}`;
 
   return (
     <section className="panel coach-staff">
@@ -54,16 +55,16 @@ export function CoachStaff({ client, isOwner }: { client: () => Promise<Supabase
               ) : (
                 <>
                   <strong>{label(c)}</strong>
-                  {isOwner && !c.is_owner && (
+                  {!c.is_owner && (
                     <span className="row">
                       <button className="btn small" disabled={!!busy} onClick={() => void run(c.user_id, async (sb) => {
                         const o = await callAccounts(sb, { action: 'reset_coach_password', user_id: c.user_id });
                         setLink({ name: c.name || 'them', text: coachInvite(o.username, o.password) });
                       })}>{busy === c.user_id ? 'Making link\u2026' : 'Send link'}</button>
                       <button className="btn ghost small" onClick={() => { setArm(null); setEditing({ id: c.user_id, name: c.name ?? '' }); }}>Rename</button>
-                      {arm === c.user_id
+                      {isOwner && (arm === c.user_id
                         ? <button className="btn danger small" onClick={() => { setArm(null); void run(c.user_id, async (sb) => { await callAccounts(sb, { action: 'remove_coach', user_id: c.user_id }); }); }}>Tap again to remove</button>
-                        : <button className="btn ghost small" onClick={() => setArm(c.user_id)}>Remove</button>}
+                        : <button className="btn ghost small" onClick={() => setArm(c.user_id)}>Remove</button>)}
                     </span>
                   )}
                 </>
@@ -80,17 +81,15 @@ export function CoachStaff({ client, isOwner }: { client: () => Promise<Supabase
           <button className="btn ghost" onClick={() => setLink(null)}>Done</button>
         </div>
       )}
-      {isOwner ? (
-        <form className="row add-coach" onSubmit={(e) => { e.preventDefault(); const n = name.trim(); void run('add', async (sb) => {
-          const o = await callAccounts(sb, { action: 'add_coach', name: n });
-          setLink({ name: n, text: coachInvite(o.username, o.password) });
-          setName('');
-        }); }}>
-          <label>New coach&rsquo;s name<input value={name} onChange={(e) => setName(e.target.value)} required maxLength={40} /></label>
-          <button className="btn primary" disabled={busy === 'add'}>{busy === 'add' ? 'Adding\u2026' : 'Add coach'}</button>
-        </form>
-      ) : <p className="hint">The pitching coach adds and removes coaches.</p>}
-      <p className="hint">Remove ends that coach&rsquo;s access right away.</p>
+      <form className="row add-coach" onSubmit={(e) => { e.preventDefault(); const n = name.trim(); void run('add', async (sb) => {
+        const o = await callAccounts(sb, { action: 'add_coach', name: n });
+        setLink({ name: n, text: coachInvite(o.username, o.password) });
+        setName('');
+      }); }}>
+        <label>New coach&rsquo;s name<input value={name} onChange={(e) => setName(e.target.value)} required maxLength={40} /></label>
+        <button className="btn primary" disabled={busy === 'add'}>{busy === 'add' ? 'Adding\u2026' : 'Add coach'}</button>
+      </form>
+      <p className="hint">{isOwner ? 'Remove ends that coach\u2019s access right away.' : 'Coach Rouse removes coaches.'}</p>
       {error && <p className="error" role="alert">{error}</p>}
     </section>
   );

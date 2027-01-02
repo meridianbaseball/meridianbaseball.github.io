@@ -26,7 +26,7 @@ const span = (list: SchedEvent[]) => {
   return start ? timeLine({ start, end, kind: 'practice' }) : '';
 };
 
-/** The schedule every coach edits. Same screen in the coach app and the coach view. With a team, only that team's games and practices, and what is added goes to that team. */
+/** The schedule every coach edits. With a team, only that team's games and practices, and what is added goes to that team. */
 export function SchedulePlanner({ store, today, getClient, team }: { store: ScheduleStore; today: string; getClient: () => Promise<SupabaseClient>; team?: SchedLevel }) {
   const { events, away, cant, settings, coaches, me, save } = store;
   const [view, setView] = useState<View>(team ? 'game' : 'all');

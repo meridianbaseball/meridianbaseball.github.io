@@ -1,6 +1,5 @@
-// Gameday: who can pitch and how many, and who is playing where. The same screen for the pitching coach and the other coaches.
+// Gameday: who can pitch and how many, and who is playing where.
 import { useMemo, useState } from 'react';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { useTopOn } from './common';
 import { prettyDate } from '../lib/bullpen';
 import {
@@ -8,17 +7,11 @@ import {
   type Available, type Game, type Lineup, type Man, type Spot,
 } from '../lib/gameday';
 import type { GdPlayer, TeamArms } from '../lib/gamedayServer';
-import { useGameday, useTeamArms, type GamedayStore } from '../lib/gamedayStore';
+import type { GamedayStore } from '../lib/gamedayStore';
 import { clock, type SchedEvent } from '../lib/schedule';
 
 const ROLE_ORDER = { Starter: 0, Closer: 1, Reliever: 2 };
 interface Row { p: GdPlayer; a: Available; role: keyof typeof ROLE_ORDER | null; here: boolean }
-
-export function CoachGameday({ events, today, getClient }: { events: readonly SchedEvent[]; today: string; getClient: () => Promise<SupabaseClient> }) {
-  const { team, error } = useTeamArms(getClient, today);
-  const store = useGameday(getClient);
-  return <>{error && <p className="error">{error}</p>}{team ? <Gameday team={team} store={store} events={events} today={today} /> : !error && <p className="hint">Loading&hellip;</p>}</>;
-}
 
 export function Gameday({ team, store, events, today }: { team: TeamArms; store: GamedayStore; events: readonly SchedEvent[]; today: string }) {
   const games = useMemo(() => gamesFrom(events), [events]);

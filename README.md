@@ -7,6 +7,7 @@ with spaced review and mix-up tracking, an optional backup file. Questionnaires 
 - Developer commands (in app/): npm install, npm test (26 tests), npm run build (output in dist/).
 
 ## Decisions
+- Every coach has the same app. The pitching coach opens the main address; other coaches open staff.html, which asks for their login and then shows the same screens on the same records (src/components/CoachGate.tsx, src/lib/cloud.ts). Only the pitching coach can remove a coach or a login, delete a player for good, or restore an old copy (src/lib/me.ts).
 - Mobile web app installable to the Home Screen; works offline through a service worker.
 - Spaced review uses the open-source FSRS scheduler (ts-fsrs), target 92% recall.
 - Starting-stage proposals are fixed rules in src/lib/intake.ts. Pain or a restriction always means hold.

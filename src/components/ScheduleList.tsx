@@ -8,7 +8,7 @@ const fmt = (d: string, o: Intl.DateTimeFormatOptions) => at(d).toLocaleDateStri
 export const KIND_LABEL: Record<SchedEvent['kind'], string> = { open: 'Open throwing', lesson: 'Pitching group', practice: 'Practice', game: 'Game', date: 'Date' };
 
 /** Loads the shared schedule and keeps the last copy on the phone, so it opens with no signal. */
-export function useTeamSchedule(kind: 'player' | 'staff'): { data: SharedSchedule | null; loading: boolean } {
+export function useTeamSchedule(kind: 'player' | 'coach'): { data: SharedSchedule | null; loading: boolean } {
   const KEY = `schedule.copy.${kind}`;
   const [data, setData] = useState<SharedSchedule | null>(() => { try { return JSON.parse(localStorage.getItem(KEY) ?? 'null'); } catch { return null; } });
   const [loading, setLoading] = useState(true);

@@ -1,5 +1,5 @@
 // Pitches: the library with grips and videos, what he throws, and what would pair with it. The same parts show in the player's app,
-// on his page in the coach app and in the coach view.
+// on his page in the coach app.
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { Arsenal } from '../types';
 import { bestFor, BLANK_ARSENAL, FAMILIES, HALF_VIDEO, PITCHES, QUESTIONS, ROLE_TITLE, mixes, nextArsenal, pairings, pitchById, videoId, type Pitch } from '../lib/pitches';

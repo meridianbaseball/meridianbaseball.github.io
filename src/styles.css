@@ -429,7 +429,7 @@ a.btn { text-decoration: none; }
 .rp-foot { width: 12px; height: 22px; border-radius: 6px 6px 4px 4px; background: var(--maize); display: inline-block; }
 .rp-caption { margin-top: 4px; }
 
-/* Player logs and drills; coach view */
+/* Player logs and drills */
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
 .log-list { list-style: none; padding: 0; margin: 0 0 10px; }
 .log-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
@@ -441,7 +441,6 @@ a.btn { text-decoration: none; }
 .flag { display: inline-block; font-size: 12px; line-height: 1.25; font-weight: 700; padding: 3px 8px; border-radius: 8px; margin: 0 4px 4px 0; background: var(--line); }
 .flag.stop { background: var(--miss); color: #fff; }
 .flag.watch { background: var(--maize); color: #222; }
-.coach-wide { max-width: 980px; }
 
 /* School look: maize and blue. Colors live in the variables at the top of this file. */
 .brand { display: flex; align-items: center; gap: 10px; color: #ffcb05; margin: calc(-1 * (env(safe-area-inset-top) + 12px)) 0 14px; padding: calc(env(safe-area-inset-top) + 8px) 0 12px;
@@ -475,7 +474,7 @@ a.btn { text-decoration: none; }
 /* Text-only buttons in a page title line up with the page edge */
 .page-head > .btn.ghost:first-child { margin-left: -16px; }
 .page-head > .btn.ghost:last-child { margin-right: -16px; }
-/* Tab bars with words only (player app, coach view) */
+/* Tab bars with words only (player app) */
 .tabs a:not(:has(svg)) { justify-content: center; font-size: 15px; min-height: 48px; padding: 0 4px; }
 .head-actions { display: flex; flex-direction: column; gap: 8px; }
 @media (min-width: 560px) { .head-actions { flex-direction: row; } }

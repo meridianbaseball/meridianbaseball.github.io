@@ -15,7 +15,8 @@ import { best } from './testDay';
 import { SYNC_PUBLIC_KEY, SYNC_URL, ensureTeamKey } from './sync';
 import { gamePlanFor, type GamePlan } from './gamePlan';
 import { throwLabel, type ThrowLog } from './logs';
-import { dataUrlToBlob } from './cloud';
+import { dataUrlToBlob, numberFor } from './cloud';
+import { SIGNED_OUT, coachMe, isOwner, setCoachMe, type CoachMe } from './me';
 import { holdFrom, type Hold } from './soreness';
 import type { SharedSchedule } from './schedule';
 
@@ -91,7 +92,7 @@ export function usernameToEmail(name: string): string {
 
 // Separate sign-in storage for the coach app and the player app, so one phone can hold both.
 const clients = new Map<string, SupabaseClient>();
-export function client(kind: 'coach' | 'player' | 'staff'): SupabaseClient {
+export function client(kind: 'coach' | 'player'): SupabaseClient {
   let c = clients.get(kind);
   if (!c) {
     c = createClient(SYNC_URL, SYNC_PUBLIC_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: `mpl-${kind}` } });
@@ -122,7 +123,7 @@ export async function callAccounts(sb: SupabaseClient | null, body: Record<strin
 const COACH_LOGIN = 'playerApp.coachLogin';
 
 export function playerAppOn(): boolean {
-  return !!localStorage.getItem(COACH_LOGIN);
+  return !!localStorage.getItem(COACH_LOGIN) || !!coachMe();
 }
 export function coachLogin(): Login | null {
   try { return JSON.parse(localStorage.getItem(COACH_LOGIN) ?? 'null'); } catch { return null; }
@@ -131,17 +132,43 @@ export function coachLogin(): Login | null {
 /** Signs the coach's phone in, creating the one pitching-coach login the first time. */
 export async function ensureCoach(): Promise<SupabaseClient> {
   const sb = client('coach');
-  const { data } = await sb.auth.getSession();
+  const { data, error: gone } = await sb.auth.getSession();
   if (data.session) return sb;
   let login = coachLogin();
+  if (!login && coachMe()) {
+    // No signal is not the same as signed out.
+    if (navigator.onLine && gone?.name !== 'AuthRetryableFetchError') window.dispatchEvent(new Event(SIGNED_OUT));
+    throw new Error('Sign in again.');
+  }
   if (!login) {
     login = await callAccounts(null, { action: 'bootstrap_coach', team_key: await ensureTeamKey() });
     localStorage.setItem(COACH_LOGIN, JSON.stringify(login));
     window.dispatchEvent(new Event('player-app-on'));
   }
   const { error } = await sb.auth.signInWithPassword({ email: usernameToEmail(login.username), password: login.password });
-  if (error) throw new Error(error.message);
+  if (error) {
+    if (!isOwner() && /invalid/i.test(error.message)) window.dispatchEvent(new Event(SIGNED_OUT));
+    throw new Error(error.message);
+  }
   return sb;
+}
+
+/** Notes on this phone which coach it belongs to. Null when the login is not one of the team's coaches. */
+export async function rememberCoach(sb: SupabaseClient): Promise<CoachMe | null> {
+  const { data } = await sb.auth.getSession();
+  if (!data.session) return null;
+  const row = must(await sb.from('coaches').select('user_id, name, is_owner').eq('user_id', data.session.user.id).maybeSingle()) as CoachMe | null;
+  if (row) setCoachMe({ user_id: row.user_id, name: row.name ?? '', is_owner: !!row.is_owner });
+  return row;
+}
+
+/** Coaches who signed in to the older coach view stay signed in: their sign-in moves over once. */
+export function adoptOldSignIn(): boolean {
+  const old = localStorage.getItem('mpl-staff');
+  if (!old || localStorage.getItem('mpl-coach')) return false;
+  localStorage.setItem('mpl-coach', old);
+  localStorage.removeItem('mpl-staff');
+  return true;
 }
 
 /** On a second phone: sign in with the coach login shown in Settings on the first. */
@@ -182,11 +209,6 @@ export async function setArmPermission(playerId: string, on: boolean): Promise<v
   const sb = await ensureCoach();
   const stamp = on ? { parent_ok_by: 'coach', parent_ok_at: new Date().toISOString(), parent_ok_name: null } : { parent_ok_by: null, parent_ok_at: null, parent_ok_name: null };
   must(await sb.from('players').update({ arm_permission: on, ...stamp }).eq('id', playerId));
-}
-
-/** Where he starts, answered from the coach view. The pitching coach's phone picks it up on its next sync. */
-export async function setPlayerTrack(sb: SupabaseClient, playerId: string, track: Track): Promise<void> {
-  must(await sb.from('players').update({ track }).eq('id', playerId));
 }
 
 /** The athletic trainer's exercises for him, one per line. An empty list puts him back on the regular plan. */
@@ -266,7 +288,7 @@ export async function syncPlayers(db: LabDB): Promise<SyncResult> {
     if (!p) continue;
     const seen = await db.checkins.where('athleteId').equals(p.local_id).filter((c) => c.remoteId === r.id).count();
     if (seen) continue;
-    await saveCheckIn(db, { athleteId: p.local_id, date: r.day, armScale: r.arm_scale, areas: r.areas ?? [], flag: r.flag ?? '', note: 'From his phone', remoteId: r.id });
+    await saveCheckIn(db, { athleteId: p.local_id, date: r.day, armScale: r.arm_scale, areas: r.areas ?? [], flag: r.flag ?? '', note: 'From his phone', remoteId: r.id }, r.created_at);
     out.checkins++;
   }
 
@@ -282,8 +304,8 @@ export async function syncPlayers(db: LabDB): Promise<SyncResult> {
     // A game a coach counted on Gameday is already in his records.
     const counted = t.kind === 'game' && await db.otherThrows.where('athleteId').equals(p.local_id).filter((o) => o.date === t.day && !!o.remoteId?.startsWith(GAME_REMOTE)).count();
     const outing = (t.kind === 'bullpen' || t.kind === 'game') && !!t.throws && !charted && !counted;
-    await db.otherThrows.add({
-      athleteId: p.local_id, date: t.day, kind: outing ? 'outing' : t.kind === 'other' ? 'other' : 'catch', count: outing ? t.throws! : (t.throws ?? 0),
+    await db.otherThrows.put({
+      id: numberFor(t.id, t.created_at), athleteId: p.local_id, date: t.day, kind: outing ? 'outing' : t.kind === 'other' ? 'other' : 'catch', count: outing ? t.throws! : (t.throws ?? 0),
       note: `From his phone: ${throwLabel(t.kind)}${t.minutes ? `, ${t.minutes} min` : ''}${t.effort ? `, ${t.effort}%` : ''}`, at: t.created_at, remoteId: t.id,
     });
     out.throws++;
@@ -337,6 +359,8 @@ export async function syncPlayers(db: LabDB): Promise<SyncResult> {
     if (!p.profile_at || sent[`pf:${p.id}`] === p.profile_at) continue;
     const a = await db.athletes.get(p.local_id);
     if (!a) continue;
+    // Another coach's phone may have taken it already, and a coach may have corrected his name since.
+    if (!isOwner() && a.updatedAt && Date.parse(a.updatedAt) >= Date.parse(p.profile_at)) { sent[`pf:${p.id}`] = p.profile_at; continue; }
     const row = must(await sb.from('players').select('first_name, last_name, photo').eq('id', p.id).maybeSingle()) as { first_name: string; last_name: string; photo: string | null } | null;
     if (!row) continue;
     const photo = dataUrlToBlob(row.photo);
@@ -426,7 +450,7 @@ export async function syncPlayers(db: LabDB): Promise<SyncResult> {
 export interface Me { player: RemotePlayer }
 
 /** The shared schedule as this login sees it: a player or a coach of the team. Null until the coach shares one. */
-export async function teamSchedule(kind: 'player' | 'staff'): Promise<SharedSchedule | null> {
+export async function teamSchedule(kind: 'player' | 'coach'): Promise<SharedSchedule | null> {
   const row = must(await client(kind).from('team_schedule').select('data').maybeSingle()) as { data: SharedSchedule } | null;
   return row?.data ?? null;
 }

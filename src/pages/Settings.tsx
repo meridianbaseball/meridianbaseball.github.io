@@ -3,6 +3,7 @@ import { db } from '../db';
 import { importAll } from '../lib/backup';
 import { CloudPanel, backupNow } from '../components/Safekeeping';
 import { cloudOn, onCloudChange } from '../lib/cloud';
+import { isOwner } from '../lib/me';
 
 /** The server holds everything, so this page is: is it saved, your login, and one optional copy you keep yourself. */
 export function Settings() {
@@ -35,7 +36,7 @@ export function Settings() {
 
       <CloudPanel />
 
-      <details className="panel fold">
+      {isOwner() && <details className="panel fold">
         <summary><span className="fold-title">Keep your own copy</span><span className="fold-value">{last ? new Date(last).toLocaleDateString() : 'Optional'}</span></summary>
         <div className="fold-body">
           <p className="hint">{on ? 'The server saves deletions too, so a copy from before is how you undo a big mistake. ' : ''}It includes photos, arm check-ins and your coach login, so keep it private.</p>
@@ -51,7 +52,7 @@ export function Settings() {
             </div>
           )}
         </div>
-      </details>
+      </details>}
 
       <p className="hint">App version {typeof __BUILD__ === 'string' ? __BUILD__ : 'development'} (UTC)</p>
 
