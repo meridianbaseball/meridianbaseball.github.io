@@ -1,8 +1,11 @@
 // The player's own logs: arm care done today, what he threw, his lifts and his tests.
 import { useCallback, useEffect, useState } from 'react';
-import { client, player, type RemotePlayer, type TestSummary } from '../lib/playerApp';
+import { client, player, type BullpenSummary, type RemotePlayer, type TestSummary } from '../lib/playerApp';
 import { THROW_KINDS, logs, shift, throwLabel, type ArmCareLog, type ThrowKind, type ThrowLog } from '../lib/logs';
 import { LiftBoard } from '../components/LiftBoard';
+import { StandBoard } from '../components/StandBoard';
+import { latestResults } from '../lib/levels';
+import type { LiftLog } from '../lib/lifts';
 import { boiseDay } from './PlanPage';
 
 const api = () => logs(client('player'));
@@ -121,9 +124,20 @@ export function Sparkline({ values, label }: { values: number[]; label: string }
 }
 
 export function MyProgress({ me }: { me: RemotePlayer }) {
+  const [lifts, setLifts] = useState<LiftLog[] | null>(null);
+  const [tests, setTests] = useState<TestSummary[] | null>(null);
+  const [pens, setPens] = useState<BullpenSummary[]>([]);
+  useEffect(() => {
+    player.tests(me.id).then(setTests).catch(() => setTests([]));
+    player.bullpens(me.id).then(setPens).catch(() => undefined);
+  }, [me.id]);
   return (
     <>
-      <MyLifts me={me} day={boiseDay()} />
+      <section aria-label="Where you stand">
+        <h2>Where you stand</h2>
+        {lifts && tests ? <StandBoard results={latestResults(tests, lifts, pens)} you /> : <p className="hint">Loading&hellip;</p>}
+      </section>
+      <MyLifts me={me} day={boiseDay()} onRows={setLifts} />
       <MyTests me={me} />
     </>
   );
@@ -131,7 +145,7 @@ export function MyProgress({ me }: { me: RemotePlayer }) {
 
 const playerClient = () => Promise.resolve(client('player'));
 /** Squat, hex bar and bench: where he is and where he is going. */
-function MyLifts({ me, day }: { me: RemotePlayer; day: string }) {
+function MyLifts({ me, day, onRows }: { me: RemotePlayer; day: string; onRows: (rows: LiftLog[]) => void }) {
   const [bodyLb, setBody] = useState<number | null>(null);
   const [blocked, setBlocked] = useState(!!(me.arm_hold as { open?: boolean } | null)?.open);
   useEffect(() => {
@@ -141,13 +155,16 @@ function MyLifts({ me, day }: { me: RemotePlayer; day: string }) {
   return (
     <section aria-label="My lifts">
       <h2>My lifts</h2>
-      <LiftBoard getClient={playerClient} playerId={me.id} bodyLb={bodyLb} today={day} you blocked={blocked} />
+      <LiftBoard getClient={playerClient} playerId={me.id} bodyLb={bodyLb} today={day} you blocked={blocked} onRows={onRows} />
     </section>
   );
 }
 
 const TEST_ROWS: Array<[keyof Omit<TestSummary, 'day' | 'ballLb' | 'bodyLb'>, string, string, boolean]> = [
   ['jumpIn', 'Broad jump', 'in', false],
+  ['sideIn', 'Side jump', 'in', false],
+  ['pushFt', 'Med ball push, 6 lb', 'ft', false],
+  ['chinUps', 'Chin-ups', 'reps', false],
   ['mbThrowSide', 'Med ball, throwing side', 'mph', true],
   ['mbGloveSide', 'Med ball, glove side', 'mph', true],
   ['strideMph', 'Stride push throw', 'mph', true],
@@ -159,17 +176,17 @@ export function MyTests({ me }: { me: RemotePlayer }) {
   useEffect(() => { player.tests(me.id).then(setTests).catch(() => setTests([])); }, [me.id]);
   if (!tests) return null;
   // A day with only his weight on it has nothing to show him.
-  const shownTests = tests.filter((t) => TEST_ROWS.some(([k]) => t[k] !== null));
+  const shownTests = tests.filter((t) => TEST_ROWS.some(([k]) => t[k] != null));
   if (!shownTests.length) return null;
   const latest = shownTests[shownTests.length - 1];
   return (
     <section aria-label="My tests">
       <h2>My tests</h2>
-      <p className="hint">Test day, {latest.day}. Compared only with your own last test.</p>
+      <p className="hint">Test day, {latest.day}. Change since your own last test.</p>
       {TEST_ROWS.map(([k, label, unit, ball]) => {
-        const mine = tests.filter((t) => t[k] !== null && (!ball || t.ballLb === latest.ballLb));
+        const mine = tests.filter((t) => t[k] != null && (!ball || t.ballLb === latest.ballLb));
         const now = latest[k];
-        if (now === null) return null;
+        if (now == null) return null;
         const before = mine.length >= 2 ? mine[mine.length - 2][k]! : null;
         const diff = before === null ? null : Math.round((now - before) * 10) / 10;
         return (

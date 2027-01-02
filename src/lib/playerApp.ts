@@ -238,10 +238,13 @@ export interface SyncResult { checkins: number; bullpens: number; focus: number;
 
 /** What a player sees from one test day: his best results and the ball weight. Never his height.
  * His body weight goes only to his own login, to turn his lift goals into pounds; the app never shows it or sets a goal for it. */
-export interface TestSummary { day: string; ballLb: number | null; jumpIn: number | null; mbThrowSide: number | null; mbGloveSide: number | null; strideMph: number | null; bodyLb?: number | null }
+export interface TestSummary { day: string; ballLb: number | null; jumpIn: number | null; mbThrowSide: number | null; mbGloveSide: number | null; strideMph: number | null; sideIn?: number | null; pushFt?: number | null; chinUps?: number | null; bodyLb?: number | null }
 
 export function testSummary(t: TestDay): TestSummary {
-  return { day: t.date, ballLb: t.ballLb, jumpIn: best(t.jumpIn), mbThrowSide: best(t.mbThrowSide), mbGloveSide: best(t.mbGloveSide), strideMph: best(t.strideMph), bodyLb: t.weightLb };
+  // The newer tests are sent only when he has them, so older test days read the same as before.
+  const extra: Partial<TestSummary> = {};
+  for (const k of ['sideIn', 'pushFt', 'chinUps'] as const) { const v = best(t[k]); if (v !== null) extra[k] = v; }
+  return { day: t.date, ballLb: t.ballLb, jumpIn: best(t.jumpIn), mbThrowSide: best(t.mbThrowSide), mbGloveSide: best(t.mbGloveSide), strideMph: best(t.strideMph), bodyLb: t.weightLb, ...extra };
 }
 
 /**
@@ -314,7 +317,7 @@ export async function syncPlayers(db: LabDB): Promise<SyncResult> {
   for (const t of tests) {
     const p = byLocal.get(t.athleteId)!;
     const sum = testSummary(t);
-    if (sum.jumpIn === null && sum.mbThrowSide === null && sum.mbGloveSide === null && sum.strideMph === null && !sum.bodyLb) continue;
+    if (sum.jumpIn === null && sum.mbThrowSide === null && sum.mbGloveSide === null && sum.strideMph === null && !sum.sideIn && !sum.pushFt && !sum.chinUps && !sum.bodyLb) continue;
     const id = `${p.id}:${t.date}`;
     liveTests.add(id);
     const stamp = JSON.stringify(sum);
