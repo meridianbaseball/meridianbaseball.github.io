@@ -39,6 +39,8 @@ export interface SchedEvent {
   who?: Who;
   /** The players a coach picked, first name and last initial. Names never leave the coaches' side. */
   players?: string[];
+  /** A hitting group. Left out means pitching. */
+  part?: 'hit';
   /** Days added together, so they can be deleted together. */
   series?: string;
   /** Made by the builder and not touched since; building again replaces it. */
@@ -148,10 +150,14 @@ export interface BuildSettings {
   pitchers: string[];
   /** Roster id for each name, so a player's phone can find his own time without anyone's name on it. */
   ids?: Record<string, string>;
+  /** The same for position players, kept apart so they never join the pitchers' turns. */
+  fieldIds?: Record<string, string>;
   /** Players see the schedule, and every change to it, once a coach turns this on. */
   live: boolean;
 }
 export const DEFAULTS: BuildSettings = { live: false, wedStart1: '', wedStart2: '', satStart: '09:00', openMin: 90, lessons: 3, lessonMin: 20, weekdayStart: '', practiceMin: 120, place: '', pitchers: [] };
+/** Every name on the schedule's side, pitcher or not, with its roster id. */
+export const allIds = (s: Pick<BuildSettings, 'ids' | 'fieldIds'>): Record<string, string> => ({ ...s.fieldIds, ...s.ids });
 /** Offseason sessions: what pitchers throw (the preseason ramp for a pitcher already throwing), then what the two-player lessons work on that day. */
 /** The count and effort come from Road to the season, so the schedule and each player's road always match. */
 const penPlan = (date: string, extra: string): string => {
@@ -329,10 +335,10 @@ export function buildChanges(have: SchedEvent[], away: Away[], s: BuildSettings,
   return { put, drop: have.filter((e) => !keep.has(e.id) && !next.has(e.id)).map((e) => e.id) };
 }
 
-/** How many groups each pitcher is in. */
+/** How many pitching groups each pitcher is in. */
 export function turnCount(events: SchedEvent[], pitchers: string[]): Map<string, number> {
   const n = new Map(pitchers.map((p) => [p, 0]));
-  for (const e of events) for (const p of e.players ?? []) if (n.has(p)) n.set(p, n.get(p)! + 1);
+  for (const e of events) if (e.part !== 'hit') for (const p of e.players ?? []) if (n.has(p)) n.set(p, n.get(p)! + 1);
   return n;
 }
 
@@ -342,7 +348,7 @@ export function giveTurns(events: SchedEvent[], pitchers: string[], today: strin
   const count = turnCount(events, pitchers);
   const last = new Map<string, string>();
   const out: SchedEvent[] = [];
-  for (const e of events.filter((x) => x.kind === 'lesson').sort(byTime)) {
+  for (const e of events.filter((x) => x.kind === 'lesson' && x.part !== 'hit').sort(byTime)) {
     const has = [...(e.players ?? [])];
     if (e.date >= today) {
       const sameDay = new Set(events.filter((x) => x.kind === 'lesson' && x.date === e.date && x.id !== e.id).flatMap((x) => out.find((o) => o.id === x.id)?.players ?? x.players ?? []));
@@ -384,6 +390,16 @@ const people = (events: SchedEvent[], pitchers: string[]): Array<string | null> 
 
 const meets = (a: SchedEvent, b: SchedEvent) => a.id !== b.id && a.date === b.date && !!a.start && !!b.start && a.start < b.end && b.start < a.end;
 
+/** Time at practice. A group inside team practice is the same time, not more of it. */
+function minutesIn(events: SchedEvent[]): number {
+  let total = 0, upTo = 0;
+  for (const [a, b] of events.map((e) => [minutesOf(e.start), minutesOf(e.end)]).filter((x): x is [number, number] => x[0] !== null && x[1] !== null).sort((x, y) => x[0] - y[0])) {
+    total += Math.max(0, b - Math.max(a, upTo));
+    upTo = Math.max(upTo, b);
+  }
+  return total;
+}
+
 /** What breaks a rule on one day, said without the date. */
 export function dayProblems(day: SchedEvent[], pitchers: string[] = []): string[] {
   const out: string[] = [];
@@ -399,10 +415,7 @@ export function dayProblems(day: SchedEvent[], pitchers: string[] = []): string[
   const twice = [...new Set(groups.flatMap((a) => (a.players ?? []).filter((p) => groups.some((b) => meets(a, b) && (b.players ?? []).includes(p)))))];
   if (twice.length) out.push(`In two groups at the same time (${twice.join(', ')})`);
   const official = day.filter((e) => e.kind === 'practice');
-  const most = Math.max(0, ...people(official, pitchers).flatMap((p) => TEAMS.map((t) => goesTo(official, p, t).reduce((n, e) => {
-    const a = minutesOf(e.start), b = minutesOf(e.end);
-    return a === null || b === null ? n : n + b - a;
-  }, 0))));
+  const most = Math.max(0, ...people(official, pitchers).flatMap((p) => TEAMS.map((t) => minutesIn(goesTo(official, p, t)))));
   if (most > DAY_CAP_MIN) out.push('Over West Ada\u2019s 3 hours of practice in a day');
   return out;
 }
@@ -455,32 +468,37 @@ export function checks(events: SchedEvent[], away: Away[], pitchers: string[] = 
 }
 
 /** What goes to players' phones. No names and no coach notes: a group carries roster ids, so each phone finds its own time. */
-export type SharedEvent = Pick<SchedEvent, 'id' | 'date' | 'start' | 'end' | 'kind' | 'title' | 'place' | 'level' | 'plan' | 'who'> & {
+export type SharedEvent = Pick<SchedEvent, 'id' | 'date' | 'start' | 'end' | 'kind' | 'title' | 'place' | 'level' | 'plan' | 'who' | 'part'> & {
   blocks?: Array<Omit<Block, 'mode'>>;
   /** Only on groups: who is in it, as roster ids. */
   ids?: string[];
   /** Set on his own phone: this is his group. */
   mine?: boolean;
 };
-export interface SharedSchedule { events: SharedEvent[]; away: Array<Omit<Away, 'id'>> }
-export function forSharing(events: SchedEvent[], away: Away[], ids: Record<string, string> = {}): SharedSchedule {
+/** One standing group. Roster ids only, so each phone finds its own. */
+export interface SharedGroup { title: string; lead: string; ids: string[] }
+export interface SharedSchedule { events: SharedEvent[]; away: Array<Omit<Away, 'id'>>; groups?: SharedGroup[]; /** Set on his own phone: the groups he is in. */ myGroups?: Array<Omit<SharedGroup, 'ids'>> }
+export function forSharing(events: SchedEvent[], away: Away[], ids: Record<string, string> = {}, groups: SharedGroup[] = []): SharedSchedule {
   return {
     events: [...events].sort(byTime).filter((e) => !isGroup(e) || (e.players ?? []).length > 0).map((e) => {
       const { id, date, start, end, kind, place, level, blocks } = e;
       // The builder's turns are written to the coach, so his phone just says he has time with one.
       const forCoach = id.startsWith('t-');
       return {
-        id, date, start, end, kind, title: forCoach ? 'Time with a coach' : e.title, place, level, plan: forCoach ? '' : e.plan, who: kind === 'game' || kind === 'date' ? undefined : whoOf(e),
+        id, date, start, end, kind, title: forCoach ? 'Time with a coach' : e.title, place, level, plan: forCoach ? '' : e.plan, who: kind === 'game' || kind === 'date' ? undefined : whoOf(e), ...(e.part && { part: e.part }),
         blocks: (blocks ?? []).map(({ min, title: t, detail }) => ({ min, title: t, detail })),
         ...(isGroup(e) ? { ids: (e.players ?? []).map((p) => ids[p]).filter(Boolean) } : {}),
       };
     }),
     away: [...away].sort((a, b) => a.from.localeCompare(b.from)).map(({ who, from, to, freeBefore }) => ({ who, from, to, freeBefore })),
+    ...(groups.length && { groups }),
   };
 }
 /** His copy: everything for the team or the pitchers, and only the groups he is in. Open throwing is open to anyone, so it always shows. */
 export function forPlayer(s: SharedSchedule | null, me: string): SharedSchedule | null {
-  return s && { ...s, events: s.events.filter((e) => !e.ids || e.kind === 'open' || e.ids.includes(me)).map(({ ids, ...e }) => (ids?.includes(me) ? { ...e, mine: true } : e)) };
+  if (!s) return null;
+  const { groups = [], ...rest } = s;
+  return { ...rest, ...(groups.length && { myGroups: groups.filter((g) => g.ids.includes(me)).map(({ title, lead }) => ({ title, lead })) }), events: s.events.filter((e) => !e.ids || e.kind === 'open' || e.ids.includes(me)).map(({ ids, ...e }) => (ids?.includes(me) ? { ...e, mine: true } : e)) };
 }
 
 /** A position player's copy: no pitchers-only practices, and none of the pitchers' minute-by-minute plan. */

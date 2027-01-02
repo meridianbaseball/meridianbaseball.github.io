@@ -3,6 +3,8 @@ import { db } from './db';
 import { PlayerSync } from './components/PlayerApp';
 import { pullHelperCards, pushRoster, teamKey } from './lib/sync';
 import { SchedulePage } from './pages/Schedule';
+import { AttendancePage } from './pages/Attendance';
+import { GroupsPage } from './pages/Groups';
 import { TestDayPage } from './pages/TestDay';
 import { ArmStrengthPage } from './pages/ArmStrength';
 import { LiftsPage } from './pages/Lifts';
@@ -45,7 +47,7 @@ const TABS: Array<[string, string, string]> = [
   ['/gameday', 'Gameday', 'M12 3 21 12 12 21 3 12ZM12 10.5v3M10.5 12h3'],
   ['/more', 'More', 'M5 12h.01M12 12h.01M19 12h.01'],
 ];
-const MORE_PATHS = ['/more', '/daily', '/teams', '/coaches', '/focus', '/videos', '/pitches', '/signs', '/savvy', '/slow-mo', '/program', '/tests', '/lifts', '/levels', '/arm-strength', '/schedule', '/train', '/settings'];
+const MORE_PATHS = ['/more', '/daily', '/teams', '/coaches', '/focus', '/videos', '/pitches', '/signs', '/savvy', '/slow-mo', '/program', '/tests', '/lifts', '/levels', '/arm-strength', '/schedule', '/attendance', '/groups', '/train', '/settings'];
 
 export function App() {
   const route = useHashRoute();
@@ -66,7 +68,9 @@ export function App() {
   else if (path === '/depth') page = <DepthChart />;
   else if (path === '/gameday') page = <GamedayPage />;
   else if (path === '/roster/list') page = <AddList />;
-  else if (path === '/schedule') page = <SchedulePage />;
+  else if (path === '/schedule') page = <SchedulePage key={query} groups={param('groups')} />;
+  else if (path === '/attendance') page = <AttendancePage team={param('t')} />;
+  else if (path === '/groups') page = <GroupsPage side={param('side')} team={param('t')} />;
   else if (path === '/teams') page = <TeamsPage key={param('t')} pick={param('t')} show={param('show')} />;
   else if (path === '/more') page = <More />;
   else if (path === '/daily') page = <DailyPage />;

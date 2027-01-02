@@ -1,3 +1,4 @@
+import { TodayRoll } from '../components/Attendance';
 import { Holds } from '../components/Holds';
 import { BackupNudge } from '../components/Safekeeping';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -62,6 +63,7 @@ export function Roster() {
         <button className="btn primary" onClick={() => navigate(side === 'field' ? '/athlete/new?side=field' : '/athlete/new')}>Add player</button>
       </header>
       <FirstGame game={keptFirstGame()} today={boiseDate()} />
+      <TodayRoll />
       <div className="seg" role="group" aria-label="Who">
         {([['pitch', 'Pitchers', isPitcher], ['field', 'Position players', playsField]] as const).map(([v, label, test]) => (
           <button key={v} className={`seg-b ${side === v ? 'on' : ''}`} aria-pressed={side === v} onClick={() => setSide(v)}>{label} {athletes.filter((a) => !a.staff && !a.archived && test(a)).length}</button>
