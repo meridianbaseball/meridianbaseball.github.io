@@ -25,6 +25,7 @@ import { fieldLabel, isPitcher, playsField } from '../lib/positions';
 import { PARTS, setPlayerPart, tabsFor, type CardTab } from '../lib/parts';
 import { SignsCoach, SignsForPlayer } from '../components/SignsCoach';
 import { AttendanceCoach } from '../components/Attendance';
+import { DailyWork, PlayerWork } from '../components/DailyWork';
 import { CoachTests } from '../components/CoachTests';
 import { SavvyCoach, SavvyForPlayer } from '../components/SavvyCoach';
 import { PartPanel, PartTabs } from '../components/PartPanel';
@@ -147,7 +148,7 @@ function CoachHome({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const [tab, setTab] = useState<'team' | 'schedule' | 'gameday' | 'plan' | 'signs' | 'staff'>('schedule');
   const [mental, setMental] = useState<'savvy' | 'signs'>('savvy');
-  const [side, setSide] = useState<'pitch' | 'field'>('pitch');
+  const [side, setSide] = useState<'pitch' | 'field' | 'work'>('pitch');
   const sched = useScheduleStore(staffClient);
   useTopOn(tab, open, side);
   const load = useCallback(async () => {
@@ -169,11 +170,12 @@ function CoachHome({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
           <div className="seg" role="group" aria-label="Who">
             <button className={`seg-b ${side === 'pitch' ? 'on' : ''}`} aria-pressed={side === 'pitch'} onClick={() => setSide('pitch')}>Pitchers</button>
             <button className={`seg-b ${side === 'field' ? 'on' : ''}`} aria-pressed={side === 'field'} onClick={() => setSide('field')}>Position players</button>
+            <button className={`seg-b ${side === 'work' ? 'on' : ''}`} aria-pressed={side === 'work'} onClick={() => setSide('work')}>Daily work</button>
           </div>
-          {side === 'pitch' ? <TeamTable team={team} today={today} onOpen={setOpen} /> : <FieldTable players={team.players} onOpen={setOpen} />}
+          {side === 'work' ? <DailyWork getClient={staffClient} today={today} onOpen={(p) => setOpen(p.id)} /> : side === 'pitch' ? <TeamTable team={team} today={today} onOpen={setOpen} /> : <FieldTable players={team.players} onOpen={setOpen} />}
         </>
       )}
-      {team && player && <PlayerCard key={player.id} first={side} p={player} team={team} today={today} onChange={load} />}
+      {team && player && <PlayerCard key={player.id} first={side === 'field' ? 'field' : 'pitch'} p={player} team={team} today={today} onChange={load} />}
       {!player && tab === 'schedule' && <FirstGame game={firstGame(sched.events)} today={today} />}
       {!player && tab === 'schedule' && <AttendanceCoach events={sched.events} ids={sched.settings.ids} today={today} getClient={staffClient} />}
       {!player && tab === 'schedule' && <SchedulePlanner store={sched} today={today} getClient={staffClient} />}
@@ -341,8 +343,7 @@ function PlayerDetail({ p, team, today, onChange }: { p: RemotePlayer; team: Tea
 
       <section className="panel">
         <h2>Arm care</h2>
-        <p className="hint">{care.filter((c) => c.day >= shift(today, -6) && c.done === 'all').length} days all done and {care.filter((c) => c.day >= shift(today, -6) && c.done === 'some').length} days some, in the last 7. Logged by him.</p>
-        {care.length > 0 && <p>{care.slice(0, 14).map((c) => <span key={c.day} className={`flag ${c.done === 'all' ? '' : 'watch'}`}>{c.day.slice(5)} {c.done === 'all' ? 'all' : c.done === 'some' ? 'some' : 'none'}</span>)}</p>}
+        <PlayerWork p={{ care, checkins, throws, hold: p.arm_hold }} today={today} />
       </section>
 
       <section className="panel">

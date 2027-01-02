@@ -6,6 +6,7 @@ import { addMinutes, clock, type SchedEvent } from '../lib/schedule';
 import { EX, AFTER_DAILY, armWarmup, moveWarmup, type Block } from './plans';
 import { EditsContext, ROUTINE, editBlock, isRemoved, nameOf, type Section } from './moves';
 import { ExerciseItems } from './StepList';
+import { moveOn, type DayLog, type TickBlock } from '../lib/dayLog';
 import { DEFAULT_VIDEOS, VideoContext, WatchVideo } from './videos';
 
 /** Moves a coach adds to pre game go at the end of this step. */
@@ -21,8 +22,19 @@ export const START_ROUTINE: Array<Block & { before: number }> = [
 /** After a game, starter or reliever: the post throw moves at their light daily dose, edited under Post game (RJ, Dec 31). */
 export const POST_GAME: Block = { title: 'Pitched today?', note: 'About 12 minutes. One light set of each, then stretch. If your arm hurts, skip it and tell your coach.', items: AFTER_DAILY.items };
 
+const START_BLOCK: TickBlock = { title: 'Starting today?', items: [] };
+function AllDone({ log, b, label }: { log: DayLog; b: TickBlock; label: string }) {
+  const on = log.marks.parts.includes(b.title);
+  return (
+    <>
+      <button type="button" className="todo-tap" role="checkbox" aria-checked={on} onClick={() => log.step(b, true)}><span className={`todo-box ${on ? 'on' : ''}`} aria-hidden="true">{on ? '\u2713' : ''}</span> {label}</button>
+      {log.error && <p className="error" role="alert">{log.error}</p>}
+    </>
+  );
+}
+
 /** Shown on game days only. Nobody warms up to start on an arm that is not at its normal. */
-export function StartDay({ events, day, armOk }: { events: Array<Pick<SchedEvent, 'id' | 'kind' | 'date' | 'start' | 'level' | 'title'>>; day: string; armOk: boolean }) {
+export function StartDay({ events, day, armOk, log }: { log?: DayLog; events: Array<Pick<SchedEvent, 'id' | 'kind' | 'date' | 'start' | 'level' | 'title'>>; day: string; armOk: boolean }) {
   const games = events.filter((e) => e.kind === 'game' && e.date === day);
   const [pick, setPick] = useState(0);
   const edits = useContext(EditsContext);
@@ -62,12 +74,14 @@ export function StartDay({ events, day, armOk }: { events: Array<Pick<SchedEvent
           </li>
         ))}
       </ol>
+      {log && <AllDone log={log} b={START_BLOCK} label="I did the start routine" />}
     </details>
     {after && (
       <details className="panel start-day">
         <summary><strong>{after.title}</strong></summary>
         <p className="hint">{after.note}</p>
-        <div className="steps"><ExerciseItems items={after.items} /></div>
+        <div className="steps"><ExerciseItems items={after.items} isOn={log && ((id) => moveOn(log.marks, after.title, id))} onTap={log && ((id) => log.move(after, id, true))} /></div>
+        {log && <AllDone log={log} b={after} label="All done" />}
       </details>
     )}
     </>
