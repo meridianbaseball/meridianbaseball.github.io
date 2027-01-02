@@ -210,7 +210,7 @@ function PlayerHome({ me, levels, onSignOut, onParentOk, onProfile }: { me: Remo
         <h1>{tab === 'today' ? 'Today' : tab === 'schedule' ? 'Schedule' : tab === 'drills' ? 'Progress' : tab === 'pitches' ? 'Pitches' : tab === 'signs' ? 'Signs' : tab === 'savvy' ? 'Baseball Savvy' : 'My bullpens'}</h1>
         <button className="btn ghost" onClick={onSignOut}>Sign out</button>
       </header>
-      {tab === 'signs' ? <PlayerSigns start={start} mine={signs} playerId={me.id} getClient={playerClient} onBack={() => setTab('today')} /> : tab === 'savvy' ? <PlayerSavvy mine={savvy} start={savvyStart} playerId={me.id} getClient={playerClient} onBack={() => setTab('today')} /> : tab === 'today' ? <><ImHere sched={sched.data} playerId={me.id} today={boiseDay()} getClient={playerClient} /><Today signs={signs.signs.length > 0 && <MentalPanel mine={signs} working={me.parts?.mind} onOpen={openSigns} />} savvy={<SavvyPanel mine={savvy} onOpen={openSavvy} />} me={me} levels={levels} sched={sched.data} onOpenSchedule={() => setTab('schedule')} onParentOk={onParentOk} onProfile={onProfile} /></> : tab === 'schedule' ? <><CameBoard getClient={playerClient} /><TeamSchedule {...sched} today={boiseDay()} /></> : tab === 'drills' ? <MyProgress me={me} /> : tab === 'pitches' ? <Pitches value={arsenal} onChange={setArsenal} /> : <Bullpens me={me} />}
+      {tab === 'signs' ? <PlayerSigns start={start} mine={signs} playerId={me.id} getClient={playerClient} onBack={() => setTab('today')} /> : tab === 'savvy' ? <PlayerSavvy mine={savvy} start={savvyStart} playerId={me.id} getClient={playerClient} onBack={() => setTab('today')} /> : tab === 'today' ? <><ImHere sched={sched.data} playerId={me.id} today={boiseDay()} getClient={playerClient} /><Today signs={signs.signs.length > 0 && <MentalPanel mine={signs} working={me.parts?.mind} onOpen={openSigns} />} savvy={<SavvyPanel mine={savvy} onOpen={openSavvy} />} me={me} levels={levels} sched={sched.data} onOpenSchedule={() => setTab('schedule')} onParentOk={onParentOk} onProfile={onProfile} /></> : tab === 'schedule' ? <><CameBoard getClient={playerClient} /><TeamSchedule {...sched} today={boiseDay()} /></> : tab === 'drills' ? <MyProgress me={me} /> : tab === 'pitches' ? <Pitches me={me} value={arsenal} onChange={setArsenal} /> : <Bullpens me={me} />}
       <nav className="tabs" aria-label="Sections">
         <a href="#today" className={tab === 'today' ? 'on' : ''} aria-current={tab === 'today' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('today'); }}>Today</a>
         <a href="#schedule" className={tab === 'schedule' ? 'on' : ''} aria-current={tab === 'schedule' ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setTab('schedule'); }}>Schedule</a>
@@ -223,9 +223,12 @@ function PlayerHome({ me, levels, onSignOut, onParentOk, onProfile }: { me: Remo
 }
 
 /** Every grip, what he throws, and what would go with it. */
-function Pitches({ value, onChange }: { value: Arsenal | null; onChange: (a: Arsenal) => void }) {
+function Pitches({ me, value, onChange }: { me: RemotePlayer; value: Arsenal | null; onChange: (a: Arsenal) => void }) {
   const save = async (a: Arsenal) => onChange(await setMyArsenal(client('player'), a));
-  return <><HalfCard /><MyPitches value={value} onSave={save} /><Pairings value={value} onSave={save} /><PitchLibrary value={value} onSave={save} /></>;
+  const [pens, setPens] = useState<BullpenSummary[]>([]);
+  // The speed gap is extra: with no connection the rest of the page still works, and Bullpens says what went wrong.
+  useEffect(() => { let live = true; player.bullpens(me.id).then((r) => { if (live) setPens(r); }, () => undefined); return () => { live = false; }; }, [me.id]);
+  return <><HalfCard /><MyPitches value={value} onSave={save} /><Pairings value={value} onSave={save} pens={pens} /><PitchLibrary value={value} onSave={save} /></>;
 }
 
 /** A position player's app: the schedule, his coach's note, and what he is working on in each part. No arm check-in and no throwing plan. */
