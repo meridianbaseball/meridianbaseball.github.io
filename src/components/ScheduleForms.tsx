@@ -1,9 +1,13 @@
 // The forms behind the schedule: games one at a time or pasted, practices that repeat, and player groups.
 // Each one says what the rules allow as it is filled in, and says so before saving something they don't.
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useState, type ReactNode } from 'react';
+import { db } from '../db';
+import { playsField } from '../lib/positions';
+import { SIDES, sideOf, sideWord, teamOf, type Side } from '../lib/squads';
 import type { ScheduleStore } from '../lib/scheduleStore';
 import {
-  FIRST_PRACTICE, addMinutes, clock, dayProblems, isGroup, kindFor, minutesOf, timeLine, turnCount, weekday, whoOf, type Block, type SchedEvent, type SchedLevel, type Who,
+  FIRST_PRACTICE, addMinutes, allIds, clock, dayProblems, isGroup, kindFor, minutesOf, timeLine, turnCount, weekday, whoOf, type Block, type SchedEvent, type SchedLevel, type Who,
 } from '../lib/schedule';
 import { autoTitle, freeAfter, gameDays, gameEvent, makeGroups, newGames, newId, parseGames, postedMissing, practiceDays, repeatDates, ruleLine } from '../lib/groups';
 
@@ -49,12 +53,12 @@ function SaveRow({ problems, label, onCancel, disabled, children }: { problems: 
   );
 }
 
-/** Tap a name to add him or take him out. A pitcher in another group that day shows its time, and tapping moves him here. */
+/** Tap a name to add him or take him out. A player in another group that day shows its time, and tapping moves him here. */
 function PlayerPick({ names, picked, onChange, elsewhere }: { names: string[]; picked: string[]; onChange: (p: string[]) => void; elsewhere?: Map<string, string> }) {
   return (
     <div role="group" aria-label="Players">
       <p className="label">Players{picked.length > 0 && `, ${picked.length} picked`}</p>
-      {!names.length && <p className="hint">Your roster&rsquo;s pitchers show up here once they are on it.</p>}
+      {!names.length && <p className="hint">Your roster shows up here once players are on it.</p>}
       <div className="chips names">
         {names.map((n) => {
           const on = picked.includes(n);
@@ -64,6 +68,15 @@ function PlayerPick({ names, picked, onChange, elsewhere }: { names: string[]; p
       {elsewhere && elsewhere.size > 0 && <p className="hint">A time means he is in that group now. Tap him to move him here.</p>}
     </div>
   );
+}
+
+/** Names for the groups on one side. Hitting offers everyone, since some pitchers hit, and starts from position players. */
+function useNames(settings: ScheduleStore['settings'], part?: 'hit'): { names: string[]; usual: string[] } {
+  const field = useLiveQuery(async () => new Set((await db.athletes.toArray()).filter(playsField).map((a) => a.id)), []);
+  if (part !== 'hit') return { names: settings.pitchers, usual: settings.pitchers };
+  const ids = allIds(settings);
+  const names = Object.keys(ids).sort((a, b) => a.localeCompare(b));
+  return { names, usual: names.filter((n) => field?.has(ids[n])) };
 }
 
 const DAYS: Array<[number, string]> = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat']];
@@ -93,7 +106,7 @@ export function PracticeForm({ store, startDate, team, level = 'All', onAdd, onC
 
 function PracticeFields({ e, store, team, adding, onSave, onCancel, onDelete }: { e: SchedEvent; store: ScheduleStore; team?: SchedLevel; adding?: boolean; onSave: (rows: SchedEvent[]) => void; onCancel: () => void; onDelete?: (ids: string[]) => void }) {
   const { events, settings, coaches } = store;
-  const auto = autoTitle(whoOf(e), e.kind);
+  const auto = autoTitle(whoOf(e), e.kind, e.part);
   const [f, setF] = useState<SchedEvent>({ ...e, who: whoOf(e), players: e.players ?? [], blocks: e.blocks ?? [], title: e.title === auto ? '' : e.title });
   const [rep, setRep] = useState<Rep>({ on: false, days: [], until: '' });
   const set = (p: Partial<SchedEvent>) => setF({ ...f, ...p });
@@ -102,7 +115,7 @@ function PracticeFields({ e, store, team, adding, onSave, onCancel, onDelete }: 
   const blocks = f.blocks ?? [];
   const total = blocks.reduce((n, b) => n + (b.min || 0), 0);
   const end = f.start && total ? addMinutes(f.start, total) : f.end;
-  const others = events.filter((x) => x.id !== f.id && x.date === f.date && isGroup(x));
+  const others = events.filter((x) => x.id !== f.id && x.date === f.date && isGroup(x) && x.part === f.part);
   const elsewhere = new Map(others.flatMap((x) => (x.players ?? []).map((p) => [p, x.start ? clock(x.start).replace(' ', '\u00a0') : 'another group'] as [string, string])));
   const setBlock = (i: number, p: Partial<Block>) => set({ blocks: blocks.map((b, j) => (j === i ? { ...b, ...p } : b)) });
 
@@ -111,18 +124,19 @@ function PracticeFields({ e, store, team, adding, onSave, onCancel, onDelete }: 
   const main = kept.find((b) => b.title === 'Throwing' || b.title === 'Mound work' || b.title === 'Light day');
   const days = f.date ? practiceDays({ ...f, end, plan: main ? main.detail : f.plan, built: false }, datesOf(rep, f.date, events, f.level)).map((x) => ({ ...x, blocks: kept.map((b) => ({ ...b, mode: x.kind === 'practice' ? 'team' as const : 'open' as const })) })) : [];
   // Picked here means out of any other group that day.
-  const moved = who !== 'picked' ? [] : days.flatMap((x) => events.filter((o) => o.id !== x.id && o.date === x.date && isGroup(o) && (o.players ?? []).some((p) => players.includes(p))).map((o) => {
+  const moved = who !== 'picked' ? [] : days.flatMap((x) => events.filter((o) => o.id !== x.id && o.date === x.date && isGroup(o) && o.part === f.part && (o.players ?? []).some((p) => players.includes(p))).map((o) => {
     const left = (o.players ?? []).filter((p) => !players.includes(p));
     const kind = kindFor('picked', left.length, o.date);
-    return { ...o, players: left, kind, title: o.title === autoTitle('picked', o.kind) ? autoTitle('picked', kind) : o.title, built: false };
+    return { ...o, players: left, kind, title: o.title === autoTitle('picked', o.kind, o.part) ? autoTitle('picked', kind, o.part) : o.title, built: false };
   }));
   const rows = [...days, ...moved];
-  const names = [...new Set([...settings.pitchers, ...players])];
+  const names = [...new Set([...useNames(settings, f.part).names, ...players])];
   const badTime = !!f.start && !!end && end <= f.start;
   return (
     <form className="stack event-form" onSubmit={(ev) => { ev.preventDefault(); const at = new Date().toISOString(); onSave(rows.map((x) => ({ ...x, updatedAt: at }))); }}>
       <Choose label="Who" value={who} options={([['team', 'Whole team'], ['pitchers', 'All pitchers'], ['picked', 'Pick players']] as Array<[Who, string]>).filter(([v]) => !team || v !== 'picked')} onChange={(v) => set({ who: v })} />
       {who !== 'picked' && !team && <Choose label="Team" value={f.level} options={[['All', 'All teams'], ...LEVELS.map((l) => [l, l] as [SchedLevel, string])]} onChange={(level) => set({ level })} />}
+      {who === 'picked' && <Choose label="Kind" value={f.part ?? 'pitch'} options={[['pitch', 'Pitching'], ['hit', 'Hitting']] as Array<[Side, string]>} onChange={(v) => set({ part: v === 'hit' ? 'hit' : undefined })} />}
       {who === 'picked' && <PlayerPick names={names} picked={players} onChange={(p) => set({ players: p })} elsewhere={elsewhere} />}
       <label>Date<input type="date" value={f.date} onChange={(x) => set({ date: x.target.value })} required /></label>
       <div className="two">
@@ -131,7 +145,7 @@ function PracticeFields({ e, store, team, adding, onSave, onCancel, onDelete }: 
         <label>Place<input value={f.place} onChange={(x) => set({ place: x.target.value })} maxLength={80} /></label>
         <label>Who runs it<select value={f.lead ?? ''} onChange={(x) => set({ lead: x.target.value })}><option value="">Not picked</option>{coaches.map((c) => <option key={c}>{c}</option>)}</select></label>
       </div>
-      {f.date && <p className="rule-line">{ruleLine(who, players.length, f.date)}</p>}
+      {f.date && <p className="rule-line">{ruleLine(who, players.length, f.date, who === 'picked' ? f.part : undefined)}</p>}
       {!main && <label>What we&rsquo;re doing<textarea rows={2} value={f.plan} onChange={(x) => set({ plan: x.target.value })} maxLength={400} /></label>}
       {adding && <Repeat rep={rep} date={f.date} onChange={setRep} />}
       <details className="more-rules" open={!adding && blocks.length > 0}>
@@ -172,54 +186,70 @@ function DeleteButtons({ e, events, onDelete }: { e: SchedEvent; events: SchedEv
   );
 }
 
-/** Split pitchers into back-to-back groups. */
-export function GroupsForm({ store, startDate, onAdd, onCancel }: FormProps) {
-  const { events, settings, coaches } = store;
-  const names = settings.pitchers;
+/** Groups on a day: the standing ones as they are, or dealt out so turns come out even. from: standing groups to start with. */
+export function GroupsForm({ store, startDate, onAdd, onCancel, from }: FormProps & { from?: string }) {
+  const { events, settings, coaches, squads } = store;
+  const filled = Object.keys(squads).filter((k) => squads[k].some((g) => g.ids.length)).sort();
+  const [side, setSide] = useState<Side>(from ? sideOf(from) : 'pitch');
+  const [use, setUse] = useState<string | null>(from ?? null);
+  const [together, setTogether] = useState(false);
+  const part = side === 'hit' ? 'hit' as const : undefined;
+  const mine = filled.filter((k) => sideOf(k) === side);
+  // Standing groups come first once a coach has set some up.
+  const standing = use === 'deal' ? null : mine.includes(use ?? '') ? use : mine[0] ?? null;
+  const { names, usual } = useNames(settings, part);
+  const ids = allIds(settings);
+  const fixed = standing ? squads[standing].map((g) => ({ name: g.name, lead: g.lead, players: names.concat(settings.pitchers).filter((n, i, a) => a.indexOf(n) === i && g.ids.includes(ids[n])) })) : undefined;
   const [date, setDate] = useState(startDate);
   const early = date < FIRST_PRACTICE;
   const [f, setF] = useState<{ start: string | null; minutes: number; size: number | null; groups: number | null; place: string; lead: string; plan: string }>({ start: null, minutes: 20, size: null, groups: null, place: settings.place, lead: '', plan: '' });
-  const [out, setOut] = useState<string[]>([]);
+  const [picked, setPicked] = useState<string[] | null>(null);
   const [rep, setRep] = useState<Rep>({ on: false, days: [], until: '' });
   const set = (p: Partial<typeof f>) => setF({ ...f, ...p });
   // Until a coach types one, the start follows whatever is already on that day.
-  const start = f.start ?? freeAfter(events, date);
+  // Standing groups in season start with that day's team practice, since they are part of it.
+  const during = fixed && !early ? events.filter((e) => e.date === date && e.kind === 'practice' && whoOf(e) === 'team' && e.start).map((e) => e.start).sort()[0] : undefined;
+  const start = f.start ?? during ?? freeAfter(events, date);
   const size = f.size ?? (early ? 2 : 4);
-  const going = names.filter((n) => !out.includes(n));
+  const going = picked ? names.filter((n) => picked.includes(n)) : usual;
   const groups = f.groups ?? (early ? 3 : Math.max(1, Math.ceil(going.length / Math.max(1, size))));
-  const rows = date && size > 0 && groups > 0 && f.minutes > 0 ? makeGroups({ dates: datesOf(rep, date, events, 'All'), start, minutes: f.minutes, groups, size, place: f.place, lead: f.lead, plan: f.plan }, events, going) : [];
+  const rows = date && (fixed || (size > 0 && groups > 0)) && f.minutes > 0 ? makeGroups({ part, fixed, together, dates: datesOf(rep, date, events, 'All'), start, minutes: f.minutes, groups, size, place: f.place, lead: f.lead, plan: f.plan }, events, fixed ? fixed.flatMap((g) => g.players) : going) : [];
   const first = rows.filter((e) => e.date === date);
   const left = going.length - first.reduce((n, e) => n + (e.players?.length ?? 0), 0);
-  const count = turnCount(events, names);
+  const count = turnCount(events, side === 'hit' ? [] : names);
+  const most = fixed ? Math.max(0, ...fixed.map((g) => g.players.length)) : size;
   const num = (x: string) => Math.max(0, Math.floor(Number(x)));
   return (
     <section className="panel">
       <h2>Make groups</h2>
       <form className="stack" onSubmit={(ev) => { ev.preventDefault(); onAdd(rows); }}>
+        <Choose label="Kind" value={side} options={SIDES.map(([v, l]) => [v, l])} onChange={(v) => { setSide(v); setUse(null); setPicked(null); }} />
+        {mine.length > 0 && <Choose label="Who goes together" value={standing ?? 'deal'} options={[...mine.map((k) => [k, teamOf(k) === 'All' ? `My ${sideWord(side).toLowerCase()} groups` : `${teamOf(k)} groups`] as [string, string]), ['deal', 'Deal them out']]} onChange={setUse} />}
+        <Choose label="When" value={together ? 'same' : 'turns'} options={[['turns', 'One after another'], ['same', 'All at the same time']]} onChange={(v) => setTogether(v === 'same')} />
         <div className="two">
           <label>Date<input type="date" value={date} onChange={(x) => setDate(x.target.value)} required /></label>
           <label>First group starts<input type="time" value={start} onChange={(x) => set({ start: x.target.value })} /></label>
-          <label>Players in each<input type="number" inputMode="numeric" min="1" max="30" value={size || ''} onChange={(x) => set({ size: num(x.target.value) })} required /></label>
+          {!fixed && <label>Players in each<input type="number" inputMode="numeric" min="1" max="30" value={size || ''} onChange={(x) => set({ size: num(x.target.value) })} required /></label>}
           <label>Minutes each<input type="number" inputMode="numeric" min="5" max="180" value={f.minutes || ''} onChange={(x) => set({ minutes: num(x.target.value) })} required /></label>
-          <label>How many groups<input type="number" inputMode="numeric" min="1" max="20" value={groups || ''} onChange={(x) => set({ groups: num(x.target.value) })} required /></label>
+          {!fixed && <label>How many groups<input type="number" inputMode="numeric" min="1" max="20" value={groups || ''} onChange={(x) => set({ groups: num(x.target.value) })} required /></label>}
           <label>Coach<select value={f.lead} onChange={(x) => set({ lead: x.target.value })}><option value="">Not picked</option>{coaches.map((c) => <option key={c}>{c}</option>)}</select></label>
           <label>Place<input value={f.place} onChange={(x) => set({ place: x.target.value })} maxLength={80} /></label>
         </div>
-        {date && <p className="rule-line">{ruleLine('picked', size, date)}</p>}
+        {date && <p className="rule-line">{ruleLine('picked', most, date, part)}</p>}
         <label>What we&rsquo;re doing<textarea rows={2} value={f.plan} onChange={(x) => set({ plan: x.target.value })} maxLength={400} /></label>
-        <details className="more-rules">
+        {!fixed && <details className="more-rules">
           <summary>Who can come, {going.length} of {names.length}</summary>
-          <div className="row"><button type="button" className="btn small" onClick={() => setOut([])}>Everyone</button><button type="button" className="btn small" onClick={() => setOut(names)}>Nobody</button></div>
-          <PlayerPick names={names} picked={going} onChange={(p) => setOut(names.filter((n) => !p.includes(n)))} />
-        </details>
+          <div className="row"><button type="button" className="btn small" onClick={() => setPicked(names)}>Everyone</button><button type="button" className="btn small" onClick={() => setPicked([])}>Nobody</button></div>
+          <PlayerPick names={names} picked={going} onChange={setPicked} />
+        </details>}
         <Repeat rep={rep} date={date} onChange={setRep} />
-        {!names.length && <p className="hint">Add pitchers first, under Pitchers and groups at the bottom.</p>}
+        {!names.length && <p className="hint">{side === 'hit' ? 'Add players on the Roster tab first.' : 'Add pitchers first, under Pitchers and groups at the bottom.'}</p>}
         {names.length > 0 && !first.length && <p className="hint">Nobody is free to put in a group that day.</p>}
         {first.length > 0 && (
           <div aria-label="Groups">
             <p className="label">{dayName(date)}</p>
-            <ol className="group-list">{first.map((e) => <li key={e.id}><span className="hint">{timeLine(e)}</span><strong>{e.players!.join(', ')}</strong></li>)}</ol>
-            <p className="hint">{left > 0 ? `${left} not in a group that day. ` : ''}{Math.max(...count.values(), 0) > 0 || left > 0 ? 'Whoever has been in the fewest groups goes first. ' : ''}After you save, tap Change on a group to swap players.</p>
+            <ol className="group-list">{first.map((e) => <li key={e.id}><span className="hint">{timeLine(e)}</span>{fixed && <span className="hint">{e.title}{e.lead && `, ${e.lead}`}</span>}<strong>{e.players!.join(', ')}</strong></li>)}</ol>
+            <p className="hint">{fixed ? '' : left > 0 ? `${left} not in a group that day. ` : ''}{!fixed && (Math.max(...count.values(), 0) > 0 || left > 0) ? 'Whoever has been in the fewest groups goes first. ' : ''}After you save, tap Change on a group to swap players.</p>
           </div>
         )}
         <SaveRow problems={newProblems(store, rows)} label={new Set(rows.map((e) => e.date)).size > 1 ? `Save ${rows.length} groups on ${new Set(rows.map((e) => e.date)).size} days` : 'Save groups'} onCancel={onCancel} disabled={!rows.length} />

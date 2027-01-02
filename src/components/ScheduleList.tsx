@@ -80,6 +80,7 @@ export function TeamSchedule({ data, loading, today }: { data: SharedSchedule | 
   const events = data.events.filter((e) => show === 'all' || (show === 'game' ? e.kind === 'game' : e.kind !== 'game' && e.kind !== 'date'));
   return (
     <>
+      {(data.myGroups ?? []).length > 0 && <section className="panel" aria-label="Your groups"><h2>Your groups</h2>{data.myGroups!.map((g) => <p key={g.title}><strong>{g.title}</strong>{g.lead && `, ${g.lead}`}</p>)}</section>}
       {out.length > 0 && <section className="panel"><h2>Coaches out</h2>{out.map((a) => <p key={a.who + a.from} className="away-line">{awayLine(a)}</p>)}</section>}
       <div className="chips types" role="group" aria-label="Show">
         {([['all', 'All'], ['game', 'Games'], ['practice', 'Practice']] as const).map(([v, label]) => <button key={v} className={`chip ${v === show ? 'on' : ''}`} aria-pressed={v === show} onClick={() => setShow(v)}>{label}</button>)}
@@ -99,6 +100,7 @@ export function NextUp({ data, today, onOpen }: { data: SharedSchedule | null; t
       <span className="hint">Next up</span>
       <strong>{when}{next.start ? `, ${timeLine({ ...next, end: '' })}` : ''}</strong>
       <span>{next.mine ? 'Your time: ' : ''}{next.kind === 'game' ? `${next.level} ${next.title}` : next.title}</span>
+      {next.kind === 'practice' && next.who === 'team' && (data?.myGroups ?? []).map((g) => <span key={g.title}>{g.title}</span>)}
     </button>
   );
 }

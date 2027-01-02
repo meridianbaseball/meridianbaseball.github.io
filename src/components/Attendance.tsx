@@ -1,88 +1,153 @@
-// Attendance: he taps "I'm here", a coach takes roll, and once official practice starts everyone sees the list.
-import { useCallback, useEffect, useState } from 'react';
+// Attendance: he taps "I'm here", a charted bullpen counts on its own, a coach taps the rest, and once official practice starts everyone sees the list.
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { must } from '../lib/playerApp';
-import { checkMeIn, clearMark, expected, loadCame, loadMarks, myMarks, mySessions, official, saveMarks, sessions, tally, type CameRow, type Mark, type Mate, type Status } from '../lib/attendance';
+import { db, displayName } from '../db';
+import { autoHere, boiseTime, checkInOpen, checkMeIn, clearMark, expected, loadCame, loadMarks, markFor, myMarks, mySessions, official, saveMarks, seenAt, seenFrom, sessionNow, sessions, tally, type CameRow, type Mark, type Mate, type Seen, type Status } from '../lib/attendance';
 import { FIRST_PRACTICE, eventLabel, timeLine, type SchedEvent, type SharedSchedule } from '../lib/schedule';
+import { useCoachEvents } from '../lib/coachSchedule';
+import { boiseDate } from '../lib/bullpen';
+import { navigate } from './common';
 
 type Get = () => Promise<SupabaseClient>;
 const dayName = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+const label = (e: SchedEvent) => `${eventLabel(e)}${e.start ? ` ${timeLine({ ...e, end: '' })}` : ''}`;
 
-export function AttendanceCoach({ events, ids, today, getClient }: { events: SchedEvent[]; ids?: Record<string, string>; today: string; getClient: Get }) {
-  const [d, setD] = useState<{ people: Mate[]; marks: Mark[] } | null>(null);
+/** Everyone on the roster, and the days a coach charted or tested each of them. */
+function useRoster(): { people: Mate[]; seen: Seen[] } | undefined {
+  return useLiveQuery(async () => {
+    const [all, cards, pitches, tests, arm] = await Promise.all([db.athletes.toArray(), db.sessions.toArray(), db.pitches.toArray(), db.tests.toArray(), db.armTests.toArray()]);
+    return {
+      people: all.filter((a) => !a.archived && !a.staff).sort((a, b) => displayName(a).localeCompare(displayName(b))),
+      seen: seenFrom(cards, new Set(pitches.map((p) => p.sessionId)), [...tests, ...arm]),
+    };
+  }, []);
+}
+
+export function AttendanceCoach({ events, ids = {}, today, getClient, time = boiseTime }: { events: SchedEvent[]; ids?: Record<string, string>; today: string; getClient: Get; time?: () => string }) {
+  const roster = useRoster();
+  const [marks, setMarks] = useState<Mark[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [pick, setPick] = useState('');
   const [team, setTeam] = useState(today >= FIRST_PRACTICE);
+  const list = sessions(events, today);
+  const auto = useRef({ list, ids, roster });
+  auto.current = { list, ids, roster };
+  const ready = !!roster;
   const load = useCallback(async () => {
     try {
       const sb = await getClient();
-      const [people, marks] = await Promise.all([sb.from('players').select('id, local_id, first_name, last_name, positions, staff').eq('active', true).order('first_name').then(must), loadMarks(sb)]);
-      setD({ people: (people as Array<Mate & { staff?: boolean }>).filter((p) => !p.staff), marks });
+      let got = await loadMarks(sb);
+      const now = auto.current;
+      const add = now.roster ? autoHere(now.list, now.roster.people, now.ids, got, now.roster.seen) : [];
+      if (add.length) { await saveMarks(sb, add, true); got = await loadMarks(sb); }
+      setMarks(got);
       setError('');
     } catch { setError('Attendance didn\u2019t load. Check your connection.'); }
   }, [getClient]);
+  // Players check themselves in while this is open, so it keeps itself fresh.
+  useEffect(() => {
+    if (!ready) return;
+    void load();
+    const t = setInterval(() => { if (document.visibilityState === 'visible') void load(); }, 10000);
+    return () => clearInterval(t);
+  }, [ready, load, list.length]);
   async function run(f: (sb: SupabaseClient) => Promise<void>) {
     setBusy(true);
     try { await f(await getClient()); await load(); } catch { setError('That didn\u2019t save. Try again.'); } finally { setBusy(false); }
   }
-  const list = sessions(events, today);
-  const e = list.find((x) => x.id === pick) ?? list[0];
-  const chip = (on: boolean, label: string, go: () => void, name?: string) => <button type="button" className={`chip ${on ? 'on' : ''}`} aria-pressed={on} aria-label={name} disabled={busy} onClick={go}>{label}</button>;
-  function body() {
-    if (!d) return error ? null : <p className="hint">Loading&hellip;</p>;
-    if (!d.people.length) return <p className="hint">Players show up here once they have logins.</p>;
-    if (!e) return <p className="hint">Nothing on the schedule yet. Roll opens on the day of a practice.</p>;
-    const roll = official(e);
-    const who = expected(e, d.people, ids);
-    const markOf = (p: Mate) => d.marks.find((m) => m.player_id === p.id && m.event_id === e.id);
-    const row = (p: Mate, status: Status): Mark => ({ player_id: p.id, event_id: e.id, day: e.date, kind: e.kind as Mark['kind'], status, by_coach: true });
-    const set = (p: Mate, status: Status) => void run((sb) => (markOf(p)?.status === status ? clearMark(sb, p.id, e.id) : saveMarks(sb, [row(p, status)])));
+  const e = list.find((x) => x.id === pick) ?? sessionNow(list, today, time());
+  const chip = (on: boolean, text: string, go: () => void, name?: string) => <button type="button" className={`chip ${on ? 'on' : ''}`} aria-pressed={on} aria-label={name} disabled={busy} onClick={go}>{text}</button>;
+  if (!roster || !marks) return error ? <p className="error" role="alert">{error}</p> : <p className="hint">Loading&hellip;</p>;
+  const { people, seen } = roster;
+  if (!people.length) return <p className="hint">Add players on the Roster tab first.</p>;
+  const board = tally(people, marks, team);
+  function roll() {
+    if (!e) return <p className="hint">Roll opens on the day of a practice. Nothing on the schedule has happened yet.</p>;
+    const counts = official(e);
+    const who = expected(e, people, ids);
+    const markOf = (p: Mate) => marks!.find((m) => m.who === p.id && m.event_id === e.id);
+    const set = (p: Mate, status: Status) => void run((sb) => (markOf(p)?.status === status ? clearMark(sb, p.id, e.id) : saveMarks(sb, [markFor(e, p.id, status)])));
+    const all = (left: Mate[], status: Status) => void run((sb) => saveMarks(sb, left.map((p) => markFor(e, p.id, status)), true));
     const left = who.filter((p) => !markOf(p));
-    const board = tally(d.people, d.marks, team);
+    const others = people.filter((p) => !who.includes(p));
+    const extra = others.filter((p) => markOf(p));
+    const noTeam = e.level !== 'All' ? people.filter((p) => !p.level).length : 0;
+    const line = (p: Mate) => {
+      const m = markOf(p);
+      const name = displayName(p);
+      const how = m?.status !== 'here' ? '' : !m.by_coach ? 'checked himself in' : seenAt(e, p.id, seen, list) ? 'charted that day' : '';
+      return <li key={p.id}><span>{name}{how && <span className="hint how">{how}</span>}</span><span className="chips roll">{chip(m?.status === 'here', 'Here', () => set(p, 'here'), `${name} here`)}{counts && <>{chip(m?.status === 'excused', 'Excused', () => set(p, 'excused'), `${name} excused`)}{chip(m?.status === 'out', 'Out', () => set(p, 'out'), `${name} out`)}</>}</span></li>;
+    };
+    const here = [...who, ...extra].filter((p) => markOf(p)?.status === 'here').length;
     return (
       <>
-        <label>Session<select value={e.id} onChange={(x) => setPick(x.target.value)}>{list.slice(0, 40).map((x) => <option key={x.id} value={x.id}>{dayName(x.date)}, {eventLabel(x)}{x.start ? ` ${timeLine({ ...x, end: '' })}` : ''}</option>)}</select></label>
-        <p>{who.filter((p) => markOf(p)?.status === 'here').length} here</p>
-        <ul className="log-list" aria-label="Roll">{who.map((p) => {
-          const m = markOf(p);
-          const name = `${p.first_name} ${p.last_name}`;
-          return <li key={p.id}><span>{name}{m && !m.by_coach && <span className="hint"> checked himself in</span>}</span><span className="chips roll">{chip(m?.status === 'here', 'Here', () => set(p, 'here'), `${name} here`)}{roll && <>{chip(m?.status === 'excused', 'Excused', () => set(p, 'excused'), `${name} excused`)}{chip(m?.status === 'out', 'Out', () => set(p, 'out'), `${name} out`)}</>}</span></li>;
-        })}</ul>
-        {roll ? <>{e.level === 'All' && left.length > 0 && <button className="btn" disabled={busy} onClick={() => void run((sb) => saveMarks(sb, left.map((p) => row(p, 'out'))))}>Mark the other {left.length} out</button>}{e.level !== 'All' && <p className="hint">This is {e.level} only. Tap Out just for {e.level} players who missed it.</p>}<p className="hint">Hurt, sick, family or another school sport is Excused. It never counts against him, and no reason is saved.</p></>
-          : <p className="hint">Nobody has to come to this one, so it only keeps who came.</p>}
-        <h2>Who is coming</h2>
-        <div className="chips" role="group" aria-label="Count">{chip(!team, 'Voluntary', () => setTeam(false))}{chip(team, 'Team practices', () => setTeam(true))}</div>
-        <ol className="log-list" aria-label="Who is coming">{board.map(({ p, came, of }) => <li key={p.id}><span>{p.first_name} {p.last_name}</span><span>{team ? (of ? `${came} of ${of}` : 'None yet') : came}</span></li>)}</ol>
-        <p className="hint">{team ? 'Players see this list too, from Feb 26 on.' : 'Coaches only.'}</p>
+        <p className="roll-count"><strong>{here}</strong> here{left.length > 0 && <span className="hint"> {left.length} not marked</span>}</p>
+        {left.length > 0 && <div className="add-row two-up">
+          <button className="btn primary" disabled={busy} onClick={() => all(left, 'here')}>{left.length === who.length ? 'Everyone is here' : `Other ${left.length} here`}</button>
+          {counts && <button className="btn" disabled={busy} onClick={() => all(left, 'out')}>{left.length === who.length ? 'Everyone is out' : `Other ${left.length} out`}</button>}
+        </div>}
+        {!who.length && <p className="hint">{e.level !== 'All' ? `Nobody is on ${e.level} yet. Pick players under More, Varsity, JV and freshman.` : 'Nobody is in this group.'}</p>}
+        <ul className="log-list" aria-label="Roll">{[...who, ...extra].map(line)}</ul>
+        {noTeam > 0 && who.length > 0 && <p className="hint">{noTeam} {noTeam === 1 ? 'player has' : 'players have'} no team picked, so {noTeam === 1 ? 'he is' : 'they are'} under Someone else came.</p>}
+        {others.length > extra.length && <details className="more-rules"><summary>Someone else came</summary><ul className="log-list" aria-label="Others">{others.filter((p) => !markOf(p)).map((p) => <li key={p.id}><span>{displayName(p)}</span><span className="chips roll">{chip(false, 'Here', () => set(p, 'here'), `${displayName(p)} here`)}</span></li>)}</ul></details>}
+        <p className="hint">{counts ? 'Hurt, sick, family or another school sport is Excused. It never counts against him, and no reason is saved.' : 'Nobody has to come to this one, so it only keeps who came.'}</p>
       </>
     );
   }
   return (
-    <details className="panel fold attendance" onToggle={(x) => { if (x.currentTarget.open && !d) void load(); }}>
-      <summary><span className="fold-title">Attendance</span></summary>
-      <div className="fold-body">{error && <p className="error" role="alert">{error}</p>}{body()}</div>
-    </details>
+    <div className="attendance">
+      {error && <p className="error" role="alert">{error}</p>}
+      <section className="panel" aria-label="Take roll">
+        {e && <label>Session<select value={e.id} onChange={(x) => setPick(x.target.value)}>{list.slice(0, 60).map((x) => <option key={x.id} value={x.id}>{x.date === today ? 'Today' : dayName(x.date)}, {label(x)}</option>)}</select></label>}
+        {roll()}
+      </section>
+      <section className="panel" aria-label="Totals">
+        <h2>Who is coming</h2>
+        <div className="chips" role="group" aria-label="Count">{chip(!team, 'Voluntary', () => setTeam(false))}{chip(team, 'Team practices', () => setTeam(true))}</div>
+        <ol className="log-list" aria-label="Who is coming">{board.map(({ p, came, of }) => <li key={p.id}><span>{displayName(p)}</span><span>{team ? (of ? `${came} of ${of}` : 'None yet') : came}</span></li>)}</ol>
+        <p className="hint">{team ? 'Players with a login see this list too, from Feb 26 on.' : 'Coaches only.'}</p>
+      </section>
+    </div>
   );
 }
 
+/** On the Roster tab, on a day with a session: one tap to roll. */
+export function TodayRoll() {
+  const today = boiseDate();
+  const e = sessionNow(sessions(useCoachEvents(), today).filter((x) => x.date === today), today, boiseTime());
+  if (!e) return null;
+  return <button className="panel next-up" onClick={() => navigate('/attendance')}><span className="hint">Today</span><strong>{label(e)}</strong><span>Take attendance</span></button>;
+}
+
 /** On Today, on a day with a practice. */
-export function ImHere({ sched, playerId, today, getClient }: { sched: SharedSchedule | null; playerId: string; today: string; getClient: Get }) {
+export function ImHere({ sched, playerId, today, getClient, time = boiseTime }: { time?: () => string; sched: SharedSchedule | null; playerId: string; today: string; getClient: Get }) {
   const mine = mySessions(sched, today);
   const some = mine.length > 0;
   const [done, setDone] = useState<string[] | null>(null);
   const [error, setError] = useState('');
+  const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 30000); return () => clearInterval(t); }, []);
   const load = useCallback(async () => setDone(await myMarks(await getClient(), playerId, today)), [getClient, playerId, today]);
   useEffect(() => { if (some) load().catch(() => setDone([])); }, [some, load]);
   if (!some || !done) return null;
+  const now = time();
+  const show = mine.filter((e) => done.includes(e.id) || checkInOpen(e, now) !== 'over');
+  if (!show.length) return null;
   return (
     <section className="panel" aria-label="Check in">
-      {mine.map((e) => done.includes(e.id) ? <p key={e.id}><strong>You&rsquo;re checked in:</strong> {eventLabel(e)}</p> : (
+      {show.map((e) => {
+        if (done.includes(e.id)) return <p key={e.id}><strong>You&rsquo;re checked in:</strong> {eventLabel(e)}</p>;
+        const open = checkInOpen(e, now);
+        if (typeof open === 'object') return <p key={e.id} className="hint">{eventLabel(e)}: check in here from {open.opens}.</p>;
+        return (
         <button key={e.id} className="btn big" onClick={() => {
           setError('');
           getClient().then((sb) => checkMeIn(sb, playerId, e)).then(() => setDone((x) => [...(x ?? []), e.id]), () => load().catch(() => undefined).then(() => setError('That didn\u2019t save. Try again, or tell a coach.')));
         }}>I&rsquo;m here: {eventLabel(e)}</button>
-      ))}
+        );
+      })}
       {error && <p className="error" role="alert">{error}</p>}
     </section>
   );

@@ -5,20 +5,21 @@ import {
   FIRST_PRACTICE, SEASON_START, STATE_END, addMinutes, asText, awayLine, buildChanges, byTime, checks, clock, eventLabel, forSharing, giveTurns, isGroup, isOut, minutesOf, onTeam,
   timeLine, turnCount, whoOf, type Away, type BuildSettings, type SchedEvent, type SchedLevel,
 } from '../lib/schedule';
-import { newId } from '../lib/groups';
+import { autoTitle, newId } from '../lib/groups';
 import { AddGames, EditEvent, GroupsForm, PracticeForm } from './ScheduleForms';
 
 const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { ...o, timeZone: 'UTC' });
 
-type View = 'all' | 'game' | 'team' | 'pitchers';
-const VIEWS: Array<[View, string]> = [['all', 'All'], ['game', 'Games'], ['team', 'Team'], ['pitchers', 'Pitchers']];
+type View = 'all' | 'game' | 'team' | 'pitchers' | 'hitters';
+const VIEWS: Array<[View, string]> = [['all', 'All'], ['game', 'Games'], ['team', 'Team'], ['pitchers', 'Pitchers'], ['hitters', 'Hitters']];
 const WHO_LABEL = { team: 'Whole team', pitchers: 'All pitchers', picked: 'Picked players' };
 /** Pitchers go to team practice too, so their list has both. */
 function inView(e: SchedEvent, v: View): boolean {
   if (v === 'all') return true;
   if (v === 'game') return e.kind === 'game';
   if (e.kind === 'game' || e.kind === 'date') return false;
-  return v === 'team' ? whoOf(e) === 'team' : true;
+  if (v === 'team') return whoOf(e) === 'team';
+  return v === 'hitters' ? whoOf(e) === 'team' || e.part === 'hit' : e.part !== 'hit';
 }
 const span = (list: SchedEvent[]) => {
   const start = list.map((e) => e.start).filter(Boolean).sort()[0];
@@ -27,7 +28,7 @@ const span = (list: SchedEvent[]) => {
 };
 
 /** The schedule every coach edits. With a team, only that team's games and practices, and what is added goes to that team. */
-export function SchedulePlanner({ store, today, getClient, team }: { store: ScheduleStore; today: string; getClient: () => Promise<SupabaseClient>; team?: SchedLevel }) {
+export function SchedulePlanner({ store, today, getClient, team, groups: standing }: { store: ScheduleStore; today: string; getClient: () => Promise<SupabaseClient>; team?: SchedLevel; /** Standing groups to start the groups form from. */ groups?: string }) {
   const { events, away, cant, settings, coaches, me, save } = store;
   const [view, setView] = useState<View>(team ? 'game' : 'all');
   const [pick, setPick] = useState<SchedLevel>('All');
@@ -35,7 +36,7 @@ export function SchedulePlanner({ store, today, getClient, team }: { store: Sche
   const [month, setMonth] = useState(() => (today < SEASON_START ? SEASON_START : today > STATE_END ? STATE_END : today).slice(0, 7));
   const [openDay, setOpenDay] = useState<string | null>(null);
   const [edit, setEdit] = useState<string | null>(null);
-  const [adding, setAdding] = useState<'game' | 'practice' | 'groups' | null>(null);
+  const [adding, setAdding] = useState<'game' | 'practice' | 'groups' | null>(standing ? 'groups' : null);
   if (!store.ready) return <p className={store.error ? 'error' : 'hint'}>{store.error || 'Loading\u2026'}</p>;
 
   const sorted = [...events].sort(byTime);
@@ -76,7 +77,7 @@ export function SchedulePlanner({ store, today, getClient, team }: { store: Sche
       </div>
       {adding === 'game' && <AddGames {...form} />}
       {adding === 'practice' && <PracticeForm {...form} />}
-      {adding === 'groups' && <GroupsForm {...form} />}
+      {adding === 'groups' && <GroupsForm {...form} from={standing} />}
 
       {view !== 'game' && (
         <div className="chips month-chips" role="group" aria-label="Month">
@@ -213,13 +214,15 @@ function Take({ e, me, can, save }: { e: SchedEvent; me: string; can: boolean; s
   return <button className={`btn ${mine ? '' : 'primary'}`} disabled={!mine && !can} onClick={() => void save([{ id: e.id, kind: 'event', data: { ...e, lead: mine ? '' : me, built: false } }])}>{mine ? 'Give it up' : can ? 'I\u2019ll take it' : 'You\u2019re out'}</button>;
 }
 
+const squadTitled = (e: SchedEvent) => e.title !== autoTitle('picked', e.kind, e.part) && !!e.who;
+
 /** One group: when, who, and which coach. */
 function Group({ e, n, me, canBe, save, onEdit }: { e: SchedEvent; n: number; me: string; canBe: string[]; save: ScheduleStore['save']; onEdit: () => void }) {
   const who = e.players ?? [];
   return (
     <li>
       <div className="turn-who">
-        <span className="hint">{e.start ? timeLine(e) : `Group ${n}`}{e.place && `, ${e.place}`}</span>
+        <span className="hint">{(e.part === 'hit' || squadTitled(e)) && `${e.title}, `}{e.start ? timeLine(e) : `Group ${n}`}{e.place && `, ${e.place}`}</span>
         <strong>{who.length ? who.join(', ') : 'Nobody yet'}</strong>
         <span className={e.lead ? (canBe.includes(e.lead) ? '' : 'who-out') : 'needs'}>{e.lead ? `${e.lead}${canBe.includes(e.lead) ? '' : ' is out'}` : 'Needs a coach'}</span>
       </div>

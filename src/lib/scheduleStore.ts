@@ -4,9 +4,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { keepFirstGame } from '../components/FirstGame';
 import { must } from './playerApp';
-import { DEFAULTS, forSharing, type Away, type BuildSettings, type SchedEvent } from './schedule';
+import { sideOf, squadTitle, type Squad, type Squads } from './squads';
+import { allIds, DEFAULTS, forSharing, type Away, type BuildSettings, type SchedEvent } from './schedule';
 
-export type ItemKind = 'event' | 'away' | 'cant' | 'settings';
+export type ItemKind = 'event' | 'away' | 'cant' | 'settings' | 'groups';
 export interface Item { id: string; kind: ItemKind; data: unknown; by_name: string }
 export interface CoachName { user_id: string; name: string; is_owner: boolean }
 export interface Cant { event: string; who: string }
@@ -22,6 +23,8 @@ export interface ScheduleStore {
   away: Away[];
   cant: Cant[];
   settings: BuildSettings;
+  /** Standing hitting and pitching groups, by side and team. */
+  squads: Squads;
   changedBy: (id: string) => string;
   save: (rows: Array<{ id: string; kind: ItemKind; data: unknown }>, drop?: string[]) => Promise<void>;
   reload: () => Promise<void>;
@@ -103,10 +106,13 @@ export function useScheduleStore(getClient: () => Promise<SupabaseClient>): Sche
   const away = of<Away>('away').sort((a, b) => a.from.localeCompare(b.from));
   const settings = { ...DEFAULTS, ...of<Partial<BuildSettings>>('settings')[0] };
 
+  const squads: Squads = Object.fromEntries(items.filter((x) => x.kind === 'groups').map((x) => [x.id.replace('groups-', ''), (x.data as { groups: Squad[] }).groups]));
+  const teamGroups = Object.entries(squads).sort(([a], [b]) => a.localeCompare(b)).flatMap(([k, list]) => list.map((g, i) => ({ title: squadTitle(sideOf(k), g, i), lead: g.lead, ids: g.ids }))).filter((g) => g.ids.length);
+
   useEffect(() => { if (ready) keepFirstGame(events); }, [ready, items]);
 
   // Players' copy: whichever coach's phone sees a change sends it, so it always ends up matching.
-  const shared = ready && settings.live && events.length ? JSON.stringify(forSharing(events, away, settings.ids)) : '';
+  const shared = ready && settings.live && (events.length || teamGroups.length) ? JSON.stringify(forSharing(events, away, allIds(settings), teamGroups)) : '';
   const sent = useRef('');
   useEffect(() => {
     if (!shared || shared === sent.current) return;
@@ -119,7 +125,7 @@ export function useScheduleStore(getClient: () => Promise<SupabaseClient>): Sche
     return () => clearTimeout(t);
   }, [shared, team, getClient]);
 
-  return { ready, error, me, coaches: coaches.map(nameOf), events, away, cant: of<Cant>('cant'), settings, changedBy: (id) => items.find((x) => x.id === id)?.by_name ?? '', save, reload: start };
+  return { ready, error, me, coaches: coaches.map(nameOf), events, away, cant: of<Cant>('cant'), settings, squads, changedBy: (id) => items.find((x) => x.id === id)?.by_name ?? '', save, reload: start };
 }
 
 /** Takes the schedule off players' phones. */

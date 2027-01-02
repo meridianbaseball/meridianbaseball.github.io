@@ -1,5 +1,6 @@
 // Adding games and practices to the schedule: repeats, player groups that fit the rules, and games pasted as text.
 // Plain rules, no AI. Rules checked Dec 31, 2026 in the IDHSAA 2026-27 book: 17-2-2 (two players at a time) and 17-2-3 (open gym).
+import { squadTitle, type Squad } from './squads';
 import {
   FIRST_PRACTICE, GAMES, NO_SCHOOL, STATE_END, addMinutes, kindFor, minutesOf, plusDays, turnCount, weekday, whoOf,
   type SchedEvent, type SchedKind, type SchedLevel, type Who,
@@ -7,17 +8,19 @@ import {
 
 export const newId = () => `x-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
-export function autoTitle(who: Who, kind: SchedKind): string {
+export function autoTitle(who: Who, kind: SchedKind, part?: 'hit'): string {
+  if (who === 'picked' && part) return kind === 'open' ? 'Open hitting' : 'Hitting group';
   if (who === 'picked') return kind === 'open' ? 'Open throwing' : 'Pitching group';
   if (kind === 'open') return who === 'team' ? 'Open gym' : 'Open throwing';
   return who === 'team' ? 'Team practice' : 'Pitchers practice';
 }
 
 /** What the rules let coaches do, in one line. */
-export function ruleLine(who: Who, players: number, date: string): string {
+export function ruleLine(who: Who, players: number, date: string, part?: 'hit'): string {
   if (!date || date > STATE_END) return '';
   if (date >= FIRST_PRACTICE) return NO_SCHOOL[date] ? 'No school that day, so your AD and the district both need to OK it.' : 'Full coaching, up to 3 hours a day for each player.';
-  if (who === 'picked' && players <= 2) return 'One or two players: teach all you want, with nobody else throwing there.';
+  if (who === 'picked' && players <= 2) return 'One or two players: teach all you want, with nobody else there.';
+  if (who === 'picked' && part) return 'Three or more before Feb 26 is open gym. Coaches only watch, any student can come, and nobody has to.';
   if (who === 'picked') return 'Three or more before Feb 26 is open throwing. Coaches only watch, any student can come, and nobody has to.';
   return 'Before Feb 26 this is open throwing. Coaches only watch, any student can come, and nobody has to.';
 }
@@ -39,29 +42,34 @@ export function practiceDays(e: SchedEvent, dates: string[]): SchedEvent[] {
   return dates.map((date, i) => {
     const who = whoOf(e);
     const kind = kindFor(who, e.players?.length ?? 0, date);
-    return { ...e, id: i ? newId() : e.id, date, who, kind, series, title: e.title.trim() || autoTitle(who, kind), players: who === 'picked' ? e.players ?? [] : [] };
+    return { ...e, id: i ? newId() : e.id, date, who, kind, series, title: e.title.trim() || autoTitle(who, kind, e.part), players: who === 'picked' ? e.players ?? [] : [], part: who === 'picked' ? e.part : undefined };
   });
 }
 
-export interface GroupPlan { dates: string[]; start: string; minutes: number; groups: number; size: number; place: string; lead: string; plan: string }
+export interface GroupPlan { dates: string[]; start: string; minutes: number; groups: number; size: number; place: string; lead: string; plan: string; part?: 'hit';
+  /** Standing groups, with players as names here. They go in as they are, in order, instead of being dealt out. */
+  fixed?: Array<Omit<Squad, 'ids'> & { players: string[] }>;
+  /** Every group at the same time instead of one after another. */
+  together?: boolean }
 /** Back-to-back groups. Whoever has been in the fewest groups goes first, and nobody is in two on one day. */
 export function makeGroups(g: GroupPlan, events: SchedEvent[], from: string[]): SchedEvent[] {
-  const count = turnCount(events, from);
-  const last = new Map(from.map((p) => [p, events.filter((e) => e.players?.includes(p) && e.date < g.dates[0]).map((e) => e.date).sort().at(-1) ?? '']));
+  const count = turnCount(events.filter((e) => e.part === g.part).map((e) => ({ ...e, part: undefined })), from);
+  const last = new Map(from.map((p) => [p, events.filter((e) => e.part === g.part && e.players?.includes(p) && e.date < g.dates[0]).map((e) => e.date).sort().at(-1) ?? '']));
   const series = g.dates.length > 1 ? newId() : undefined;
   const out: SchedEvent[] = [];
   for (const date of g.dates) {
-    const busy = new Set(events.filter((e) => e.date === date).flatMap((e) => e.players ?? []));
+    const busy = new Set(events.filter((e) => e.date === date && e.part === g.part).flatMap((e) => e.players ?? []));
     const line = from.filter((p) => !busy.has(p)).sort((a, b) => count.get(a)! - count.get(b)! || last.get(a)!.localeCompare(last.get(b)!) || from.indexOf(a) - from.indexOf(b));
-    for (let i = 0; i < g.groups; i++) {
-      const players = line.splice(0, g.size);
-      if (!players.length) break;
-      for (const p of players) { count.set(p, count.get(p)! + 1); last.set(p, date); }
+    for (let i = 0, slot = 0; i < (g.fixed?.length ?? g.groups); i++) {
+      const set = g.fixed?.[i];
+      const players = set ? [...set.players] : line.splice(0, g.size);
+      if (!players.length) { if (set) continue; break; }
+      for (const p of players) { count.set(p, (count.get(p) ?? 0) + 1); last.set(p, date); }
       const kind = kindFor('picked', players.length, date);
-      const start = g.start ? addMinutes(g.start, i * g.minutes) : '';
+      const start = g.start ? addMinutes(g.start, g.together ? 0 : slot++ * g.minutes) : '';
       out.push({
-        id: newId(), date, start, end: start ? addMinutes(start, g.minutes) : '', kind, who: 'picked', players, title: autoTitle('picked', kind), place: g.place, level: 'All',
-        plan: g.plan.trim(), coachNote: '', groupMin: 0, blocks: [], lead: g.lead, series, built: false, updatedAt: new Date().toISOString(),
+        id: newId(), date, start, end: start ? addMinutes(start, g.minutes) : '', kind, who: 'picked', players, title: set ? squadTitle(g.part ?? 'pitch', set, i) : autoTitle('picked', kind, g.part), ...(g.part && { part: g.part }), place: g.place, level: 'All',
+        plan: g.plan.trim(), coachNote: '', groupMin: 0, blocks: [], lead: set?.lead || g.lead, series, built: false, updatedAt: new Date().toISOString(),
       });
     }
   }
@@ -109,17 +117,19 @@ export function parseGames(text: string, level: SchedLevel): { games: SchedEvent
   return { games, unread };
 }
 
-export interface RosterName { id: string; name: string; gone: boolean }
+export interface RosterName { id: string; name: string; gone: boolean; /** Plays a position and doesn't pitch: gets a name for groups, but no pitching turns. */ field?: boolean }
 /** Keeps the pitcher list matching the roster: new pitchers join, ones who left drop off, a changed name follows him.
  *  A pitcher a coach took off the list stays off. Null when nothing changed. */
-export function syncPitchers(have: { pitchers: string[]; ids?: Record<string, string> }, roster: RosterName[]): { pitchers: string[]; ids: Record<string, string>; renamed: Record<string, string> } | null {
+export function syncPitchers(have: { pitchers: string[]; ids?: Record<string, string>; fieldIds?: Record<string, string> }, roster: RosterName[]): { pitchers: string[]; ids: Record<string, string>; fieldIds?: Record<string, string>; renamed: Record<string, string> } | null {
   if (!roster.length) return null;
   const ids: Record<string, string> = { ...have.ids };
   let pitchers = [...have.pitchers];
   const renamed: Record<string, string> = {};
+  const fieldIds: Record<string, string> = {};
+  const wasField = have.fieldIds ?? {};
   const nameOf = (id: string) => Object.keys(ids).find((n) => ids[n] === id);
   const base = (n: string) => n.replace(/ \d+$/, '');
-  for (const r of [...roster].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))) {
+  for (const r of roster.filter((x) => !x.field).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))) {
     let now = nameOf(r.id);
     if (!now && !have.ids) { now = pitchers.find((n) => base(n) === r.name && !ids[n]); if (now) ids[now] = r.id; }
     if (r.gone) {
@@ -132,9 +142,22 @@ export function syncPitchers(have: { pitchers: string[]; ids?: Record<string, st
     ids[name] = r.id;
     if (now) { pitchers = pitchers.map((n) => (n === now ? name : n)); renamed[now] = name; delete ids[now]; } else pitchers.push(name);
   }
-  const known = new Set(roster.map((r) => r.id));
+  const known = new Set(roster.filter((r) => !r.field).map((r) => r.id));
   for (const [n, id] of Object.entries(ids)) if (!known.has(id)) { pitchers = pitchers.filter((x) => x !== n); delete ids[n]; }
+  // Position players second, so a pitcher never loses his name to one.
+  const keeps = (r: RosterName) => Object.keys(wasField).find((n) => wasField[n] === r.id && base(n) === r.name);
+  const field = roster.filter((r) => r.field && !r.gone).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  for (const r of field) { const n = keeps(r); if (n && !ids[n]) fieldIds[n] = r.id; }
+  for (const r of field) {
+    if (Object.values(fieldIds).includes(r.id)) continue;
+    let name = r.name;
+    for (let k = 2; ids[name] || fieldIds[name] || pitchers.includes(name); k++) name = `${r.name} ${k}`;
+    fieldIds[name] = r.id;
+  }
+  // Someone who changed name, or went from pitcher to position player or back, keeps his groups.
+  const now = Object.fromEntries(Object.entries({ ...fieldIds, ...ids }).map(([n, id]) => [id, n]));
+  for (const [n, id] of Object.entries({ ...wasField, ...have.ids })) if (now[id] && now[id] !== n) renamed[n] = now[id];
   pitchers.sort((a, b) => a.localeCompare(b));
-  const same = JSON.stringify([have.pitchers, Object.entries(have.ids ?? {}).sort()]) === JSON.stringify([pitchers, Object.entries(ids).sort()]) && !!have.ids;
-  return same ? null : { pitchers, ids, renamed };
+  const same = JSON.stringify([have.pitchers, Object.entries(have.ids ?? {}).sort(), Object.entries(wasField).sort()]) === JSON.stringify([pitchers, Object.entries(ids).sort(), Object.entries(fieldIds).sort()]) && !!have.ids;
+  return same ? null : { pitchers, ids, ...((field.length || have.fieldIds) && { fieldIds }), renamed };
 }

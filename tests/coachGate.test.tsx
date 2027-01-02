@@ -49,7 +49,7 @@ import { wipePhone } from '../src/lib/cloud';
 
 const at = '2027-01-01T00:00:00.000Z';
 const madeUp = { id: 'x1', firstName: 'Testy', lastName: 'Madeup', preferredName: '', pronunciation: '', birthDate: '', gradYear: 2028, level: '', jersey: '', throws: 'R', positions: ['P'], photo: null, pronunciationAudio: null, faceCue: '', mnemonic: '', fictional: false, archived: false, createdAt: at, updatedAt: at };
-const MORE = ['Daily work', 'Varsity, JV and freshman', 'Schedule', 'Coaches', 'The plan', 'Throwing program', 'Exercise videos', 'Pitches', 'Signs', 'Baseball Savvy', 'Slow-mo check', 'Test day', 'Lifts', 'Where they stand', 'Arm strength', 'Names', 'Settings'];
+const MORE = ['Daily work', 'Varsity, JV and freshman', 'Schedule', 'Attendance', 'Groups', 'Coaches', 'The plan', 'Throwing program', 'Exercise videos', 'Pitches', 'Signs', 'Baseball Savvy', 'Slow-mo check', 'Test day', 'Lifts', 'Where they stand', 'Arm strength', 'Names', 'Settings'];
 const open = (coachPage = true) => render(<CoachGate coachPage={coachPage}><App /></CoachGate>);
 const go = (h: string) => { window.location.hash = h; };
 

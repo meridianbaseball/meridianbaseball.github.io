@@ -1,34 +1,46 @@
 import { isPitcher } from '../lib/positions';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { db } from '../db';
 import { boiseDate } from '../lib/bullpen';
 import { ensureCoach, playerAppOn } from '../lib/playerApp';
 import { useScheduleStore, type ScheduleStore } from '../lib/scheduleStore';
-import { onTeam, type SchedLevel } from '../lib/schedule';
+import type { SchedLevel } from '../lib/schedule';
 import { SchedulePlanner } from '../components/SchedulePlanner';
-import { AttendanceCoach } from '../components/Attendance';
 import { shortName } from '../lib/sync';
 import { syncPitchers, type RosterName } from '../lib/groups';
 import { navigate } from '../components/common';
 
-export function SchedulePage() {
+export function SchedulePage({ groups }: { groups?: string | null } = {}) {
   return (
     <div>
       <header className="page-head"><h1>Schedule</h1></header>
-      <CoachSchedule />
+      <CoachSchedule groups={groups ?? undefined} />
     </div>
   );
 }
 
 /** The shared schedule, or the one-time switch that turns it on. With a team, only that team's part. */
-export function CoachSchedule({ team }: { team?: SchedLevel }) {
+export function CoachSchedule({ team, groups }: { team?: SchedLevel; groups?: string }) {
+  return (
+    <WithSchedule>{(store) => (
+      <>
+        <div className="add-row two-up"><button className="btn" onClick={() => navigate(team ? `/attendance?t=${team}` : '/attendance')}>Attendance</button><button className="btn" onClick={() => navigate(team ? `/groups?t=${team}` : '/groups')}>Groups</button></div>
+        <SchedulePlanner store={store} today={boiseDate()} getClient={ensureCoach} team={team} groups={groups} />
+        {!team && <button className="btn big" onClick={() => navigate('/coaches')}>Add or manage coaches</button>}
+      </>
+    )}</WithSchedule>
+  );
+}
+
+/** Anything that works on the shared schedule: asks for the one-time coach login first. */
+export function WithSchedule({ children }: { children: (store: ScheduleStore) => ReactNode }) {
   const [on, setOn] = useState(playerAppOn);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  if (on) return <Planner team={team} />;
+  if (on) return <Ready>{children}</Ready>;
   return (
     <section className="panel">
-      <p>Turn on the coach login once, so every coach works on the same schedule.</p>
+      <p>Turn on the coach login once, so every coach works on the same schedule, attendance and groups.</p>
       <button className="btn primary big" disabled={busy} onClick={async () => {
         setBusy(true); setError('');
         try { await ensureCoach(); setOn(true); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
@@ -38,16 +50,10 @@ export function CoachSchedule({ team }: { team?: SchedLevel }) {
   );
 }
 
-function Planner({ team }: { team?: SchedLevel }) {
+function Ready({ children }: { children: (store: ScheduleStore) => ReactNode }) {
   const store = useScheduleStore(ensureCoach);
   useBringOver(store);
-  return (
-    <>
-      <AttendanceCoach events={team ? store.events.filter((e) => onTeam(e, team)) : store.events} ids={store.settings.ids} today={boiseDate()} getClient={ensureCoach} />
-      <SchedulePlanner store={store} today={boiseDate()} getClient={ensureCoach} team={team} />
-      {!team && <button className="btn big" onClick={() => navigate('/coaches')}>Add or manage coaches</button>}
-    </>
-  );
+  return <>{children(store)}</>;
 }
 
 /** Keeps the pitcher list matching the roster. A schedule started on this phone before coaches shared one goes up once, if the shared one is still empty. */
@@ -71,7 +77,7 @@ function useBringOver(store: ScheduleStore) {
       try { settings = JSON.parse(localStorage.getItem('schedule.settings') ?? '{}'); } catch { /* start fresh */ }
       // Untouched built days are left out: building again gives them their full plans.
       await store.save([
-        { id: 'settings', kind: 'settings', data: { ...settings, ...store.settings, ...(next && { pitchers: next.pitchers, ids: next.ids }) } },
+        { id: 'settings', kind: 'settings', data: { ...settings, ...store.settings, ...(next && { pitchers: next.pitchers, ids: next.ids, fieldIds: next.fieldIds }) } },
         ...away.map((a) => ({ id: a.id, kind: 'away' as const, data: a })),
         ...events.filter((e) => !e.built).map((e) => ({ id: e.id, kind: 'event' as const, data: e })),
       ]);
@@ -79,7 +85,7 @@ function useBringOver(store: ScheduleStore) {
   }, [store]);
 }
 
-/** Pitchers on this phone as first name and last initial, with coaches, position players and archived ones marked gone. */
+/** Pitchers on this phone as first name and last initial, with coaches and archived ones marked gone. Position players only get a name for groups. */
 async function roster(): Promise<RosterName[]> {
-  return (await db.athletes.toArray()).map((a) => ({ id: a.id, name: shortName(a), gone: !!a.archived || !!a.staff || !isPitcher(a) }));
+  return (await db.athletes.toArray()).map((a) => ({ id: a.id, name: shortName(a), gone: !!a.archived || !!a.staff, field: !isPitcher(a) }));
 }
