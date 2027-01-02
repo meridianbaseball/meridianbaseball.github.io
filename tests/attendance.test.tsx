@@ -5,7 +5,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { db } from '../src/db';
 import { clearAll } from '../src/lib/backup';
 import type { Athlete } from '../src/types';
-import { autoHere, checkInOpen, expected, mySessions, seenFrom, sessionNow, sessions, tally, type Mark, type Mate } from '../src/lib/attendance';
+import { rollToday, autoHere, checkInOpen, expected, mySessions, seenFrom, sessionNow, sessions, tally, type Mark, type Mate } from '../src/lib/attendance';
+import { useState } from 'react';
 import { AttendanceCoach, CameBoard, ImHere } from '../src/components/Attendance';
 import type { SchedEvent } from '../src/lib/schedule';
 
@@ -129,6 +130,21 @@ describe('attendance', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'First1 Last1 here' }).getAttribute('aria-pressed')).toBe('true'));
     await user.click(screen.getByRole('button', { name: 'First1 Last1 here' }));
     await waitFor(() => expect(s.t.attendance).toHaveLength(0));
+  });
+  it('a day with nothing planned still gets a roll, for everyone', async () => {
+    const s = server([]);
+    await roster(mate(1), mate(2, ['SS']));
+    const user = userEvent.setup();
+    function Page() {
+      const [events, set] = useState([ev('Old', '2027-01-02', 'open', { who: 'team' })]);
+      return <AttendanceCoach events={events} today="2027-01-09" getClient={s.get} onStart={async () => set((x) => [...x, rollToday('2027-01-09')])} />;
+    }
+    render(<Page />);
+    await user.click(await screen.findByRole('button', { name: 'Take roll for today' }));
+    await user.click(await screen.findByRole('button', { name: 'Everyone is here' }));
+    await waitFor(() => expect(s.t.attendance_no_login.map((r) => [r.local_id, r.event_id, r.kind])).toEqual([['L1', 'roll-2027-01-09-All', 'open'], ['L2', 'roll-2027-01-09-All', 'open']]));
+    expect(screen.queryByRole('button', { name: 'Take roll for today' })).toBeNull();
+    expect(rollToday('2027-03-01', 'JV')).toMatchObject({ kind: 'practice', title: 'Team practice', level: 'JV' });
   });
   it('check-in opens half an hour before and closes half an hour after', () => {
     const e = { start: '15:30', end: '17:00' };

@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { boiseDate } from './bullpen';
 import { must } from './playerApp';
 import { isPitcher } from './positions';
-import { FIRST_PRACTICE, clock, isGroup, minutesOf, whoOf, type SchedEvent, type SharedSchedule } from './schedule';
+import { FIRST_PRACTICE, clock, isGroup, kindFor, minutesOf, whoOf, type SchedEvent, type SchedLevel, type SharedSchedule } from './schedule';
 import type { Athlete, PitchSession } from '../types';
 
 export type Status = 'here' | 'excused' | 'out';
@@ -25,6 +25,12 @@ const insidePractice = (e: Slot, all: readonly Slot[]) => official(e) && isGroup
 /** Sessions a coach can take roll for: today's and earlier, newest first. */
 export const sessions = (events: readonly SchedEvent[], today: string): SchedEvent[] =>
   events.filter((e) => isSession(e.kind) && e.date <= today && !insidePractice(e, events)).sort((a, b) => b.date.localeCompare(a.date) || a.start.localeCompare(b.start));
+
+/** Roll on a day with nothing planned. One id per day and team, so two coaches tapping at once share one roll. */
+export function rollToday(today: string, level: SchedLevel = 'All'): SchedEvent {
+  const kind = kindFor('team', 0, today);
+  return { id: `roll-${today}-${level}`, date: today, start: '', end: '', kind, title: kind === 'practice' ? 'Team practice' : 'Open gym', place: '', level, plan: '', coachNote: '', groupMin: 0, who: 'team', built: false, updatedAt: new Date().toISOString() };
+}
 
 const EARLY = 30;
 /** The session to open on: today's latest one that has started or is about to, else today's first, else the last one held. `list` is from sessions(). */

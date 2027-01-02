@@ -9,6 +9,7 @@ import { SchedulePlanner } from '../components/SchedulePlanner';
 import { shortName } from '../lib/sync';
 import { syncPitchers, type RosterName } from '../lib/groups';
 import { navigate } from '../components/common';
+import { SignInHere } from '../components/SignInHere';
 
 export function SchedulePage({ groups }: { groups?: string | null } = {}) {
   return (
@@ -39,14 +40,17 @@ export function WithSchedule({ children }: { children: (store: ScheduleStore) =>
   const [error, setError] = useState('');
   if (on) return <Ready>{children}</Ready>;
   return (
-    <section className="panel">
-      <p>Turn on the coach login once, so every coach works on the same schedule, attendance and groups.</p>
-      <button className="btn primary big" disabled={busy} onClick={async () => {
+    <>
+    <SignInHere back={window.location.hash.slice(1) || '/schedule'} />
+    <details className="more-rules"><summary>This team has never had a coach login</summary>
+      <p className="hint">Only for a brand new team. It starts with nothing in it.</p>
+      <button className="btn" disabled={busy} onClick={async () => {
         setBusy(true); setError('');
         try { await ensureCoach(); setOn(true); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
       }}>{busy ? 'Turning on\u2026' : 'Turn on'}</button>
       {error && <p className="error" role="alert">{error}</p>}
-    </section>
+    </details>
+    </>
   );
 }
 
