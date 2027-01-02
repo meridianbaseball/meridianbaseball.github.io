@@ -22,12 +22,14 @@ Deno.serve(async (req) => {
   if (!auth) return json({ error: 'Sign in again.' }, 401);
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ error: 'Bad request.' }, 400); }
-  if (!env('R2_ACCOUNT_ID') || !env('R2_KEY_ID') || !env('R2_SECRET') || !env('R2_BUCKET')) return json({ error: 'Video storage isn\u2019t set up yet.' }, 503);
+  // R2_ENDPOINT is the S3 address Cloudflare shows with the key: https://<account>.r2.cloudflarestorage.com
+  const store = env('R2_ENDPOINT').trim().match(/^https:\/\/[a-z0-9.]+\.r2\.cloudflarestorage\.com/)?.[0];
+  if (!store || !env('R2_KEY_ID') || !env('R2_SECRET')) return json({ error: 'Video storage isn\u2019t set up yet.' }, 503);
 
   const me = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), { auth: { persistSession: false }, global: { headers: { Authorization: auth } } });
   const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
-  const r2 = new AwsClient({ accessKeyId: env('R2_KEY_ID'), secretAccessKey: env('R2_SECRET'), service: 's3', region: 'auto' });
-  const at = (c: { id: string; player_id: string }) => `https://${env('R2_ACCOUNT_ID')}.r2.cloudflarestorage.com/${env('R2_BUCKET')}/${c.player_id}/${c.id}`;
+  const r2 = new AwsClient({ accessKeyId: env('R2_KEY_ID').trim(), secretAccessKey: env('R2_SECRET').trim(), service: 's3', region: 'auto' });
+  const at = (c: { id: string; player_id: string }) => `${store}/pitching-video/${c.player_id}/${c.id}`;
   const link = async (c: { id: string; player_id: string }, method: 'GET' | 'PUT') =>
     (await r2.sign(`${at(c)}?X-Amz-Expires=${HOUR}`, { method, aws: { signQuery: true } })).url;
   const drop = async (c: { id: string; player_id: string }) => {
