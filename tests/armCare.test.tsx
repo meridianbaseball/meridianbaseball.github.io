@@ -79,8 +79,9 @@ describe('arm care is two jobs', () => {
       expect(x.why, x.id).not.toMatch(/injur|prevent|mph|\u2014/i);
     }
   });
-  it('asks only for the gear the team has, and the daily arm routine needs only a bat or a light dumbbell', () => {
-    for (const x of AFTER_DAILY.items) expect(x.how, x.id).not.toMatch(/band|kettlebell|weighted ball/i);
+  it('asks only for the gear the team has, and the daily arm routine needs only bands, a bat or dumbbells', () => {
+    for (const x of AFTER_DAILY.items) if (!/band|bat|dumbbell/i.test(x.name + x.how)) expect(['proneYT', 'sleeperStretch']).toContain(x.id);
+    expect(EX.barHang.how).toMatch(/feet on the box the whole time/);
     expect(JSON.stringify(EX)).not.toMatch(/hammer(?!Turns)|cable (or|machine)|tube/i);
   });
   it('a weighted ball is only held, except the easy reverse throw a player may pick instead of the band', () => {

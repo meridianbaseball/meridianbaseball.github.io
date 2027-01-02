@@ -25,8 +25,8 @@ export const SECTIONS: Array<{ id: Section; title: string; hint: string; base: E
 export const WHEN: Partial<Record<Section, Record<string, string>>> = {
   pre: { firmFrontLeg: 'Wednesday and Saturday', reverseThrowBall: 'His choice instead of the band' },
   throw: { easyCatch: 'Catch days', catchPlay: 'Bullpen days, before the mound', pen: 'Bullpen days', maxLongToss: 'Long toss Saturdays in February', penArm: 'After long toss' },
-  post: { elbowBands: 'If he has J-bands, instead of Turn-over curls', fingertipHold: 'If he has a kettlebell, instead of Fingertip curls' },
-  postgame: { elbowBands: 'If he has J-bands, instead of Turn-over curls', fingertipHold: 'If he has a kettlebell, instead of Fingertip curls' },
+  post: { turnOverCurls: 'If he has no J-bands', barHang: 'If he has a pull-up bar, instead of the dumbbell hold' },
+  postgame: { turnOverCurls: 'If he has no J-bands', barHang: 'If he has a pull-up bar, instead of the dumbbell hold' },
   game: { reverseThrowBall: 'His choice instead of the band', startRoutine: 'The whole routine, to watch' },
 };
 
